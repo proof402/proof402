@@ -28,3 +28,6 @@ lcov.info
 .DS_Store
 .idea/
 *.swp
+
+# --- graphify generated artifacts ---
+graphify-out/

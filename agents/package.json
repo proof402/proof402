@@ -1,0 +1,16 @@
+{
+  "name": "veri402-agents",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "bun run src/deploy.ts",
+    "golden": "bun run src/golden.ts",
+    "buyer": "bun run src/buyer.ts",
+    "a": "bun run src/specialist-a.ts",
+    "b": "bun run src/specialist-b.ts",
+    "demo": "bun run src/demo.ts"
+  },
+  "dependencies": {
+    "viem": "^2.58.8"
+  }
+}
