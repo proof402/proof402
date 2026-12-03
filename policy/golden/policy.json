@@ -10,5 +10,6 @@
   "max_amount": 5000000,
   "deadline": 1764822000,
   "salt": 42,
+  "expected_policy_hash": "0x05e2731b95c82a25bde635cd6713c66ef617002af2c14678cf779e45275a4a3a",
   "golden_policy_hash": "0x05e2731b95c82a25bde635cd6713c66ef617002af2c14678cf779e45275a4a3a"
 }

@@ -1,3 +1,5 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 -- | Proof402 policy compiler test suite.
 --
 -- Covers the adopted extension-guide requirements: the canonical golden vector,
@@ -12,8 +14,10 @@ import           qualified Data.Aeson.Key      as AK
 import           qualified Data.Aeson.KeyMap    as KM
 import qualified Data.ByteString             as BS
 import qualified Data.ByteString.Char8       as BC
+import qualified Data.ByteString.Lazy        as BL
 import           Data.Text                   (Text)
 import qualified Data.Text                   as T
+import           Numeric                     (showHex)
 import           System.Exit                 (ExitCode (..), exitWith)
 import           Test.HUnit
 
@@ -31,7 +35,7 @@ goldenHash = "0x05e2731b95c82a25bde635cd6713c66ef617002af2c14678cf779e45275a4a3a
 
 loadValue :: FilePath -> IO A.Value
 loadValue path = do
-    raw <- BS.readFile path
+    raw <- BL.readFile path
     case A.eitherDecode raw of
         Left err -> error (path ++ ": " ++ err)
         Right v -> pure v
@@ -107,7 +111,7 @@ mutationTests path = test
         , ("verifier", setK "verifier" (A.String "0x000000000000000000000000000000000000000b") base)
         , ("target", setK "target" (A.String "0x000000000000000000000000000000000000000c") base)
         , ("invariant_id", setK "invariant_id"
-            (A.String "0x0000000000000000000000000000000000000000000000000000000000feed") base)
+            (A.String "0x000000000000000000000000000000000000000000000000000000000000feed") base)
         , ("chain_id", setK "chain_id" (A.Number 31338) base)
         , ("max_amount", setK "max_amount" (A.Number 6000000) base)
         , ("deadline", setK "deadline" (A.Number 1796325838) base)
@@ -136,7 +140,7 @@ boundaryTests path = test
     -- Integer literals beyond Double precision must travel as exact JSON numbers.
     bigNumber :: Integer -> A.Value
     bigNumber n =
-        case A.eitherDecode (BC.pack (show n)) of
+        case A.eitherDecode (BL.fromStrict (BC.pack (show n))) of
             Right v -> v
             Left e  -> error e
 

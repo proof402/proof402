@@ -11,15 +11,15 @@ description:        Parses a human task specification, validates every field,
 license:            MIT
 
 library
-    exposed-modules:  Proof402.Policy
+    exposed-modules:  Proof402.Policy, Proof402.Keccak
     hs-source-dirs:  src
     build-depends:
         base >=4.16 && <5,
         aeson >=2.1,
         bytestring,
         text,
-        keccak,
-        containers
+        scientific,
+        memory
     default-language: Haskell2010
 
 executable proof402-policy
@@ -30,6 +30,8 @@ executable proof402-policy
         aeson,
         bytestring,
         text,
+        scientific,
+        directory,
         proof402-policy
     default-language: Haskell2010
 

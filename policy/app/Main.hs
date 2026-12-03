@@ -1,3 +1,5 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 -- | proof402-policy — the pure task-spec → policy-hash compiler.
 --
 -- Usage (run from the policy/ package dir):
@@ -13,7 +15,8 @@ import           Control.Monad               (unless)
 import           qualified Data.Aeson          as A
 import           qualified Data.Aeson.Key      as AK
 import           qualified Data.Aeson.KeyMap    as KM
-import qualified Data.ByteString             as BS
+import qualified Data.ByteString       as BS
+import qualified Data.ByteString.Lazy  as BL
 import           Data.List                   (intercalate)
 import qualified Data.Text                   as T
 import           Numeric                     (showHex)
@@ -52,7 +55,7 @@ readSpec path = do
     unless ok $ do
         hPutStrLn stderr ("no such file: " ++ path)
         exitFailure
-    raw <- BS.readFile path
+    raw <- BL.readFile path
     case A.eitherDecode raw of
         Left err -> do
             hPutStrLn stderr ("JSON parse error in " ++ path ++ ": " ++ err)

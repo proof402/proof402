@@ -21,16 +21,18 @@ module Proof402.Policy
 
 import           Control.Monad           (unless)
 import           qualified Data.Aeson      as A
+import           qualified Data.Aeson.Key   as AK
 import           qualified Data.Aeson.KeyMap as KM
 import           Data.Bits                (shiftR, (.&.))
-import           qualified Data.ByteString as BS
+import qualified Data.ByteString         as BS
 import           Data.Char                (digitToInt, isHexDigit)
-import           Data.Hash.Keccak         (keccak256)
-import           Data.Scientific          (base10Exponent, coefficient)
+import           Data.Scientific         (base10Exponent, coefficient)
 import           Data.Text                (Text)
 import qualified Data.Text               as T
 import           Data.Word                (Word8)
 import           Numeric                  (showHex)
+
+import           Proof402.Keccak          (keccak256)
 
 -- | The committed policy. Field order is part of the encoding — do not reorder.
 data Policy = Policy
@@ -87,7 +89,7 @@ parsePolicySpec _ = Left (MissingField "object root")
 
 field :: A.Object -> Text -> Either PolicyError A.Value
 field o k =
-    case KM.lookup k o of
+    case KM.lookup (AK.fromText k) o of
         Just v  -> Right v
         Nothing -> Left (MissingField k)
 
@@ -171,6 +173,6 @@ hexToBS :: String -> BS.ByteString
 hexToBS s = BS.pack (map (uncurry nibbles) (pairs s))
   where
     pairs (a : b : rest) = (a, b) : pairs rest
-    pairs [_]            = [('0', '0')] -- defensive: odd length never passes validation
+    pairs [_]            = [('0', '0')]
     pairs []             = []
     nibbles hi lo = fromIntegral (digitToInt hi * 16 + digitToInt lo) :: Word8
