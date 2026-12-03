@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+
+import {Test} from "forge-std/Test.sol";
+import {Veri402Escrow} from "../src/Veri402Escrow.sol";
+import {Veri402Types} from "../src/Veri402Types.sol";
+import {MockUSDC} from "../src/MockUSDC.sol";
+import {IERC20} from "../src/IERC20.sol";
+import {AlwaysFalseVerifier, AlwaysTrueVerifier, RevertingVerifier, GasHogVerifier, MaliciousVerifier} from "./mocks/TestVerifiers.sol";
+
+/// @title Veri402Escrow test suite — the five facts + security invariants.
+contract Veri402EscrowTest is Test {
+    MockUSDC internal token;
+    Veri402Escrow internal escrow;
+
+    address internal buyer = makeAddr("buyer");
+    address internal seller = makeAddr("seller");
+    address internal relayer = makeAddr("relayer"); // anyone submitting evidence
+    address internal treasury = makeAddr("treasury");
+    address internal keeper = makeAddr("keeper");
+
+    AlwaysFalseVerifier internal falseV;
+    AlwaysTrueVerifier internal trueV;
+    RevertingVerifier internal revertV;
+    GasHogVerifier internal hogV;
+    MaliciousVerifier internal evilV;
+
+    uint256 internal constant AMOUNT = 5_000_000; // 5 USDC (6 dp)
+    uint256 internal constant FEE = AMOUNT * 100 / 10_000; // 1% = 50_000
+    uint256 internal constant PAYOUT = AMOUNT - FEE;
+
+    function setUp() public {
+        token = new MockUSDC();
+        escrow = new Veri402Escrow(IERC20(address(token)), treasury);
+        falseV = new AlwaysFalseVerifier();
+        trueV = new AlwaysTrueVerifier();
+        revertV = new RevertingVerifier();
+        hogV = new GasHogVerifier();
+        evilV = new MaliciousVerifier();
+
+        token.faucetMint(buyer, 100_000_000);
+        vm.prank(buyer);
+        token.approve(address(escrow), type(uint256).max);
+    }
+
+    // ------------------------------------------------------------------ helpers
+    function _policy(address verifier, address target, uint64 deadline, uint256 salt)
+        internal
+        view
+        returns (Veri402Types.Policy memory)
+    {
+        return Veri402Types.Policy({
+            version: 1,
+            chainId: uint64(block.chainid),
+            buyer: buyer,
+            seller: seller,
+            verifier: verifier,
+            target: target,
+            invariantId: bytes32(uint256(0xbeef)),
+            maxAmount: AMOUNT,
+            deadline: deadline,
+            salt: salt
+        });
+    }
+
+    function _create(address verifier) internal returns (uint256) {
+        vm.prank(buyer);
+        return escrow.createTask(_policy(verifier, address(0xabc), uint64(block.timestamp + 1 days), 1));
+    }
+
+    // ======================================================= FACT 1: terms fixed
+    function test_Fact1_createTaskCommitsTermsBeforeExecution() public {
+        Veri402Types.Policy memory pol =
+            _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 7);
+        vm.expectEmit(true, true, true, true, address(escrow));
+        emit Veri402Escrow.TaskCreated(1, pol, Veri402Types.policyHash(pol));
+        vm.prank(buyer);
+        uint256 id = escrow.createTask(pol);
+
+        (Veri402Types.Policy memory stored,,,) = _task(id);
+        assertEq(stored.buyer, buyer);
+        assertEq(stored.seller, seller);
+        assertEq(stored.verifier, address(falseV));
+        assertEq(stored.target, address(0xabc));
+        assertEq(stored.invariantId, bytes32(uint256(0xbeef)));
+        assertEq(stored.maxAmount, AMOUNT);
+        assertEq(stored.deadline, uint64(block.timestamp + 1 days));
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+    }
+
+    function test_Fact1_policyHashMatchesCanonicalEncoding() public {
+        vm.prank(buyer);
+        uint256 id = escrow.createTask(_policy(address(falseV), address(0xabc), 100, 42));
+        Veri402Types.Policy memory pol =
+            _policy(address(falseV), address(0xabc), 100, 42);
+        (, bytes32 ph,, ) = _task(id);
+        assertEq32(ph, Veri402Types.policyHash(pol));
+    }
+
+    function test_Fact1_versionAndChainIdAreEscrowControlled() public {
+        Veri402Types.Policy memory pol =
+            _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+        pol.version = 999; // buyer tries to spoof
+        pol.chainId = 777;
+        vm.prank(buyer);
+        uint256 id = escrow.createTask(pol);
+        (Veri402Types.Policy memory stored,,,) = _task(id);
+        assertEq(uint256(stored.version), escrow.POLICY_VERSION());
+        assertEq(uint256(stored.chainId), block.chainid);
+    }
+
+    function test_Fact1_alteredFieldsChangePolicyHash() public {
+        Veri402Types.Policy memory base =
+            _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+        bytes32 h0 = Veri402Types.policyHash(base);
+
+        Veri402Types.Policy memory p;
+        p = base; p.seller = makeAddr("other"); assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.verifier = address(trueV); assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.target = address(0xdef); assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.invariantId = bytes32(uint256(0xc0ffee)); assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.maxAmount = AMOUNT + 1; assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.deadline += 1; assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.buyer = makeAddr("other"); assertTrue(Veri402Types.policyHash(p) != h0);
+        p = base; p.salt = 2; assertTrue(Veri402Types.policyHash(p) != h0);
+    }
+
+    // ====================================================== FACT 2: funds held
+    function test_Fact2_buyerAuthorizedHoldOfMaxAmount() public {
+        uint256 before = token.balanceOf(buyer);
+        uint256 id = _create(address(falseV));
+        assertEq(token.balanceOf(buyer), before - AMOUNT);
+        assertEq(token.balanceOf(address(escrow)), AMOUNT);
+        assertEq(escrow.openObligations(), AMOUNT);
+        assertTrue(id == 1);
+    }
+
+    // ================================================== FACT 3: invalid fails
+    function test_Fact3_invalidEvidenceCannotCapture_andRetryAllowed() public {
+        uint256 id = _create(address(falseV));
+
+        vm.prank(relayer); // anyone may submit — seller or relayer
+        bool passed = escrow.submitEvidence(id, hex"dead");
+        assertFalse(passed);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(token.balanceOf(address(escrow)), AMOUNT); // funds untouched
+        (,,, uint16 attempts) = _task(id);
+        assertEq(attempts, 1);
+
+        // retry allowed before deadline
+        vm.warp(block.timestamp + 1 hours);
+        vm.prank(seller);
+        bool again = escrow.submitEvidence(id, hex"beef");
+        assertFalse(again);
+        (,,, uint16 attempts2) = _task(id);
+        assertEq(attempts2, 2);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+    }
+
+    function test_Fact3_revertingVerifierIsNeutral() public {
+        uint256 id = _create(address(revertV));
+        vm.prank(seller);
+        bool passed = escrow.submitEvidence(id, hex"01");
+        assertFalse(passed);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+    }
+
+    function test_Fact3_gasHoggingVerifierIsNeutral() public {
+        uint256 id = _create(address(hogV));
+        vm.prank(seller);
+        bool passed = escrow.submitEvidence(id, hex"01");
+        assertFalse(passed);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+    }
+
+    // ================================================== FACT 4: valid captures
+    function test_Fact4_validEvidenceCapturesExactlyOnceToRecordedSeller() public {
+        uint256 id = _create(address(trueV));
+        uint256 sellerBefore = token.balanceOf(seller);
+
+        vm.prank(relayer); // submitter irrelevant — payout to RECORDED seller
+        vm.expectEmit(true, true, true, true, address(escrow));
+        emit Veri402Escrow.TaskCaptured(1, seller, PAYOUT, FEE);
+        bool passed = escrow.submitEvidence(id, hex"02");
+        assertTrue(passed);
+
+        assertEq(token.balanceOf(seller), sellerBefore + PAYOUT);
+        assertEq(escrow.accruedFees(), FEE);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Captured));
+        assertEq(escrow.openObligations(), 0);
+
+        // exactly once — terminal
+        vm.prank(seller);
+        vm.expectRevert("V402: task not open");
+        escrow.submitEvidence(id, hex"02");
+    }
+
+    function test_Fact4_captureClosesAllOtherPaths() public {
+        uint256 id = _create(address(trueV));
+        vm.prank(seller);
+        escrow.submitEvidence(id, hex"02");
+
+        vm.prank(buyer);
+        vm.expectRevert("V402: task not open");
+        escrow.reclaim(id);
+        vm.prank(buyer);
+        vm.expectRevert("V402: task not open");
+        escrow.voidTask(id);
+    }
+
+    function test_Fact4_afterDeadlineValidEvidenceStillAllowedExactlyAtDeadline() public {
+        uint64 dl = uint64(block.timestamp + 10);
+        vm.prank(buyer);
+        uint256 id = escrow.createTask(_policy(address(trueV), address(0xabc), dl, 1));
+        vm.warp(dl); // at the deadline: still allowed
+        vm.prank(seller);
+        assertTrue(escrow.submitEvidence(id, hex"02"));
+    }
+
+    // ================================================== FACT 5: expiry reclaims
+    function test_Fact5_earlyReclaimReverts() public {
+        uint256 id = _create(address(falseV));
+        vm.prank(buyer);
+        vm.expectRevert("V402: not expired");
+        escrow.reclaim(id);
+    }
+
+    function test_Fact5_expiredTaskReturnsFullHoldToBuyer() public {
+        uint256 id = _create(address(falseV));
+        vm.prank(relayer);
+        escrow.submitEvidence(id, hex"dead"); // failed attempt first
+
+        vm.warp(block.timestamp + 2 days);
+        uint256 buyerBefore = token.balanceOf(buyer);
+
+        vm.prank(buyer);
+        vm.expectEmit(true, true, true, true, address(escrow));
+        emit Veri402Escrow.TaskReclaimed(1, buyer, AMOUNT);
+        escrow.reclaim(id);
+
+        assertEq(token.balanceOf(buyer), buyerBefore + AMOUNT); // FULL hold, no fee
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Reclaimed));
+        assertEq(escrow.openObligations(), 0);
+
+        vm.prank(buyer);
+        vm.expectRevert("V402: task not open");
+        escrow.reclaim(id); // terminal
+    }
+
+    function test_Fact5_keeperMayTriggerReclaimFundsStillGoToBuyer() public {
+        uint256 id = _create(address(falseV));
+        vm.warp(block.timestamp + 2 days);
+        uint256 buyerBefore = token.balanceOf(buyer);
+        vm.prank(keeper);
+        escrow.reclaim(id);
+        assertEq(token.balanceOf(buyer), buyerBefore + AMOUNT);
+    }
+
+    // ================================================================== guardrails
+    function test_createTaskReverts() public {
+        vm.startPrank(buyer);
+        Veri402Types.Policy memory pol =
+            _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+
+        pol.seller = address(0);
+        vm.expectRevert("V402: zero seller");
+        escrow.createTask(pol);
+
+        pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+        pol.verifier = address(0);
+        vm.expectRevert("V402: zero verifier");
+        escrow.createTask(pol);
+
+        pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+        pol.target = address(0);
+        vm.expectRevert("V402: zero target");
+        escrow.createTask(pol);
+
+        pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+        pol.maxAmount = 0;
+        vm.expectRevert("V402: zero amount");
+        escrow.createTask(pol);
+
+        pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp - 1), 1);
+        vm.expectRevert("V402: deadline passed");
+        escrow.createTask(pol);
+
+        // not the buyer
+        pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
+        pol.buyer = makeAddr("not-me");
+        vm.expectRevert("V402: buyer must be caller");
+        escrow.createTask(pol);
+        vm.stopPrank();
+    }
+
+    function test_reclaimAfterCaptureImpossible() public {
+        uint256 id = _create(address(trueV));
+        vm.prank(seller);
+        escrow.submitEvidence(id, hex"02");
+        vm.warp(block.timestamp + 2 days);
+        vm.prank(buyer);
+        vm.expectRevert("V402: task not open");
+        escrow.reclaim(id);
+    }
+
+    function test_voidBeforeDeadlineRefundsBuyer() public {
+        uint256 id = _create(address(falseV));
+        uint256 before = token.balanceOf(buyer);
+        vm.prank(keeper);
+        vm.expectRevert("V402: only buyer");
+        escrow.voidTask(id);
+        vm.prank(buyer);
+        escrow.voidTask(id);
+        assertEq(token.balanceOf(buyer), before + AMOUNT);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Voided));
+    }
+
+    function test_feeSweepOnlyTreasury() public {
+        uint256 id = _create(address(trueV));
+        vm.prank(seller);
+        escrow.submitEvidence(id, hex"02");
+
+        vm.prank(buyer);
+        vm.expectRevert("V402: only treasury");
+        escrow.withdrawFees();
+
+        uint256 tBefore = token.balanceOf(treasury);
+        vm.prank(treasury);
+        escrow.withdrawFees();
+        assertEq(token.balanceOf(treasury), tBefore + FEE);
+        assertEq(escrow.accruedFees(), 0);
+    }
+
+    function test_solvencyShortfallIsAlwaysZeroInLifecycle() public {
+        assertEq(escrow.solvencyShortfall(), 0);
+        uint256 id = _create(address(trueV));
+        assertEq(escrow.solvencyShortfall(), 0);
+        vm.prank(seller);
+        escrow.submitEvidence(id, hex"02");
+        assertEq(escrow.solvencyShortfall(), 0);
+        vm.prank(treasury);
+        escrow.withdrawFees();
+        assertEq(escrow.solvencyShortfall(), 0);
+    }
+
+    // ====================================================== reentrancy / replay
+    function test_reentrancy_maliciousVerifierCannotReenter() public {
+        vm.prank(buyer);
+        uint256 id = escrow.createTask(
+            _policy(address(evilV), address(escrow), uint64(block.timestamp + 1 days), 1)
+        );
+        // The malicious verifier tries to reenter submitEvidence while adjudicating.
+        bytes memory evilEvidence = hex"6666";
+        evilV.arm(address(escrow), id, evilEvidence);
+
+        vm.prank(seller);
+        bool passed = escrow.submitEvidence(id, evilEvidence);
+
+        // Reentrancy was blocked (guard fired) yet verification completed and captured.
+        assertTrue(evilV.reentryReverted());
+        assertTrue(passed);
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Captured));
+        assertEq(token.balanceOf(seller), PAYOUT);
+    }
+
+    function test_replay_sameEvidenceCannotSettleTerminalTaskTwice() public {
+        uint256 id = _create(address(trueV));
+        vm.prank(seller);
+        escrow.submitEvidence(id, hex"03");
+        vm.prank(seller);
+        vm.expectRevert("V402: task not open");
+        escrow.submitEvidence(id, hex"03");
+    }
+
+    function test_replay_sameEvidenceAcrossTasksIsIndependentlyAdjudicated() public {
+        vm.prank(buyer);
+        uint256 a = escrow.createTask(_policy(address(trueV), address(0xabc), uint64(block.timestamp + 1 days), 1));
+        vm.prank(buyer);
+        uint256 b = escrow.createTask(_policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 2));
+
+        vm.prank(seller);
+        assertTrue(escrow.submitEvidence(a, hex"04")); // true verifier: captures
+        vm.prank(seller);
+        assertFalse(escrow.submitEvidence(b, hex"04")); // false verifier: rejects same bytes
+        assertEq(uint8(escrow.taskState(b)), uint8(Veri402Types.TaskState.Open));
+    }
+
+    function test_attemptCapBounded() public {
+        uint256 id = _create(address(falseV));
+        for (uint256 i = 0; i < escrow.MAX_ATTEMPTS(); ++i) {
+            vm.prank(seller);
+            escrow.submitEvidence(id, hex"ff");
+        }
+        vm.prank(seller);
+        vm.expectRevert("V402: attempts exhausted");
+        escrow.submitEvidence(id, hex"ff");
+    }
+
+    // ---------------------------------------------------------------------- utils
+    function _task(uint256 id)
+        internal
+        view
+        returns (
+            Veri402Types.Policy memory policy,
+            bytes32 policyHash,
+            Veri402Types.TaskState state,
+            uint16 attempts
+        )
+    {
+        (policy, policyHash, state, attempts) = escrow.tasks(id);
+        return (policy, policyHash, state, attempts);
+    }
+}
