@@ -1,3 +1,14 @@
+/** Maps a wallet address to its ENS name (display metadata only, never settlement identity). */
+const ENS_NAMES: Record<string, string> = {
+  "0x1090551dc7c65d06E2119d2d20993D2fd0934324": "buyer.pay402.base.eth",
+  "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba": "a.pay402.base.eth",
+  "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008": "b.pay402.base.eth",
+};
+
+export function ensName(address: string): string | null {
+  return ENS_NAMES[address] ?? null;
+}
+
 export function short(addr: string, n = 4): string {
   if (!addr) return "—";
   if (addr.length <= 2 * n + 2) return addr;

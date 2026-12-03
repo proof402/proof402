@@ -1,7 +1,28 @@
 import { useEffect, useState } from "react";
 import type { Attempt, ReceiptV1, Task } from "../types";
-import { copy, explorerTx, fmt6, short, shortHash } from "../format";
+import { copy, ensName, explorerTx, fmt6, short, shortHash } from "../format";
 import { PassedBadge, StateBadge } from "./Badges";
+
+/** Shows an agent address with its ENS name (display metadata only). */
+function AgentWithEns({ address }: { address: string }) {
+  const ens = ensName(address);
+  return (
+    <span className="min-w-0">
+      {ens && (
+        <span className="mr-1.5 rounded bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300 ring-1 ring-cyan-500/20">
+          {ens}
+        </span>
+      )}
+      <button
+        onClick={() => copy(address)}
+        className="font-mono text-xs text-zinc-300 hover:text-zinc-100"
+        title={`${address} (click to copy)`}
+      >
+        {address}
+      </button>
+    </span>
+  );
+}
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
@@ -110,8 +131,8 @@ export function TaskDetail({
           <h3 className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">commitment — terms fixed pre-execution</h3>
           <div className="mt-2">
             <Row k="policy hash"><HashValue value={task.policy_hash} display={task.policy_hash} /></Row>
-            <Row k="buyer"><span className="font-mono text-xs">{task.buyer}</span></Row>
-            <Row k="seller"><span className="font-mono text-xs">{task.seller}</span></Row>
+            <Row k="buyer"><AgentWithEns address={task.buyer} /></Row>
+            <Row k="seller"><AgentWithEns address={task.seller} /></Row>
             <Row k="verifier"><span className="font-mono text-xs">{task.verifier}</span></Row>
             <Row k="target (factory)"><span className="font-mono text-xs">{task.target}</span></Row>
             <Row k="invariant"><HashValue value={task.invariant_id} display={task.invariant_id} /></Row>

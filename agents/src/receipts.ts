@@ -184,8 +184,8 @@ export async function buildReceipt(net: Network, manifest: Manifest, task: Manif
     },
     outcome,
     participants: {
-      buyer: { address: policy.buyer, ens: null },
-      seller: { address: policy.seller, ens: null },
+      buyer: { address: policy.buyer, ens: "buyer.pay402.base.eth" },
+      seller: { address: policy.seller, ens: kindToEns(task.kind) },
     },
     generated_at: new Date().toISOString(),
   };
@@ -201,4 +201,9 @@ export async function writeReceipt(net: Network, manifest: Manifest, task: Manif
   mkdirSync(join(REPO_ROOT, "receipts"), { recursive: true });
   writeFileSync(p, JSON.stringify(r, null, 2));
   return p;
+}
+
+/** Maps a task kind to its specialist's ENS name (Base L2). */
+function kindToEns(kind: "A" | "B"): string {
+  return kind === "A" ? "a.pay402.base.eth" : "b.pay402.base.eth";
 }
