@@ -63,14 +63,14 @@ export async function attemptExploit(): Promise<void> {
   });
   const receipt = await pc.waitForTransactionReceipt({ hash: tx });
 
-  const captured = await pc.getContractEvents({
+  const captured = (await pc.getContractEvents({
     address: dep.escrow,
     abi: escrowAbi,
     eventName: "TaskCaptured",
     args: { taskId: BigInt(task.taskId) },
     fromBlock: receipt.blockNumber,
     toBlock: receipt.blockNumber,
-  });
+  })) as any[];
   if (captured.length === 0) {
     throw new Error("evidence did not capture — check the verifier policy binding");
   }

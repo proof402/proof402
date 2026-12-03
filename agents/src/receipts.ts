@@ -62,13 +62,13 @@ export async function buildReceipt(net: Network, manifest: Manifest, task: Manif
   const policy = toPolicy(task.policy);
   const from = BigInt(task.createdAtBlock);
 
-  const attempts = await pc.getContractEvents({
+  const attempts = (await pc.getContractEvents({
     address: dep.escrow,
     abi: escrowAbi,
     eventName: "EvidenceSubmitted",
     args: { taskId: BigInt(task.taskId) },
     fromBlock: from,
-  });
+  })) as any[];
 
   let outcome: Receipt["outcome"] = {
     event: "Open",
@@ -83,27 +83,27 @@ export async function buildReceipt(net: Network, manifest: Manifest, task: Manif
     refunded_human: null,
   };
 
-  const captured = await pc.getContractEvents({
+  const captured = (await pc.getContractEvents({
     address: dep.escrow,
     abi: escrowAbi,
     eventName: "TaskCaptured",
     args: { taskId: BigInt(task.taskId) },
     fromBlock: from,
-  });
-  const reclaimed = await pc.getContractEvents({
+  })) as any[];
+  const reclaimed = (await pc.getContractEvents({
     address: dep.escrow,
     abi: escrowAbi,
     eventName: "TaskReclaimed",
     args: { taskId: BigInt(task.taskId) },
     fromBlock: from,
-  });
-  const voided = await pc.getContractEvents({
+  })) as any[];
+  const voided = (await pc.getContractEvents({
     address: dep.escrow,
     abi: escrowAbi,
     eventName: "TaskVoided",
     args: { taskId: BigInt(task.taskId) },
     fromBlock: from,
-  });
+  })) as any[];
 
   async function blockTimestampOf(blockNumber: bigint): Promise<number> {
     const b = await pc.getBlock({ blockNumber });

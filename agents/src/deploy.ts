@@ -108,11 +108,11 @@ export async function deployAll(): Promise<DeploymentInfo> {
   log("verifier CCOIN", "1,000,000.00 (sandbox supply)");
 
   // sanity: read back the committed floor
-  const floor = await pc.readContract({
+  const floor = (await pc.readContract({
     address: verifier,
     abi: verifierAbi as unknown as Abi,
     functionName: "floor",
-  });
+  })) as bigint;
   console.log(`  ✓ committed floor    ${floor.toString()} CCOIN (25% of funding)\n`);
 
   const info: DeploymentInfo = {

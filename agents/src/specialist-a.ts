@@ -49,14 +49,14 @@ export async function attemptInvalid(which: 1 | 2): Promise<void> {
   const receipt = await pc.waitForTransactionReceipt({ hash: tx });
 
   // read the adjudication result from the escrow's own event
-  const events = await pc.getContractEvents({
+  const events = (await pc.getContractEvents({
     address: dep.escrow,
     abi: escrowAbi,
     eventName: "EvidenceSubmitted",
     args: { taskId: BigInt(task.taskId) },
     fromBlock: receipt.blockNumber,
     toBlock: receipt.blockNumber,
-  });
+  })) as any[];
   const last = events[events.length - 1];
   if (!last) throw new Error("no EvidenceSubmitted event found");
 

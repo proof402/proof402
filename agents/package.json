@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "bun-types": "^1.4.5"
   }
 }
