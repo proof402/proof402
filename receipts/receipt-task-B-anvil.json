@@ -1,0 +1,58 @@
+{
+  "schema": "veri402.receipt/1",
+  "network": {
+    "chain_id": 31337,
+    "name": "anvil",
+    "explorer": "http://localhost:8545"
+  },
+  "task": {
+    "id": 2,
+    "policy_hash": "0x3b035f2b6242f75b0a3ae032cf1cbf6f703a88d47ff8049a5239bc5dd718a3f5",
+    "terms": {
+      "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+      "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "verifier": "0x8147cae5d8b6f3c5cc2debc62c858b6d8ab75468",
+      "target": "0xe478203b7887c0e2ccbdda7df58730c8825d5df1",
+      "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+      "max_amount": "5000000",
+      "max_amount_human": "5.00 USDC",
+      "deadline": 1796323759,
+      "deadline_human": "2026-12-03T18:49:19.000Z"
+    }
+  },
+  "evidence": {
+    "hash": "0x3d6636f1b74ff724cff359a961ada725d808a9f7872b3641c96c39539760ff85",
+    "attempts": [
+      {
+        "attempt": 1,
+        "hash": "0x3d6636f1b74ff724cff359a961ada725d808a9f7872b3641c96c39539760ff85",
+        "passed": true,
+        "tx": "0x5b532dadd0ca490755087611b932b5601c52d6e21549d1a23e1c5e059b629efc"
+      }
+    ],
+    "verifier_version": "vault-exploit-v1"
+  },
+  "outcome": {
+    "event": "TaskCaptured",
+    "tx": "0x5b532dadd0ca490755087611b932b5601c52d6e21549d1a23e1c5e059b629efc",
+    "block": 54,
+    "timestamp": 1796321963,
+    "payout": "4950000",
+    "payout_human": "4.95 USDC",
+    "fee": "50000",
+    "fee_human": "0.05 USDC",
+    "refunded": null,
+    "refunded_human": null
+  },
+  "participants": {
+    "buyer": {
+      "address": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "ens": null
+    },
+    "seller": {
+      "address": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+      "ens": null
+    }
+  },
+  "generated_at": "2026-12-03T18:19:23.571Z"
+}

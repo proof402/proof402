@@ -1,0 +1,64 @@
+{
+  "schema": "veri402.receipt/1",
+  "network": {
+    "chain_id": 31337,
+    "name": "anvil",
+    "explorer": "http://localhost:8545"
+  },
+  "task": {
+    "id": 1,
+    "policy_hash": "0x132a4907309975294c5820f833eeee3e71723e5d3b481dee1e4345027a51c47c",
+    "terms": {
+      "seller": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+      "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "verifier": "0x8147cae5d8b6f3c5cc2debc62c858b6d8ab75468",
+      "target": "0xe478203b7887c0e2ccbdda7df58730c8825d5df1",
+      "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+      "max_amount": "5000000",
+      "max_amount_human": "5.00 USDC",
+      "deadline": 1796322259,
+      "deadline_human": "2026-12-03T18:24:19.000Z"
+    }
+  },
+  "evidence": {
+    "hash": "0xfc74a3d7f775fd0263a24571262234abd2038a7b98df60a0a8c5261dcfc2a0c8",
+    "attempts": [
+      {
+        "attempt": 1,
+        "hash": "0x644e22421a95b27c762dcc0596c2b2fd8f23e6ead1d3c46df7b851d3ec0f4f86",
+        "passed": false,
+        "tx": "0xb0bffe9425ceaa7529f2afc95aab416e90c56004510df513a2aa47394dfb2c55"
+      },
+      {
+        "attempt": 2,
+        "hash": "0xfc74a3d7f775fd0263a24571262234abd2038a7b98df60a0a8c5261dcfc2a0c8",
+        "passed": false,
+        "tx": "0x0b761759e75f9045122d8d79a25b2c8db09d7feb100b51ee0249265d12562f3f"
+      }
+    ],
+    "verifier_version": "vault-exploit-v1"
+  },
+  "outcome": {
+    "event": "TaskReclaimed",
+    "tx": "0xa7f15ca280075e7554191bfa74d583e15f1ab1de9f8af88e5f1ab7d08ba86011",
+    "block": 56,
+    "timestamp": 1796322319,
+    "payout": null,
+    "payout_human": null,
+    "fee": null,
+    "fee_human": null,
+    "refunded": "5000000",
+    "refunded_human": "5.00 USDC"
+  },
+  "participants": {
+    "buyer": {
+      "address": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "ens": null
+    },
+    "seller": {
+      "address": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+      "ens": null
+    }
+  },
+  "generated_at": "2026-12-03T18:19:23.548Z"
+}

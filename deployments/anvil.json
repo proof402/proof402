@@ -1,0 +1,35 @@
+{
+  "network": "anvil",
+  "chainId": 31337,
+  "rpc": "http://127.0.0.1:8545",
+  "explorer": "http://localhost:8545",
+  "deployedAt": "2026-12-03T18:19:18.963Z",
+  "deployer": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "treasury": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "token": {
+    "address": "0x674d2bdf7453224faeb67b95464076f27724b925",
+    "isMock": true,
+    "label": "MockUSDC (demo fallback, NOT Circle USDC)"
+  },
+  "escrow": "0xa88497c8e7a709a7bc3cea2aafc56dec949d473d",
+  "verifier": {
+    "address": "0x8147cae5d8b6f3c5cc2debc62c858b6d8ab75468",
+    "version": "vault-exploit-v1",
+    "sandboxFunding": "5000000",
+    "floorBps": "2500",
+    "invariantId": "0xbeef00000000000000000000000000000000000000000000000000000000beef"
+  },
+  "factory": "0xe478203b7887c0e2ccbdda7df58730c8825d5df1",
+  "template": "0x39a804687fa2fac280416bceb62f53595a91df49",
+  "coin": "0x554c1115803a182d6fce89bbbd1a4363a1f0d606",
+  "transactions": {
+    "MockUSDC": "0xe0c9a164c94960ab7030a0163e99d8593f510e7ca8e3fe7fbf9b0c68eba2ecee",
+    "MockUSDC_faucetMint_buyer": "0x59612b5653ada30f7e90bfc847922d399f44ab85a589fc8b4cabcd7bc69e5ff5",
+    "Veri402Escrow": "0x09010f7e0013581e5eb5bce484da3144ab2e4aa8561b0a9e153fe5235a46c5e8",
+    "ChallengeCoin": "0x1ba17bb95421e9bee1e1a71baefbada3c75b4b927c202596237255a1fe2711bb",
+    "ChallengeVault": "0x5c3f1012a48f3b3fb7c5bbd42e5176d12e56c44f2e13a115cbaf10d3f37a58a3",
+    "ChallengeVaultFactory": "0x761bcc8f6069e9e7997aa4b694ad12b9582c22dfc10942d108ede282804a1fb2",
+    "VaultExploitVerifier": "0xb5591b45ca79cdcd5faf5391af241076b8a8abe947690c41f95cddd07e395ae8",
+    "ChallengeCoin_mint_verifier": "0x2d1572493baa09337830ad4c6d1dcc29d022644beb32c8e401dad8efbb8660cd"
+  }
+}

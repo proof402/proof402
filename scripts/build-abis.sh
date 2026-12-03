@@ -4,8 +4,12 @@
 #   scripts/build-abis.sh
 set -euo pipefail
 cd "$(dirname "$0")/../contracts"
-mkdir -p abis
+mkdir -p abis bytecode
+forge build --quiet
 for c in Veri402Escrow VaultExploitVerifier ChallengeVault ChallengeVaultFactory ChallengeCoin MockUSDC; do
-  forge inspect "$c" abi > "abis/$c.json"
+  # forge inspect renders ABIs as tables in this toolchain version; use the raw
+  # build artifact's abi field directly (deterministic, machine-readable).
+  jq '.abi' "out/$c.sol/$c.json" > "abis/$c.json"
+  forge inspect "$c" bytecode > "bytecode/$c.bin"
 done
-echo "wrote ABIs to contracts/abis/: $(ls abis | tr '\n' ' ')"
+echo "wrote ABIs to contracts/abis/ and bytecode to contracts/bytecode/: $(ls abis | tr '\n' ' ')"

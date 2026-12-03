@@ -29,5 +29,8 @@ lcov.info
 .idea/
 *.swp
 
+# --- veri402 runtime state ---
+runtime/
+
 # --- graphify generated artifacts ---
 graphify-out/

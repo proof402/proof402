@@ -122,6 +122,13 @@ contract Veri402Escrow is ReentrancyGuard {
         require(block.timestamp <= t.policy.deadline, "V402: deadline passed");
         require(t.attemptCount < MAX_ATTEMPTS, "V402: attempts exhausted");
 
+        // Adjudication needs its full, fixed gas budget. Without this floor, a
+        // gas-starved call would revert inside the verifier, be caught below,
+        // and count as a cheap NEUTRAL failure — so eth_estimateGas would
+        // lowball the whole tx and the sandbox would never run. We refuse
+        // loudly instead: gas estimation then reflects the true requirement.
+        require(gasleft() >= VERIFY_GAS_CAP + 100_000, "V402: insufficient adjudication gas");
+
         unchecked {
             ++t.attemptCount; // bounded by MAX_ATTEMPTS
         }

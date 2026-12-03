@@ -396,6 +396,36 @@ contract Veri402EscrowTest is Test {
         escrow.submitEvidence(id, hex"ff");
     }
 
+    /// @notice A gas-starved attempt must revert LOUDLY (not be caught as a
+    ///         cheap neutral failure), so gas estimation can never lowball
+    ///         adjudication into a no-op.
+    function test_gasStarvedAttemptRevertsLoudlyAndRecordsNothing() public {
+        uint256 id = _create(address(trueV));
+        (bool ok, bytes memory ret) = address(escrow).call{gas: 120_000}(
+            abi.encodeCall(Veri402Escrow.submitEvidence, (id, hex"02"))
+        );
+        assertFalse(ok, "starved call must revert");
+        assertEq(_revertString(ret), "V402: insufficient adjudication gas");
+        (,,, uint16 attempts) = _task(id);
+        assertEq(attempts, 0, "starved attempt must not be recorded");
+        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+    }
+
+    function _revertString(bytes memory ret) internal pure returns (string memory) {
+        if (ret.length < 100) return "";
+        return string(abi.decode(slice(ret, 4, ret.length - 4), (string)));
+    }
+
+    function slice(bytes memory data, uint256 start, uint256 end)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        bytes memory out = new bytes(end - start);
+        for (uint256 i = 0; i < end - start; ++i) out[i] = data[start + i];
+        return out;
+    }
+
     // ---------------------------------------------------------------------- utils
     function _task(uint256 id)
         internal

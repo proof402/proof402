@@ -1,53 +1,589 @@
-
-╭-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------╮
-| Type        | Signature                                                                               | Selector                                                           |
-+============================================================================================================================================================================+
-| event       | EvidenceSubmitted(uint256,bytes32,uint256,bool)                                         | 0xf25e408bd6b4738d4b4923d16893492d6c9ad4c260e1caa1eab776281c9616f7 |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| event       | FeesWithdrawn(address,uint256)                                                          | 0xc0819c13be868895eb93e40eaceb96de976442fa1d404e5c55f14bb65a8c489a |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| event       | TaskCaptured(uint256,address,uint256,uint256)                                           | 0x860a57f1c220d242f8463c8adae0675b31e9e7150446ca4b0feaf7cbc56af564 |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| event       | TaskCreated(uint256,Veri402Types.Policy,bytes32)                                        | 0x61eb5c17bc316f123552ba47a629219d3b023504edfc3702b2b3f5e296ab6cb7 |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| event       | TaskReclaimed(uint256,address,uint256)                                                  | 0x54725821f9449f2c0ddc73d5005c6d99f5b07a76690237b4b58d597e225338c4 |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| event       | TaskVoided(uint256,address,uint256)                                                     | 0x909fb35605665a3451f3b02842062bfca309adf1e8d878432e1ef8f4b04de615 |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | FEE_BPS() view returns (uint16)                                                         | 0xbf333f2c                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | MAX_ATTEMPTS() view returns (uint16)                                                    | 0x30e4349c                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | POLICY_VERSION() view returns (uint16)                                                  | 0xc1bb9bb6                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | VERIFY_GAS_CAP() view returns (uint32)                                                  | 0x45be3b01                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | accruedFees() view returns (uint256)                                                    | 0x682c2058                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | createTask(Veri402Types.Policy) nonpayable returns (uint256)                            | 0x25a9dce5                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | nextTaskId() view returns (uint256)                                                     | 0xfdc3d8d7                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | openObligations() view returns (uint256)                                                | 0x9c57715f                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | reclaim(uint256) nonpayable                                                             | 0x2dabbeed                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | solvencyShortfall() view returns (uint256)                                              | 0x8566095c                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | submitEvidence(uint256,bytes) nonpayable returns (bool)                                 | 0x93c7a71b                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | taskState(uint256) view returns (Veri402Types.TaskState)                                | 0x26c6bee1                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | tasks(uint256) view returns (Veri402Types.Policy,bytes32,Veri402Types.TaskState,uint16) | 0x8d977672                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | token() view returns (IERC20)                                                           | 0xfc0c546a                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | treasury() view returns (address)                                                       | 0x61d027b3                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | voidTask(uint256) nonpayable                                                            | 0x7ec419d7                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| function    | withdrawFees() nonpayable                                                               | 0x476343ee                                                         |
-|-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------|
-| constructor | constructor(IERC20,address) nonpayable                                                  |                                                                    |
-╰-------------+-----------------------------------------------------------------------------------------+--------------------------------------------------------------------╯
-
+[
+  {
+    "type": "constructor",
+    "inputs": [
+      {
+        "name": "token_",
+        "type": "address",
+        "internalType": "contract IERC20"
+      },
+      {
+        "name": "treasury_",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "FEE_BPS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint16",
+        "internalType": "uint16"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_ATTEMPTS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint16",
+        "internalType": "uint16"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "POLICY_VERSION",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint16",
+        "internalType": "uint16"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "VERIFY_GAS_CAP",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "accruedFees",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "createTask",
+    "inputs": [
+      {
+        "name": "p",
+        "type": "tuple",
+        "internalType": "struct Veri402Types.Policy",
+        "components": [
+          {
+            "name": "version",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "chainId",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "buyer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "seller",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "verifier",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "target",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "invariantId",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "maxAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "deadline",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "salt",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "nextTaskId",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "openObligations",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "reclaim",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "solvencyShortfall",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "submitEvidence",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "evidence",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "passed",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "taskState",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "enum Veri402Types.TaskState"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "tasks",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "policy",
+        "type": "tuple",
+        "internalType": "struct Veri402Types.Policy",
+        "components": [
+          {
+            "name": "version",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "chainId",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "buyer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "seller",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "verifier",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "target",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "invariantId",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "maxAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "deadline",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "salt",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      },
+      {
+        "name": "policyHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "state",
+        "type": "uint8",
+        "internalType": "enum Veri402Types.TaskState"
+      },
+      {
+        "name": "attemptCount",
+        "type": "uint16",
+        "internalType": "uint16"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "token",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IERC20"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "treasury",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "voidTask",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "withdrawFees",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "EvidenceSubmitted",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "evidenceHash",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "attempt",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "passed",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FeesWithdrawn",
+    "inputs": [
+      {
+        "name": "treasury",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TaskCaptured",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "seller",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "payout",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "fee",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TaskCreated",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "policy",
+        "type": "tuple",
+        "indexed": false,
+        "internalType": "struct Veri402Types.Policy",
+        "components": [
+          {
+            "name": "version",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "chainId",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "buyer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "seller",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "verifier",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "target",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "invariantId",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "maxAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "deadline",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "salt",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      },
+      {
+        "name": "policyHash",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TaskReclaimed",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "buyer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TaskVoided",
+    "inputs": [
+      {
+        "name": "taskId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "buyer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  }
+]
