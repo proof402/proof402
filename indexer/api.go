@@ -1,0 +1,164 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+type APIServer struct {
+	Store           *Store
+	Ingestor        *Ingestor
+	ChainID         int64
+	EscrowHex       string
+	VerifierVersion string
+	Explorer        string
+}
+
+func (a *APIServer) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", a.handleHealth)
+	mux.HandleFunc("/v1/tasks", a.handleTasks)
+	mux.HandleFunc("/v1/tasks/", a.handleTaskSubroutes)
+	mux.HandleFunc("/v1/stats", a.handleStats)
+	return cors(mux)
+}
+
+func cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+	cursor, cursorHash, _ := a.Store.Cursor(a.ChainID, a.EscrowHex)
+	behind := int64(0)
+	if a.Ingestor.Latest >= uint64(cursor) && cursor >= 0 {
+		behind = int64(a.Ingestor.Latest) - cursor
+	} else if cursor < 0 {
+		behind = int64(a.Ingestor.Latest)
+	}
+	writeJSON(w, 200, map[string]any{
+		"ok":           true,
+		"chain_id":     a.ChainID,
+		"escrow":       a.EscrowHex,
+		"latest_block": a.Ingestor.Latest,
+		"cursor_block": cursor,
+		"cursor_hash":  cursorHash,
+		"blocks_behind": behind,
+		"stale":        behind > 3,
+		"verifier_version": a.VerifierVersion,
+	})
+}
+
+func (a *APIServer) handleTasks(w http.ResponseWriter, r *http.Request) {
+	tasks, err := a.Store.ListTasks(a.ChainID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if tasks == nil {
+		tasks = []Task{}
+	}
+	writeJSON(w, 200, map[string]any{"tasks": tasks, "count": len(tasks)})
+}
+
+func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/") // v1 tasks {chain} {id} [sub]
+	if len(parts) < 4 {
+		writeErr(w, 404, "expected /v1/tasks/{chainId}/{taskId}[/attempts|/receipt]")
+		return
+	}
+	chainID, err := strconv.ParseInt(parts[2], 10, 64)
+	if err != nil {
+		writeErr(w, 400, "bad chainId")
+		return
+	}
+	taskID, err := strconv.ParseInt(parts[3], 10, 64)
+	if err != nil {
+		writeErr(w, 400, "bad taskId")
+		return
+	}
+	task, err := a.Store.GetTask(chainID, a.EscrowHex, taskID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if task == nil {
+		writeErr(w, 404, fmt.Sprintf("task %d not found on chain %d escrow %s", taskID, chainID, a.EscrowHex))
+		return
+	}
+	sub := ""
+	if len(parts) >= 5 {
+		sub = parts[4]
+	}
+	switch sub {
+	case "":
+		writeJSON(w, 200, task)
+	case "attempts":
+		attempts, err := a.Store.ListAttempts(chainID, a.EscrowHex, taskID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if attempts == nil {
+			attempts = []Attempt{}
+		}
+		writeJSON(w, 200, map[string]any{"task_id": taskID, "attempts": attempts, "count": len(attempts)})
+	case "receipt":
+		attempts, err := a.Store.ListAttempts(chainID, a.EscrowHex, taskID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		rc, err := BuildReceipt(task, attempts, a.VerifierVersion, a.Explorer)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, 200, rc)
+	default:
+		writeErr(w, 404, "unknown subresource "+sub)
+	}
+}
+
+func (a *APIServer) handleStats(w http.ResponseWriter, r *http.Request) {
+	st, err := a.Store.Stats(a.ChainID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	st.ByState = orEmpty(st.ByState)
+	writeJSON(w, 200, st)
+}
+
+func orEmpty(m map[string]int64) map[string]int64 {
+	if m == nil {
+		return map[string]int64{}
+	}
+	return m
+}
+
+func serve(addr string, handler http.Handler) {
+	log.Printf("[api] listening on %s", addr)
+	_ = http.ListenAndServe(addr, handler)
+}

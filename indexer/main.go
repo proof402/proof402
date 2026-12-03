@@ -1,0 +1,97 @@
+// Veri402 evidence indexer — a read-only derived view of the escrow's events.
+//
+// The contracts are the settlement authority; this service only observes, stores
+// idempotently, and serves queries + canonical receipts. It never writes to the
+// chain and never has settlement authority.
+//
+// Usage:
+//
+//	go run . -rpc http://127.0.0.1:8545 \
+//	         -escrow 0x… -verifier 0x… -chain 31337 -from 0 \
+//	         -db runtime/indexer.db -listen 127.0.0.1:8787
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/ethclient"
+
+	verbind "veri402.dev/indexer/bindings/verifier"
+)
+
+func main() {
+	var (
+		rpc      = flag.String("rpc", "http://127.0.0.1:8545", "JSON-RPC endpoint")
+		escrow   = flag.String("escrow", "", "Veri402Escrow address")
+		verifier = flag.String("verifier", "", "VaultExploitVerifier address")
+		chain    = flag.Int64("chain", 31337, "chain id")
+		from     = flag.Uint64("from", 0, "deployment block (ingestion floor)")
+		chunk    = flag.Uint64("chunk", 200, "max blocks per poll")
+		dbPath   = flag.String("db", "runtime/indexer.db", "SQLite path")
+		listen   = flag.String("listen", "127.0.0.1:8787", "HTTP listen address")
+		poll     = flag.Duration("poll", 2*time.Second, "poll interval")
+		explorer = flag.String("explorer", "https://sepolia.basescan.org", "explorer base URL for receipts")
+	)
+	flag.Parse()
+
+	if *escrow == "" || *verifier == "" {
+		fmt.Fprintln(os.Stderr, "-escrow and -verifier are required (see deployments/*.json)")
+		flag.Usage()
+		os.Exit(2)
+	}
+
+	client, err := ethclient.Dial(*rpc)
+	if err != nil {
+		log.Fatalf("dial rpc: %v", err)
+	}
+
+	store, err := OpenStore(*dbPath)
+	if err != nil {
+		log.Fatalf("open store: %v", err)
+	}
+	defer store.Close()
+
+	escAddr := common.HexToAddress(*escrow)
+	verAddr := common.HexToAddress(*verifier)
+
+	ing, err := NewIngestor(client, store, escAddr, verAddr, *chain, *from, *chunk, *poll)
+	if err != nil {
+		log.Fatalf("ingestor: %v", err)
+	}
+
+	// verifier version read from the chain (display metadata only)
+	verVersion := "unknown"
+	if vc, err := verbind.NewVaultExploitVerifier(verAddr, client); err == nil {
+		if v, err := vc.VerifierVersion(nil); err == nil {
+			verVersion = v
+		}
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	go func() {
+		if err := ing.Run(ctx); err != nil {
+			log.Printf("[ingest] stopped: %v", err)
+		}
+	}()
+
+	api := &APIServer{
+		Store:           store,
+		Ingestor:        ing,
+		ChainID:         *chain,
+		EscrowHex:       escAddr.Hex(),
+		VerifierVersion: verVersion,
+		Explorer:        *explorer,
+	}
+	fmt.Printf("veri402-indexer: chain=%d escrow=%s verifier=%s rpc=%s verifierVersion=%s\n",
+		*chain, escAddr.Hex(), verAddr.Hex(), *rpc, verVersion)
+	serve(*listen, api.Handler())
+}
