@@ -1,0 +1,64 @@
+{
+  "schema": "proof402.receipt/1",
+  "network": {
+    "chain_id": 84532,
+    "name": "basesepolia",
+    "explorer": "https://sepolia.basescan.org"
+  },
+  "task": {
+    "id": 1,
+    "policy_hash": "0xc6205d43b5eaebc3bcc783043f6e25e3e36eecfbb0051d7080b927faac35970b",
+    "terms": {
+      "seller": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+      "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "verifier": "0x984cf504165c1be7c734a4bec527736bf0102084",
+      "target": "0x270a0b959dd105fef178e46416478d810b33b327",
+      "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+      "max_amount": "5000000",
+      "max_amount_human": "5.00 USDC",
+      "deadline": 1796325837,
+      "deadline_human": "2026-12-03T19:23:57.000Z"
+    }
+  },
+  "evidence": {
+    "hash": "0xfc74a3d7f775fd0263a24571262234abd2038a7b98df60a0a8c5261dcfc2a0c8",
+    "attempts": [
+      {
+        "attempt": 1,
+        "hash": "0x644e22421a95b27c762dcc0596c2b2fd8f23e6ead1d3c46df7b851d3ec0f4f86",
+        "passed": false,
+        "tx": "0xdac20efe81738b82c295cb7b6220e2d95ec41f1868a7697c9822fea756c011ee"
+      },
+      {
+        "attempt": 2,
+        "hash": "0xfc74a3d7f775fd0263a24571262234abd2038a7b98df60a0a8c5261dcfc2a0c8",
+        "passed": false,
+        "tx": "0x6818fd56a4f126d75027eed73781809e436e2acde6f4f7032701983b64d8717b"
+      }
+    ],
+    "verifier_version": "vault-exploit-v1"
+  },
+  "outcome": {
+    "event": "Open",
+    "tx": null,
+    "block": null,
+    "timestamp": null,
+    "payout": null,
+    "payout_human": null,
+    "fee": null,
+    "fee_human": null,
+    "refunded": null,
+    "refunded_human": null
+  },
+  "participants": {
+    "buyer": {
+      "address": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "ens": null
+    },
+    "seller": {
+      "address": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+      "ens": null
+    }
+  },
+  "generated_at": "2026-12-03T19:19:14.896Z"
+}

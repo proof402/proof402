@@ -1,0 +1,33 @@
+{
+  "network": "basesepolia",
+  "chainId": 84532,
+  "rpc": "https://sepolia.base.org",
+  "explorer": "https://sepolia.basescan.org",
+  "deployedAt": "2026-12-03T19:18:55.067Z",
+  "deployer": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "treasury": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "token": {
+    "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "isMock": false,
+    "label": "Native USDC (Circle, testnet)"
+  },
+  "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+  "verifier": {
+    "address": "0x984cf504165c1be7c734a4bec527736bf0102084",
+    "version": "vault-exploit-v1",
+    "sandboxFunding": "5000000",
+    "floorBps": "2500",
+    "invariantId": "0xbeef00000000000000000000000000000000000000000000000000000000beef"
+  },
+  "factory": "0x270a0b959dd105fef178e46416478d810b33b327",
+  "template": "0x8266b9de89c185b682d18e0c42228e58079b128e",
+  "coin": "0xa52b46d3268f1ece54f77500d6aa301b51061535",
+  "transactions": {
+    "Proof402Escrow": "0xeb3c25c6455a867768574229de5ff1995c2951a50462c3c5d51678f5930717fd",
+    "ChallengeCoin": "0x3c3431d45a857d56dfc6ae52c0f728584b9e782000a2dd852d6a0dafd61761d7",
+    "ChallengeVault": "0x088649afb3e6c7588c07a877189584bb7ed9fe2c13c095735ac0f0c9c5f57893",
+    "ChallengeVaultFactory": "0x55eb375605382c4fab5a882fea0cf15722bd2a629bfe1ea4647b65b4cc89ac21",
+    "VaultExploitVerifier": "0x779011039cb953cfbd08df747fa587e5775efe7a3e8d9608a9e8c33aae3eb451",
+    "ChallengeCoin_mint_verifier": "0xd4a0f47164595e680045b7dc2f7a4b9afa2e0e3a57a0ac4056589fe152eb5d92"
+  }
+}
