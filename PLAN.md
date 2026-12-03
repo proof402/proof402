@@ -1,0 +1,244 @@
+# PLAN.md
+
+The plan of record for Proof402: what the system must guarantee, how it is built and
+checked, where it stands, and the questions still open. The full design, with every
+contract, flow and service, is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The
+reference docs are indexed in [`docs/README.md`](docs/README.md).
+
+## 1. The problem and the bet
+
+x402 makes an HTTP request payable: the server answers `402 Payment Required`, the
+client pays, the response arrives. Payment settles on delivery, not on correctness. That
+is fine for a weather reading and wrong for an audit, a data job or a model run, where
+the buyer cannot tell a good answer from a plausible one until later.
+
+The bet: for any task whose success can be stated as a **deterministic predicate**, the
+payment should wait for the predicate, not for the response. Proof402 holds the payment
+in escrow, lets the seller submit evidence, replays the evidence in an onchain verifier,
+and releases the money only on a pass. Nothing passes by the deadline → the buyer takes
+everything back, without anyone's approval.
+
+## 2. What must always be true (the five facts)
+
+| # | Fact | Enforced by |
+|---|------|-------------|
+| 1 | **Terms fixed** before any work: seller, amount, verifier, target, invariant, deadline, hashed into `policyHash` | `createTask` stores the policy and its hash; the escrow overwrites `version` and `chainId` itself |
+| 2 | **Funds held**: the buyer's maximum moves into escrow up front | `transferFrom` inside `createTask` |
+| 3 | **Invalid fails**: bad evidence moves nothing; retries stay open until the deadline | verifier runs in a fresh sandbox under a gas cap; a failed or reverting verify is neutral |
+| 4 | **Valid captures**: a pass pays the *recorded* seller, exactly once, minus 1% | payout reads `policy.seller`, never `msg.sender`; terminal states are sticky |
+| 5 | **Expiry reclaims**: after the deadline the full hold returns to the buyer | `reclaim` is permissionless after the deadline; no fee |
+
+Every feature is judged against this table first. A change that weakens a row does not
+ship, whatever else it adds.
+
+## 3. How this is built
+
+Proof402 is built by its owner working with an AI coding agent (Claude Code). The split
+is deliberate, and the decision log in `docs/ARCHITECTURE.md` §15 records who made each call.
+
+- **The owner decides.** Problem framing, scope and cut order; the five facts; chains,
+  tokens and stack; what may be mocked and what must be real; key custody (the owner
+  keeps `pay402.base.eth` and signs owner transactions in their own wallet); when
+  something is good enough to ship.
+- **The agent drafts and explores.** It writes code and docs, lays out options with their
+  trade-offs before a decision, runs the checks, and reports results it observed, not
+  results it expects.
+- **Nothing is accepted on the agent's word.** Every claim must be backed by one of:
+  a Foundry test or fuzz invariant, a Lean proof, a cross-language golden vector, an
+  onchain transaction, or a run in a real browser. Examples of what these checks caught:
+
+  | Caught | By | Fix |
+  |---|---|---|
+  | EIP-1167 assembly clones deployed empty contracts under Cancun | Foundry suite | plain `CREATE` per attempt (decision 15) |
+  | `eth_estimateGas` lowballed `submitEvidence`, so the sandbox never ran | end-to-end run: zero `SandboxAttempt` events | escrow refuses sub-cap adjudication gas (decision 18) |
+  | the Basenames gateway needs ENSIP-10 `resolve()`, which v1 of our resolver lacked | resolving the names from Ethereum mainnet | `AgentNameResolver` v2 |
+  | the strict CSP would have blocked the CCIP-Read name check before payment | CSP violation reports from a local run | `api.coinbase.com` in `connect-src` |
+  | the site showed 0.09 USDC where the chain paid 0.099 | the in-browser verifier, on its first run | exact BigInt formatting everywhere |
+
+- **Rules the agent works under.** No chain credentials in chat; keys are written only to
+  gitignored files and never printed. Never edit `runtime/tachi-*.json` by hand. Never
+  make a failing check pass by loosening an ownership or authorization check. Deploys are
+  followed by a live check of the deployed thing.
+
+## 4. Where it stands
+
+| Area | State | Evidence |
+|---|---|---|
+| Escrow, verifier, sandbox challenge | live on Base Sepolia and Hedera 296; source-verified on Basescan | `deployments/`, `receipts/receipt-task-{A,B}-*.json` |
+| Task board on Bitcoin signet (Tachi) | live, under Tachi's 1M-gas cap | `receipts/receipt-tachi-five-facts.json` |
+| HTTP 402, stock `exact` clients | live: `Proof402X402Intake` turns an EIP-3009 authorization into a hold | `examples/x402-stock-client/`, `receipts/receipt-x402-exact-stock-client.json` |
+| HTTP 402 on Tachi | live: `TachiX402Escrow` with an evaluator that recomputes the result | `receipts/receipt-tachi-x402.json` |
+| Agent identity | ERC-8004 on Base and Tachi; ENS names `buyer/a/b.pay402.base.eth` with ENSIP-25/26/28/31 records | `bun run ens:verify`, `bun run tachi:registry check` |
+| Always-on agents | Fly app `proof402-loop`: a full five-fact cycle on Base Sepolia every 20 minutes | the live Tasks page |
+| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (13 tests, race detector clean) |
+| Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
+| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests | `docs/ARCHITECTURE.md` §12 |
+
+## 5. Open questions
+
+Each entry states the problem, the options with their costs, and where the discussion
+stands. They are written to be argued with, not executed blindly.
+
+### 5.1 Which tasks can a deterministic verifier judge?
+
+*Context.* Today's verifier answers one question: did calldata break an invariant in a
+fresh sandbox? On Tachi, the evaluator recomputes a signal from public chain data. Both
+work because the answer is a pure function of public inputs.
+
+*Options.* (a) More sandbox predicates (balance floors, access-control breaks, oracle
+deviation). (b) Recomputation verifiers for any job whose output is a function of
+on-chain or content-addressed inputs. (c) Succinct proofs (zk) for jobs too expensive to
+replay. (d) Optimistic verification with a challenge window for subjective work.
+
+*Trade-offs.* (a) and (b) keep the guarantee exact but cover a narrow class. (c) widens
+the class at the cost of a proving system per job type. (d) admits subjective work but
+reintroduces a judge, which is what Proof402 removes.
+
+*Where it stands.* (a) and (b) are in production. (c) is the natural next class. (d) is
+out of scope: if a human must judge, Proof402 is the wrong tool and should say so.
+
+### 5.2 How independent must the evaluator be?
+
+*Context.* In the Tachi x402 flow the buyer is its own evaluator. It decides by
+recomputation, so it cannot lie without the lie being checkable, but it can stay silent
+until expiry and take the refund.
+
+*Options.* (a) A separate evaluator key run by a third party. (b) Anyone may trigger
+`complete` by submitting a matching recomputation. (c) A small evaluator committee with a
+threshold.
+
+*Trade-offs.* (b) removes the silent-buyer problem with no new trust, but only for jobs
+that are cheap to recompute onchain. (a) and (c) generalize, at the cost of liveness and
+collusion assumptions.
+
+*Where it stands.* Leaning (b) wherever recomputation fits in the gas budget, (a) otherwise.
+
+### 5.3 Can evidence stay private?
+
+*Context.* Evidence is calldata in a public transaction. For exploit tasks that publishes
+the exploit the moment it is proven.
+
+*Options.* (a) Commit-reveal: commit `hash(evidence)` first, reveal after capture.
+(b) Encrypt evidence to the verifier's environment (TEE). (c) Prove knowledge of a
+breaking input in zero knowledge.
+
+*Trade-offs.* (a) only delays disclosure. (b) adds hardware trust. (c) is the clean answer
+and the most work per task type.
+
+*Where it stands.* Open. The receipts already separate the evidence hash from the
+evidence, so any of the three fits without a schema change.
+
+### 5.4 Is a full hold per task acceptable?
+
+*Context.* Each task escrows its maximum. An agent running a thousand small jobs locks a
+thousand maximums.
+
+*Options.* (a) Keep full holds; they make facts 2 and 5 visible onchain. (b) A buyer
+balance in escrow with per-task reservations. (c) EIP-3009 authorizations held off-chain
+until capture (closer to raw x402, but expiry becomes invisible).
+
+*Trade-offs.* (b) keeps the visibility with less capital locked, at the cost of a more
+complex solvency invariant. (c) was rejected for the core design (decision 8) because
+nothing moves on expiry, so nothing can be shown.
+
+*Where it stands.* (a) until (b) has its own invariant tests and a Lean model.
+
+### 5.5 Who may publish a verifier?
+
+*Context.* We deploy the verifier and the challenge ourselves (trusted setup, stated in
+the README).
+
+*Options.* (a) Curated list. (b) Permissionless verifiers whose bytecode hash and version
+are part of the policy hash, so a buyer commits to an exact verifier. (c) Bonded
+verifiers that lose a stake if shown wrong.
+
+*Where it stands.* (b) is already half true: `verifier` is in the policy and its version is
+recorded in every receipt. What is missing is discovery and a review story.
+
+### 5.6 How should another agent check a task?
+
+*Context.* The site can re-check any task against the chain in the visitor's browser
+(`inspector/src/verify.ts`). An agent cannot use a web page.
+
+*Options.* (a) Publish the same checks as a package plus a CLI
+(`proof402-verify <task>`). (b) Expose them as an MCP tool. (c) Both, sharing one module.
+
+*Where it stands.* Leaning (c): one module, two front doors. The trust story stays the
+same in all three: only the chain's public RPC is asked.
+
+### 5.7 What is an agent's identity when it has no name?
+
+*Context.* Names (ENS) are an identity layer, and they must be claimed explicitly. Until
+recently the agents fell back to configured names when no registry existed, so a name could
+be assumed rather than claimed.
+
+*Options.* (a) The account itself, as CAIP-10 `eip155:<chain>:<address>`. (b) A fresh hash
+of the account under a post-quantum hash (SHA-3, BLAKE3). (c) A random identifier.
+(d) A registry-assigned id (ERC-8004 `agentId`).
+
+*Trade-offs.* (a) needs no setup and is what settlement pays. (b) adds nothing: the address
+is already a 256-bit keccak hash, which is quantum-resistant at this size; the exposure is the
+ECDSA key behind it, which re-hashing cannot fix. (c) cannot be verified against anything.
+(d) is verifiable, but only once an agent registers.
+
+*Decision.* (a) by default, (d) and an ENS name as explicit claims on top (decision 36). The
+post-quantum path is a smart-account wallet that verifies an ML-DSA or SLH-DSA signature; the
+identity format survives that change because it is still an address.
+
+### 5.8 What feedback goes back to Tachi?
+
+*Context.* Three ledger behaviours cost real debugging time (see §7): the co-sign funding
+index keyed on the original L1 outpoint, change-address ownership for `TRANSFER`, and the
+EVM clock lag. Each has a reproduction in `agents/src/tachi/`.
+
+*Where it stands.* Write each up with its repro and the workaround we ship.
+
+## 6. Commands
+
+```bash
+cd contracts && forge test                        # 91 tests, incl. invariant fuzzing
+cd lean && lake build                             # state-machine proofs
+cd policy && cabal test                           # Haskell golden vectors
+cd agents && bun run golden                       # TS == Solidity policy hash
+cd indexer && go test -race ./...                 # API, edge, stream, guard
+cd agents && PROOF402_NETWORK=anvil bun run demo  # five facts end-to-end on a local chain
+cd inspector && bun run dev                       # the site on 127.0.0.1:5173
+flyctl deploy --app proof402 --remote-only        # public site + API
+```
+
+Lean and Cabal builds need a local copy of the tree when the repo sits on a network volume.
+
+## 7. Tachi ledger rules (encoded in `agents/src/tachi/`)
+
+- The co-sign funding index keys on the vault's **original L1 deposit outpoint** for every
+  spend, not only the first.
+- A `TRANSFER`'s inputs must be owned by the transaction's own **raw pubkey**; change goes
+  to the raw-key bech32m address (change to the vault NUMS key or a tweaked P2TR key cannot
+  be spent by the sender).
+- The EVM block clock lags wall-clock time by about 100 s; expiry logic anchors on the
+  receipt's `block_time` and polls with free simulations.
+- Balance top-ups use the ledger-native `DEPOSIT` (gas tank).
+- Nonces are reserved and strictly increasing per owner; a failed broadcast still consumes
+  its nonce. Allocator state lives in `runtime/tachi-nonces.json`.
+
+## 8. Wallets (public addresses only)
+
+```
+DEPLOYER      0x531b08fAA85d2CeEe74356176dF30C5277ef3b37
+BUYER         0x1090551dc7c65d06E2119d2d20993D2fd0934324
+SPECIALIST_A  0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba
+SPECIALIST_B  0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008
+HEIST (gas)   0x3E2DF86Daf10821B0D6ce9135f29A7275Fa360B3
+```
+
+## 9. Release checklist
+
+- [x] Five facts reproduced on Base Sepolia, Hedera 296 and Tachi signet, with receipts
+- [x] Foundry suite green; contracts source-verified; addresses in `deployments/`
+- [x] Policy golden vectors equal across Solidity, TypeScript and Haskell
+- [x] Indexer restart and replay are idempotent (no duplicate attempts)
+- [x] Live and simulated data separate in storage and on the page
+- [x] Settlement path runs without an LLM key and without ENS resolution
+- [x] No secrets in the repository or its history (gitleaks + key-derivation sweep)
+- [x] Every task on the site re-checks against the chain from a clean browser
+- [ ] All public links checked from a clean browser once the repository is public
