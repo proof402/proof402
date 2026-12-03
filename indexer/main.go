@@ -33,7 +33,7 @@ func main() {
 		verifier = flag.String("verifier", "", "VaultExploitVerifier address")
 		chain    = flag.Int64("chain", 31337, "chain id")
 		from     = flag.Uint64("from", 0, "deployment block (ingestion floor)")
-		chunk    = flag.Uint64("chunk", 200, "max blocks per poll")
+		chunk    = flag.Uint64("chunk", 200, "max blocks per poll (public RPCs cap eth_getLogs ranges; sepolia.base.org allows 200)")
 		dbPath   = flag.String("db", "runtime/indexer.db", "SQLite path")
 		listen   = flag.String("listen", "127.0.0.1:8787", "HTTP listen address")
 		poll     = flag.Duration("poll", 2*time.Second, "poll interval")

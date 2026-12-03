@@ -93,8 +93,8 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 		if uint64(cursor) > head {
 			mismatch = true
 		} else {
-			b, err := ing.Client.BlockByNumber(ctx, big.NewInt(cursor))
-			if err != nil || b == nil || b.Hash().Hex() != curHash {
+			h, err := ing.Client.HeaderByNumber(ctx, big.NewInt(cursor))
+			if err != nil || h == nil || h.Hash().Hex() != curHash {
 				mismatch = true
 			}
 		}
@@ -239,7 +239,7 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 	}
 
 	// cursor advances to `to`, with its hash recorded for reorg verification
-	toBlock, err := ing.Client.BlockByNumber(ctx, big.NewInt(int64(to)))
+	toBlock, err := ing.Client.HeaderByNumber(ctx, big.NewInt(int64(to)))
 	if err != nil {
 		return err
 	}
@@ -267,7 +267,7 @@ func (ing *Ingestor) findAncestor(ctx context.Context, from int64) (int64, error
 		if h.Number < int64(ing.From) {
 			break
 		}
-		b, err := ing.Client.BlockByNumber(ctx, big.NewInt(h.Number))
+		b, err := ing.Client.HeaderByNumber(ctx, big.NewInt(h.Number))
 		if err == nil && b != nil && b.Hash().Hex() == h.Hash {
 			return h.Number, nil
 		}
