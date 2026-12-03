@@ -1,0 +1,14 @@
+{
+  "_comment": "Golden vector shared between contracts/test/PolicyGolden.t.sol and the Haskell policy compiler tests. Both must produce golden_policy_hash.",
+  "version": 1,
+  "chain_id": 31337,
+  "buyer": "0x0000000000000000000000000000000000000001",
+  "seller": "0x0000000000000000000000000000000000000002",
+  "verifier": "0x0000000000000000000000000000000000000003",
+  "target": "0x0000000000000000000000000000000000000004",
+  "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+  "max_amount": 5000000,
+  "deadline": 1764822000,
+  "salt": 42,
+  "golden_policy_hash": "0x05e2731b95c82a25bde635cd6713c66ef617002af2c14678cf779e45275a4a3a"
+}
