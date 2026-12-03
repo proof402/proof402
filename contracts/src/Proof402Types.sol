@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-/// @title Veri402 shared types.
+/// @title Proof402 shared types.
 /// @notice The policy is the single commitment object of the protocol: it is hashed
 ///         onchain at task creation and mirrored offchain by the Haskell policy
 ///         compiler (`policy/`). Any change to any field changes the hash.
-library Veri402Types {
-    /// @notice Lifecycle of a Veri402 task. Terminal states are Captured, Reclaimed, Voided.
+library Proof402Types {
+    /// @notice Lifecycle of a Proof402 task. Terminal states are Captured, Reclaimed, Voided.
     enum TaskState {
         None,
         Open,
@@ -23,7 +23,7 @@ library Veri402Types {
         uint64 chainId;         // bound to the deploying chain
         address buyer;          // funds owner; receives reclaim/void refunds
         address seller;         // FIXED payout recipient on capture
-        address verifier;       // IVeri402Verifier that adjudicates evidence
+        address verifier;       // IProof402Verifier that adjudicates evidence
         address target;         // challenge target bound by the verifier
         bytes32 invariantId;    // identifier of the committed invariant
         uint256 maxAmount;      // escrowed amount (USDC, 6 dp)

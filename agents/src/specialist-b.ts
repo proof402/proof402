@@ -12,7 +12,7 @@
  * escrow captures 4.95 USDC to the RECORDED seller + 0.05 USDC fee. Exactly once.
  */
 import verifierAbi from "../../contracts/abis/VaultExploitVerifier.json";
-import escrowAbi from "../../contracts/abis/Veri402Escrow.json";
+import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { keyOf } from "./env";
 import { publicClient, resolveNetwork, walletClient } from "./chain";
 import { loadDeployment } from "./deployment";

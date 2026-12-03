@@ -7,7 +7,7 @@ export type Network = "basesepolia" | "anvil";
 
 /** Target network: "anvil" runs the whole demo against a local Base Sepolia fork. */
 export function resolveNetwork(): Network {
-  const n = (env.VERI402_NETWORK || "basesepolia").toLowerCase();
+  const n = (env.PROOF402_NETWORK || "basesepolia").toLowerCase();
   return n === "anvil" ? "anvil" : "basesepolia";
 }
 
@@ -15,7 +15,7 @@ const ANVIL_CHAIN = defineChain({
   id: 31337,
   name: "Anvil (local Base Sepolia fork)",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: { default: { http: [env.VERI402_RPC_URL || "http://127.0.0.1:8545"] } },
+  rpcUrls: { default: { http: [env.PROOF402_RPC_URL || "http://127.0.0.1:8545"] } },
 });
 
 export function chainFor(net: Network) {
@@ -23,8 +23,8 @@ export function chainFor(net: Network) {
 }
 
 export function rpcUrl(net: Network): string {
-  if (net === "anvil") return env.VERI402_RPC_URL || "http://127.0.0.1:8545";
-  return env.VERI402_RPC_URL || "https://sepolia.base.org";
+  if (net === "anvil") return env.PROOF402_RPC_URL || "http://127.0.0.1:8545";
+  return env.PROOF402_RPC_URL || "https://sepolia.base.org";
 }
 
 export function publicClient(net: Network) {

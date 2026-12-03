@@ -7,7 +7,7 @@
  *   reclaim  after the deadline, pull the full hold back
  *   sweep    treasury collects capture fees
  */
-import escrowAbi from "../../contracts/abis/Veri402Escrow.json";
+import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { addressOf, env, keyOf } from "./env";
 import { chainFor, publicClient, resolveNetwork, walletClient } from "./chain";
 import { loadDeployment } from "./deployment";
@@ -25,8 +25,8 @@ import { narrate } from "./llm";
 import { fmt6, shortHash } from "./util";
 
 const OFFSETS: Record<"A" | "B", number> = {
-  A: Number(env.VERI402_DEMO_DEADLINE_A || 300), // Task A expires fast (5 min)
-  B: Number(env.VERI402_DEMO_DEADLINE_B || 1800), // Task B: 30 min
+  A: Number(env.PROOF402_DEMO_DEADLINE_A || 300), // Task A expires fast (5 min)
+  B: Number(env.PROOF402_DEMO_DEADLINE_B || 1800), // Task B: 30 min
 };
 
 const AMOUNT = 5_000_000n; // 5.00 USDC (6 dp) per task
@@ -70,8 +70,12 @@ export async function createTasks(): Promise<Manifest> {
   await ensureAllowance(net);
 
   const tasks: ManifestTaskJson[] = [];
+  // Deadlines are computed from CHAIN time, not wall clock: local anvil chains
+  // carry accumulated time warps between runs, and the chain is the clock the
+  // escrow actually enforces against.
+  const block = await pc.getBlock();
+  const now = Number(block.timestamp);
   for (const kind of ["A", "B"] as const) {
-    const now = Math.floor(Date.now() / 1000);
     const policy = buildPolicy({
       chainId: chain.id,
       buyer,
@@ -151,7 +155,7 @@ export async function createTasks(): Promise<Manifest> {
 
   console.log(
     await narrate(
-      "You are the buyer agent in Veri402, an onchain verification-gated payment system. You just escrowed 5 USDC each for two proof-of-exploit tasks with committed terms and deadlines. In one plain-English sentence, state what you just did and why the money is safe even if the seller fails.",
+      "You are the buyer agent in Proof402, an onchain verification-gated payment system. You just escrowed 5 USDC each for two proof-of-exploit tasks with committed terms and deadlines. In one plain-English sentence, state what you just did and why the money is safe even if the seller fails.",
       `BUYER: two tasks committed, ${fmt6(AMOUNT * 2n)} held in escrow. Terms fixed before any execution.`
     )
   );

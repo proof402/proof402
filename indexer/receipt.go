@@ -141,7 +141,7 @@ func BuildReceipt(t *Task, attempts []Attempt, verifierVersion, explorer string)
 	}
 
 	rc := ReceiptV1{
-		Schema: "veri402.receipt/1",
+		Schema: "proof402.receipt/1",
 		Commitment: ReceiptCommitment{
 			ChainID:    t.ChainID,
 			Escrow:     t.Escrow,

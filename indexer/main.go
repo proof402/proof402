@@ -1,4 +1,4 @@
-// Veri402 evidence indexer — a read-only derived view of the escrow's events.
+// Proof402 evidence indexer — a read-only derived view of the escrow's events.
 //
 // The contracts are the settlement authority; this service only observes, stores
 // idempotently, and serves queries + canonical receipts. It never writes to the
@@ -23,13 +23,13 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 
-	verbind "veri402.dev/indexer/bindings/verifier"
+	verbind "proof402.dev/indexer/bindings/verifier"
 )
 
 func main() {
 	var (
 		rpc      = flag.String("rpc", "http://127.0.0.1:8545", "JSON-RPC endpoint")
-		escrow   = flag.String("escrow", "", "Veri402Escrow address")
+		escrow   = flag.String("escrow", "", "Proof402Escrow address")
 		verifier = flag.String("verifier", "", "VaultExploitVerifier address")
 		chain    = flag.Int64("chain", 31337, "chain id")
 		from     = flag.Uint64("from", 0, "deployment block (ingestion floor)")
@@ -91,7 +91,7 @@ func main() {
 		VerifierVersion: verVersion,
 		Explorer:        *explorer,
 	}
-	fmt.Printf("veri402-indexer: chain=%d escrow=%s verifier=%s rpc=%s verifierVersion=%s\n",
+	fmt.Printf("proof402-indexer: chain=%d escrow=%s verifier=%s rpc=%s verifierVersion=%s\n",
 		*chain, escAddr.Hex(), verAddr.Hex(), *rpc, verVersion)
 	serve(*listen, api.Handler())
 }

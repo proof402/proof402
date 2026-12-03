@@ -5,7 +5,7 @@ import { REPO_ROOT, addressOf, env, keyOf } from "./env";
 import { chainFor, publicClient, resolveNetwork, rpcUrl, USDC_BASE_SEPOLIA, walletClient, type Network } from "./chain";
 import type { DeploymentInfo } from "./deployment";
 
-import escrowAbi from "../../contracts/abis/Veri402Escrow.json";
+import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import coinAbi from "../../contracts/abis/ChallengeCoin.json";
 import vaultAbi from "../../contracts/abis/ChallengeVault.json";
 import factoryAbi from "../../contracts/abis/ChallengeVaultFactory.json";
@@ -28,7 +28,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
   const deployer = addressOf("DEPLOYER");
   const wc = walletClient(net, keyOf("DEPLOYER"));
   const treasury = deployer;
-  const useMock = net === "anvil" || env.VERI402_USE_MOCK_USDC === "1";
+  const useMock = net === "anvil" || env.PROOF402_USE_MOCK_USDC === "1";
 
   const txs: Record<string, Hex> = {};
   const log = (k: string, v: string) => console.log(`  ✓ ${k.padEnd(18)} ${v}`);
@@ -51,7 +51,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
     return address;
   }
 
-  console.log(`\n== Veri402 deploy → ${net} (chainId ${chain.id}) ==`);
+  console.log(`\n== Proof402 deploy → ${net} (chainId ${chain.id}) ==`);
 
   // 1) settlement token ------------------------------------------------------
   let token: Address;
@@ -75,8 +75,8 @@ export async function deployAll(): Promise<DeploymentInfo> {
   }
 
   // 2) escrow adapter ---------------------------------------------------------
-  const escrow = await put("Veri402Escrow", escrowAbi, [token, treasury], "Veri402Escrow");
-  log("Veri402Escrow", escrow);
+  const escrow = await put("Proof402Escrow", escrowAbi, [token, treasury], "Proof402Escrow");
+  log("Proof402Escrow", escrow);
 
   // 3) challenge family -------------------------------------------------------
   const coin = await put("ChallengeCoin", coinAbi, [], "ChallengeCoin");

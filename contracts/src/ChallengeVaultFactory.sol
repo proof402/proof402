@@ -16,7 +16,7 @@ contract ChallengeVaultFactory {
     event SandboxLaunched(address indexed sandbox, address indexed coin, uint256 floor);
 
     constructor(address template_) {
-        require(template_ != address(0), "V402: zero template");
+        require(template_ != address(0), "P402: zero template");
         template = template_;
     }
 

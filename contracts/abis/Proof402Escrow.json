@@ -87,7 +87,7 @@
       {
         "name": "p",
         "type": "tuple",
-        "internalType": "struct Veri402Types.Policy",
+        "internalType": "struct Proof402Types.Policy",
         "components": [
           {
             "name": "version",
@@ -241,7 +241,7 @@
       {
         "name": "",
         "type": "uint8",
-        "internalType": "enum Veri402Types.TaskState"
+        "internalType": "enum Proof402Types.TaskState"
       }
     ],
     "stateMutability": "view"
@@ -260,7 +260,7 @@
       {
         "name": "policy",
         "type": "tuple",
-        "internalType": "struct Veri402Types.Policy",
+        "internalType": "struct Proof402Types.Policy",
         "components": [
           {
             "name": "version",
@@ -322,7 +322,7 @@
       {
         "name": "state",
         "type": "uint8",
-        "internalType": "enum Veri402Types.TaskState"
+        "internalType": "enum Proof402Types.TaskState"
       },
       {
         "name": "attemptCount",
@@ -473,7 +473,7 @@
         "name": "policy",
         "type": "tuple",
         "indexed": false,
-        "internalType": "struct Veri402Types.Policy",
+        "internalType": "struct Proof402Types.Policy",
         "components": [
           {
             "name": "version",

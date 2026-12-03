@@ -11,7 +11,7 @@ contract ReentrancyGuard {
     uint256 private _status = _NOT_ENTERED;
 
     modifier nonReentrant() {
-        require(_status == _NOT_ENTERED, "V402: reentrant call");
+        require(_status == _NOT_ENTERED, "P402: reentrant call");
         _status = _ENTERED;
         _;
         _status = _NOT_ENTERED;

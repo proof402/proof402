@@ -4,11 +4,11 @@ pragma solidity ^0.8.28;
 import {Test} from "forge-std/Test.sol";
 import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {Vm} from "forge-std/Vm.sol";
-import {Veri402Escrow} from "../src/Veri402Escrow.sol";
-import {Veri402Types} from "../src/Veri402Types.sol";
+import {Proof402Escrow} from "../src/Proof402Escrow.sol";
+import {Proof402Types} from "../src/Proof402Types.sol";
 import {MockUSDC} from "../src/MockUSDC.sol";
 import {IERC20} from "../src/IERC20.sol";
-import {IVeri402Verifier} from "../src/IVeri402Verifier.sol";
+import {IProof402Verifier} from "../src/IProof402Verifier.sol";
 import {AlwaysFalseVerifier, AlwaysTrueVerifier, RevertingVerifier, GasHogVerifier} from "./mocks/TestVerifiers.sol";
 
 /// @title Invariant fuzz: solvency + ghost accounting across an adversarial world.
@@ -54,12 +54,12 @@ contract Handler {
     uint256 internal constant MAX_DURATION = 7 days;
 
     MockUSDC internal payToken;
-    Veri402Escrow internal escrow;
+    Proof402Escrow internal escrow;
     AlwaysFalseVerifier internal falseV;
     AlwaysTrueVerifier internal trueV;
     RevertingVerifier internal revertV;
     GasHogVerifier internal hogV;
-    IVeri402Verifier[] internal verifiers;
+    IProof402Verifier[] internal verifiers;
 
     // ghosts
     uint256 public ghostOpenObligations;
@@ -70,15 +70,15 @@ contract Handler {
 
     constructor() {
         payToken = new MockUSDC();
-        escrow = new Veri402Escrow(IERC20(address(payToken)), address(0xC0FFEE));
+        escrow = new Proof402Escrow(IERC20(address(payToken)), address(0xC0FFEE));
         falseV = new AlwaysFalseVerifier();
         trueV = new AlwaysTrueVerifier();
         revertV = new RevertingVerifier();
         hogV = new GasHogVerifier();
-        verifiers.push(IVeri402Verifier(address(falseV)));
-        verifiers.push(IVeri402Verifier(address(trueV)));
-        verifiers.push(IVeri402Verifier(address(revertV)));
-        verifiers.push(IVeri402Verifier(address(hogV)));
+        verifiers.push(IProof402Verifier(address(falseV)));
+        verifiers.push(IProof402Verifier(address(trueV)));
+        verifiers.push(IProof402Verifier(address(revertV)));
+        verifiers.push(IProof402Verifier(address(hogV)));
 
         for (uint256 i; i < ACTORS; ++i) {
             address actor = _actor(i);
@@ -93,7 +93,7 @@ contract Handler {
         external
     {
         address actor = _actor(actorSeed);
-        Veri402Types.Policy memory p = Veri402Types.Policy({
+        Proof402Types.Policy memory p = Proof402Types.Policy({
             version: 1,
             chainId: uint64(block.chainid),
             buyer: actor,
@@ -156,7 +156,7 @@ contract Handler {
     }
 
     // ------------------------------------------------------------------- helpers
-    function escrowContract() public view returns (Veri402Escrow) {
+    function escrowContract() public view returns (Proof402Escrow) {
         return escrow;
     }
 
@@ -173,8 +173,8 @@ contract Handler {
         return true;
     }
 
-    function _ghostTaskAmount(uint256 id) internal view returns (Veri402Types.Policy memory, bytes32, Veri402Types.TaskState, uint256) {
-        (Veri402Types.Policy memory p, bytes32 ph, Veri402Types.TaskState st, uint16 att) =
+    function _ghostTaskAmount(uint256 id) internal view returns (Proof402Types.Policy memory, bytes32, Proof402Types.TaskState, uint256) {
+        (Proof402Types.Policy memory p, bytes32 ph, Proof402Types.TaskState st, uint16 att) =
             escrow.tasks(id);
         return (p, ph, st, p.maxAmount);
     }

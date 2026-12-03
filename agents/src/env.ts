@@ -35,10 +35,10 @@ export function mustEnv(key: string): string {
 
 /** Public address of a named wallet (addresses are public info). */
 export function addressOf(name: "DEPLOYER" | "BUYER" | "SPECIALIST_A" | "SPECIALIST_B"): `0x${string}` {
-  return mustEnv(`VERI402_${name}_ADDRESS`) as `0x${string}`;
+  return mustEnv(`PROOF402_${name}_ADDRESS`) as `0x${string}`;
 }
 
 /** Private key of a named wallet — never log this value. */
 export function keyOf(name: "DEPLOYER" | "BUYER" | "SPECIALIST_A" | "SPECIALIST_B"): `0x${string}` {
-  return mustEnv(`VERI402_${name}_PRIVATE_KEY`) as `0x${string}`;
+  return mustEnv(`PROOF402_${name}_PRIVATE_KEY`) as `0x${string}`;
 }

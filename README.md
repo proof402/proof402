@@ -1,9 +1,9 @@
-# Veri402
+# Proof402
 
 **Verification-gated USDC settlement for agent work.**
 
 > An AI buyer pays an AI seller only when a precommitted, machine-checkable outcome is
-> proven onchain. x402 defines the payment lifecycle — Veri402 defines the evidence
+> proven onchain. x402 defines the payment lifecycle — Proof402 defines the evidence
 > required to earn capture.
 
 **SPECIFY → VERIFY → CAPTURE → ATTEST** · USDC settlement · no protocol token · deterministic release policies

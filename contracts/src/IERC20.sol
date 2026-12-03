@@ -2,7 +2,7 @@
 pragma solidity ^0.8.28;
 
 /// @title Minimal ERC-20 interface (USDC-compatible, 6 decimals).
-/// @dev Deliberately minimal: Veri402 only needs transfer/transferFrom/balanceOf.
+/// @dev Deliberately minimal: Proof402 only needs transfer/transferFrom/balanceOf.
 ///      Native USDC is a standard ERC-20 without transfer hooks, so checks-effects-
 ///      interactions is sufficient; a reentrancy guard is still applied at the escrow.
 interface IERC20 {

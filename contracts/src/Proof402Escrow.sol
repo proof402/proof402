@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import {Veri402Types} from "./Veri402Types.sol";
+import {Proof402Types} from "./Proof402Types.sol";
 import {IERC20} from "./IERC20.sol";
-import {IVeri402Verifier} from "./IVeri402Verifier.sol";
+import {IProof402Verifier} from "./IProof402Verifier.sol";
 import {ReentrancyGuard} from "./ReentrancyGuard.sol";
 
-/// @title Veri402Escrow — an x402-shaped escrow adapter with evidence-gated capture.
+/// @title Proof402Escrow — an x402-shaped escrow adapter with evidence-gated capture.
 ///
 /// @notice x402 defines the payment lifecycle (authorize → verify → capture).
 ///         This contract mirrors that lifecycle for machine-checkable outcomes and
@@ -23,8 +23,8 @@ import {ReentrancyGuard} from "./ReentrancyGuard.sol";
 /// @dev Invariants (covered by the Foundry suite in `test/`):
 ///      solvency, single terminal transition, no early reclaim, fixed recipient,
 ///      policy binding, invalid-proof neutrality, replay resistance, reentrancy safety.
-contract Veri402Escrow is ReentrancyGuard {
-    using Veri402Types for Veri402Types.Policy;
+contract Proof402Escrow is ReentrancyGuard {
+    using Proof402Types for Proof402Types.Policy;
 
     // ---------------------------------------------------------------- constants
     /// @notice Policy schema version bound into every policy hash.
@@ -45,9 +45,9 @@ contract Veri402Escrow is ReentrancyGuard {
 
     // ---------------------------------------------------------------------- state
     struct Task {
-        Veri402Types.Policy policy;     // committed terms (fact 1)
+        Proof402Types.Policy policy;     // committed terms (fact 1)
         bytes32 policyHash;             // canonical hash of the policy
-        Veri402Types.TaskState state;  // lifecycle state
+        Proof402Types.TaskState state;  // lifecycle state
         uint16 attemptCount;           // evidence attempts so far
     }
 
@@ -60,7 +60,7 @@ contract Veri402Escrow is ReentrancyGuard {
 
     // --------------------------------------------------------------------- events
     /// @notice Fact 1: terms fixed before any execution.
-    event TaskCreated(uint256 indexed taskId, Veri402Types.Policy policy, bytes32 policyHash);
+    event TaskCreated(uint256 indexed taskId, Proof402Types.Policy policy, bytes32 policyHash);
     /// @notice Every adjudication, passed or failed. Failed attempts are neutral.
     event EvidenceSubmitted(uint256 indexed taskId, bytes32 indexed evidenceHash, uint256 attempt, bool passed);
     /// @notice Fact 4: valid evidence captured funds to the recorded seller, exactly once.
@@ -72,8 +72,8 @@ contract Veri402Escrow is ReentrancyGuard {
 
     // ------------------------------------------------------------------- constructor
     constructor(IERC20 token_, address treasury_) {
-        require(address(token_) != address(0), "V402: zero token");
-        require(treasury_ != address(0), "V402: zero treasury");
+        require(address(token_) != address(0), "P402: zero token");
+        require(treasury_ != address(0), "P402: zero treasury");
         token = token_;
         treasury = treasury_;
     }
@@ -82,26 +82,26 @@ contract Veri402Escrow is ReentrancyGuard {
     /// @notice Fact 1 + Fact 2. Commits the full policy (terms fixed) and pulls the
     ///         maximum amount into escrow (funds held). Callable only by the buyer.
     /// @return taskId sequential task identifier
-    function createTask(Veri402Types.Policy calldata p) external returns (uint256 taskId) {
-        Veri402Types.Policy memory pol = p;
+    function createTask(Proof402Types.Policy calldata p) external returns (uint256 taskId) {
+        Proof402Types.Policy memory pol = p;
         // The escrow owns version and chainId — buyers cannot spoof them.
         pol.version = POLICY_VERSION;
         pol.chainId = uint64(block.chainid);
 
-        require(pol.buyer == msg.sender, "V402: buyer must be caller");
-        require(pol.seller != address(0), "V402: zero seller");
-        require(pol.verifier != address(0), "V402: zero verifier");
-        require(pol.target != address(0), "V402: zero target");
-        require(pol.maxAmount > 0, "V402: zero amount");
-        require(pol.deadline > block.timestamp, "V402: deadline passed");
+        require(pol.buyer == msg.sender, "P402: buyer must be caller");
+        require(pol.seller != address(0), "P402: zero seller");
+        require(pol.verifier != address(0), "P402: zero verifier");
+        require(pol.target != address(0), "P402: zero target");
+        require(pol.maxAmount > 0, "P402: zero amount");
+        require(pol.deadline > block.timestamp, "P402: deadline passed");
 
-        bytes32 ph = Veri402Types.policyHash(pol);
+        bytes32 ph = Proof402Types.policyHash(pol);
 
         // Fact 2 — hold the maximum amount.
-        require(token.transferFrom(msg.sender, address(this), pol.maxAmount), "V402: hold failed");
+        require(token.transferFrom(msg.sender, address(this), pol.maxAmount), "P402: hold failed");
 
         taskId = nextTaskId++;
-        tasks[taskId] = Task({policy: pol, policyHash: ph, state: Veri402Types.TaskState.Open, attemptCount: 0});
+        tasks[taskId] = Task({policy: pol, policyHash: ph, state: Proof402Types.TaskState.Open, attemptCount: 0});
         openObligations += pol.maxAmount;
 
         emit TaskCreated(taskId, pol, ph);
@@ -118,16 +118,16 @@ contract Veri402Escrow is ReentrancyGuard {
         returns (bool passed)
     {
         Task storage t = tasks[taskId];
-        require(t.state == Veri402Types.TaskState.Open, "V402: task not open");
-        require(block.timestamp <= t.policy.deadline, "V402: deadline passed");
-        require(t.attemptCount < MAX_ATTEMPTS, "V402: attempts exhausted");
+        require(t.state == Proof402Types.TaskState.Open, "P402: task not open");
+        require(block.timestamp <= t.policy.deadline, "P402: deadline passed");
+        require(t.attemptCount < MAX_ATTEMPTS, "P402: attempts exhausted");
 
         // Adjudication needs its full, fixed gas budget. Without this floor, a
         // gas-starved call would revert inside the verifier, be caught below,
         // and count as a cheap NEUTRAL failure — so eth_estimateGas would
         // lowball the whole tx and the sandbox would never run. We refuse
         // loudly instead: gas estimation then reflects the true requirement.
-        require(gasleft() >= VERIFY_GAS_CAP + 100_000, "V402: insufficient adjudication gas");
+        require(gasleft() >= VERIFY_GAS_CAP + 100_000, "P402: insufficient adjudication gas");
 
         unchecked {
             ++t.attemptCount; // bounded by MAX_ATTEMPTS
@@ -150,38 +150,38 @@ contract Veri402Escrow is ReentrancyGuard {
     ///         the buyer recorded in the policy.
     function reclaim(uint256 taskId) external nonReentrant {
         Task storage t = tasks[taskId];
-        require(t.state == Veri402Types.TaskState.Open, "V402: task not open");
-        require(block.timestamp > t.policy.deadline, "V402: not expired");
+        require(t.state == Proof402Types.TaskState.Open, "P402: task not open");
+        require(block.timestamp > t.policy.deadline, "P402: not expired");
 
-        t.state = Veri402Types.TaskState.Reclaimed;
+        t.state = Proof402Types.TaskState.Reclaimed;
         openObligations -= t.policy.maxAmount;
 
-        require(token.transfer(t.policy.buyer, t.policy.maxAmount), "V402: reclaim failed");
+        require(token.transfer(t.policy.buyer, t.policy.maxAmount), "P402: reclaim failed");
         emit TaskReclaimed(taskId, t.policy.buyer, t.policy.maxAmount);
     }
 
     /// @notice Buyer-initiated cancellation before the deadline. Full refund, no fee.
     function voidTask(uint256 taskId) external nonReentrant {
         Task storage t = tasks[taskId];
-        require(t.state == Veri402Types.TaskState.Open, "V402: task not open");
-        require(t.policy.buyer == msg.sender, "V402: only buyer");
-        require(block.timestamp <= t.policy.deadline, "V402: deadline passed");
+        require(t.state == Proof402Types.TaskState.Open, "P402: task not open");
+        require(t.policy.buyer == msg.sender, "P402: only buyer");
+        require(block.timestamp <= t.policy.deadline, "P402: deadline passed");
 
-        t.state = Veri402Types.TaskState.Voided;
+        t.state = Proof402Types.TaskState.Voided;
         openObligations -= t.policy.maxAmount;
 
-        require(token.transfer(t.policy.buyer, t.policy.maxAmount), "V402: void failed");
+        require(token.transfer(t.policy.buyer, t.policy.maxAmount), "P402: void failed");
         emit TaskVoided(taskId, t.policy.buyer, t.policy.maxAmount);
     }
 
     /// @notice Treasury sweeps fees accrued from captures.
     function withdrawFees() external nonReentrant {
-        require(msg.sender == treasury, "V402: only treasury");
+        require(msg.sender == treasury, "P402: only treasury");
         uint256 amount = accruedFees;
-        require(amount > 0, "V402: no fees");
+        require(amount > 0, "P402: no fees");
         accruedFees = 0;
         emit FeesWithdrawn(treasury, amount);
-        require(token.transfer(treasury, amount), "V402: sweep failed");
+        require(token.transfer(treasury, amount), "P402: sweep failed");
     }
 
     // ---------------------------------------------------------------------- views
@@ -194,18 +194,18 @@ contract Veri402Escrow is ReentrancyGuard {
         return held >= required ? 0 : required - held;
     }
 
-    function taskState(uint256 taskId) external view returns (Veri402Types.TaskState) {
+    function taskState(uint256 taskId) external view returns (Proof402Types.TaskState) {
         return tasks[taskId].state;
     }
 
     // -------------------------------------------------------------------- internal
     /// @dev Gas-capped verification. `ok=false` covers: reverting verifier, reverting
     ///      evidence decoding inside the verifier, and out-of-gas. All neutral.
-    function _adjudicate(Veri402Types.Policy memory policy, bytes calldata evidence)
+    function _adjudicate(Proof402Types.Policy memory policy, bytes calldata evidence)
         private
         returns (bool ok, bool passed)
     {
-        try IVeri402Verifier(policy.verifier).verify{gas: VERIFY_GAS_CAP}(policy, evidence) returns (bool r) {
+        try IProof402Verifier(policy.verifier).verify{gas: VERIFY_GAS_CAP}(policy, evidence) returns (bool r) {
             return (true, r);
         } catch {
             return (false, false);
@@ -215,7 +215,7 @@ contract Veri402Escrow is ReentrancyGuard {
     /// @dev Fact 4 — capture for the recorded seller, exactly once, fee on top.
     ///      State flips BEFORE any external call (checks-effects-interactions).
     function _capture(Task storage t, uint256 taskId) private {
-        t.state = Veri402Types.TaskState.Captured;
+        t.state = Proof402Types.TaskState.Captured;
         openObligations -= t.policy.maxAmount;
 
         uint256 fee = (t.policy.maxAmount * FEE_BPS) / 10_000;
@@ -223,6 +223,6 @@ contract Veri402Escrow is ReentrancyGuard {
         accruedFees += fee;
 
         emit TaskCaptured(taskId, t.policy.seller, payout, fee);
-        require(token.transfer(t.policy.seller, payout), "V402: payout failed");
+        require(token.transfer(t.policy.seller, payout), "P402: payout failed");
     }
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hex } from "viem";
-import escrowAbi from "../../contracts/abis/Veri402Escrow.json";
+import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { REPO_ROOT } from "./env";
 import { explorerBase, publicClient, type Network } from "./chain";
 import { loadDeployment } from "./deployment";
@@ -10,7 +10,7 @@ import { fmt6 } from "./util";
 
 /** Canonical evidence receipt — portable, honest, no trust scores. */
 export interface Receipt {
-  schema: "veri402.receipt/1";
+  schema: "proof402.receipt/1";
   network: { chain_id: number; name: string; explorer: string };
   task: {
     id: number;
@@ -155,7 +155,7 @@ export async function buildReceipt(net: Network, manifest: Manifest, task: Manif
   }
 
   return {
-    schema: "veri402.receipt/1",
+    schema: "proof402.receipt/1",
     network: { chain_id: dep.chainId, name: net, explorer: explorerBase(net) },
     task: {
       id: task.taskId,

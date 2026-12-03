@@ -9,7 +9,7 @@
  * The story: same payment shape, two different outcomes — because the evidence differed.
  */
 import { createTestClient, http } from "viem";
-import escrowAbi from "../../contracts/abis/Veri402Escrow.json";
+import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { addressOf } from "./env";
 import { chainFor, explorerBase, publicClient, resolveNetwork, rpcUrl } from "./chain";
 import { deployAll } from "./deploy";

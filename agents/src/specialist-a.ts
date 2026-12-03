@@ -9,7 +9,7 @@
  * A never captures. The task stays Open and the buyer reclaims after expiry.
  */
 import verifierAbi from "../../contracts/abis/VaultExploitVerifier.json";
-import escrowAbi from "../../contracts/abis/Veri402Escrow.json";
+import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { addressOf, keyOf } from "./env";
 import { publicClient, resolveNetwork, walletClient } from "./chain";
 import { loadDeployment } from "./deployment";

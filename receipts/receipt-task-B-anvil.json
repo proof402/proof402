@@ -1,5 +1,5 @@
 {
-  "schema": "veri402.receipt/1",
+  "schema": "proof402.receipt/1",
   "network": {
     "chain_id": 31337,
     "name": "anvil",
@@ -7,36 +7,36 @@
   },
   "task": {
     "id": 2,
-    "policy_hash": "0x3b035f2b6242f75b0a3ae032cf1cbf6f703a88d47ff8049a5239bc5dd718a3f5",
+    "policy_hash": "0xd43ef1990fd00a0def76b264288b478b5dcf12e549fd3d5efa316abe132fc46b",
     "terms": {
       "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
       "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
-      "verifier": "0x8147cae5d8b6f3c5cc2debc62c858b6d8ab75468",
-      "target": "0xe478203b7887c0e2ccbdda7df58730c8825d5df1",
+      "verifier": "0xe04ed60376b27ad538f9b447e39455dcd85a05f9",
+      "target": "0xac8a7cca801890a0bffe1de7d161250bc7560328",
       "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
       "max_amount": "5000000",
       "max_amount_human": "5.00 USDC",
-      "deadline": 1796323759,
-      "deadline_human": "2026-12-03T18:49:19.000Z"
+      "deadline": 1796325564,
+      "deadline_human": "2026-12-03T19:19:24.000Z"
     }
   },
   "evidence": {
-    "hash": "0x3d6636f1b74ff724cff359a961ada725d808a9f7872b3641c96c39539760ff85",
+    "hash": "0xb63631d8c25d54be9531f8aafabf126a116c4b347dfc089647f9653d67e83b21",
     "attempts": [
       {
         "attempt": 1,
-        "hash": "0x3d6636f1b74ff724cff359a961ada725d808a9f7872b3641c96c39539760ff85",
+        "hash": "0xb63631d8c25d54be9531f8aafabf126a116c4b347dfc089647f9653d67e83b21",
         "passed": true,
-        "tx": "0x5b532dadd0ca490755087611b932b5601c52d6e21549d1a23e1c5e059b629efc"
+        "tx": "0xc850bd514d262e81e1871555628d6bc4bc8fc2486338071a9f6221b6888dd05b"
       }
     ],
     "verifier_version": "vault-exploit-v1"
   },
   "outcome": {
     "event": "TaskCaptured",
-    "tx": "0x5b532dadd0ca490755087611b932b5601c52d6e21549d1a23e1c5e059b629efc",
-    "block": 54,
-    "timestamp": 1796321963,
+    "tx": "0xc850bd514d262e81e1871555628d6bc4bc8fc2486338071a9f6221b6888dd05b",
+    "block": 14,
+    "timestamp": 1796323784,
     "payout": "4950000",
     "payout_human": "4.95 USDC",
     "fee": "50000",
@@ -54,5 +54,5 @@
       "ens": null
     }
   },
-  "generated_at": "2026-12-03T18:19:23.571Z"
+  "generated_at": "2026-12-03T18:49:56.888Z"
 }

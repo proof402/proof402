@@ -2,16 +2,16 @@
 pragma solidity ^0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {Veri402Escrow} from "../src/Veri402Escrow.sol";
-import {Veri402Types} from "../src/Veri402Types.sol";
+import {Proof402Escrow} from "../src/Proof402Escrow.sol";
+import {Proof402Types} from "../src/Proof402Types.sol";
 import {MockUSDC} from "../src/MockUSDC.sol";
 import {IERC20} from "../src/IERC20.sol";
 import {AlwaysFalseVerifier, AlwaysTrueVerifier, RevertingVerifier, GasHogVerifier, MaliciousVerifier} from "./mocks/TestVerifiers.sol";
 
-/// @title Veri402Escrow test suite — the five facts + security invariants.
-contract Veri402EscrowTest is Test {
+/// @title Proof402Escrow test suite — the five facts + security invariants.
+contract Proof402EscrowTest is Test {
     MockUSDC internal token;
-    Veri402Escrow internal escrow;
+    Proof402Escrow internal escrow;
 
     address internal buyer = makeAddr("buyer");
     address internal seller = makeAddr("seller");
@@ -31,7 +31,7 @@ contract Veri402EscrowTest is Test {
 
     function setUp() public {
         token = new MockUSDC();
-        escrow = new Veri402Escrow(IERC20(address(token)), treasury);
+        escrow = new Proof402Escrow(IERC20(address(token)), treasury);
         falseV = new AlwaysFalseVerifier();
         trueV = new AlwaysTrueVerifier();
         revertV = new RevertingVerifier();
@@ -47,9 +47,9 @@ contract Veri402EscrowTest is Test {
     function _policy(address verifier, address target, uint64 deadline, uint256 salt)
         internal
         view
-        returns (Veri402Types.Policy memory)
+        returns (Proof402Types.Policy memory)
     {
-        return Veri402Types.Policy({
+        return Proof402Types.Policy({
             version: 1,
             chainId: uint64(block.chainid),
             buyer: buyer,
@@ -70,14 +70,14 @@ contract Veri402EscrowTest is Test {
 
     // ======================================================= FACT 1: terms fixed
     function test_Fact1_createTaskCommitsTermsBeforeExecution() public {
-        Veri402Types.Policy memory pol =
+        Proof402Types.Policy memory pol =
             _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 7);
         vm.expectEmit(true, true, true, true, address(escrow));
-        emit Veri402Escrow.TaskCreated(1, pol, Veri402Types.policyHash(pol));
+        emit Proof402Escrow.TaskCreated(1, pol, Proof402Types.policyHash(pol));
         vm.prank(buyer);
         uint256 id = escrow.createTask(pol);
 
-        (Veri402Types.Policy memory stored,,,) = _task(id);
+        (Proof402Types.Policy memory stored,,,) = _task(id);
         assertEq(stored.buyer, buyer);
         assertEq(stored.seller, seller);
         assertEq(stored.verifier, address(falseV));
@@ -85,44 +85,44 @@ contract Veri402EscrowTest is Test {
         assertEq(stored.invariantId, bytes32(uint256(0xbeef)));
         assertEq(stored.maxAmount, AMOUNT);
         assertEq(stored.deadline, uint64(block.timestamp + 1 days));
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Open));
     }
 
     function test_Fact1_policyHashMatchesCanonicalEncoding() public {
         vm.prank(buyer);
         uint256 id = escrow.createTask(_policy(address(falseV), address(0xabc), 100, 42));
-        Veri402Types.Policy memory pol =
+        Proof402Types.Policy memory pol =
             _policy(address(falseV), address(0xabc), 100, 42);
         (, bytes32 ph,, ) = _task(id);
-        assertEq32(ph, Veri402Types.policyHash(pol));
+        assertEq32(ph, Proof402Types.policyHash(pol));
     }
 
     function test_Fact1_versionAndChainIdAreEscrowControlled() public {
-        Veri402Types.Policy memory pol =
+        Proof402Types.Policy memory pol =
             _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
         pol.version = 999; // buyer tries to spoof
         pol.chainId = 777;
         vm.prank(buyer);
         uint256 id = escrow.createTask(pol);
-        (Veri402Types.Policy memory stored,,,) = _task(id);
+        (Proof402Types.Policy memory stored,,,) = _task(id);
         assertEq(uint256(stored.version), escrow.POLICY_VERSION());
         assertEq(uint256(stored.chainId), block.chainid);
     }
 
     function test_Fact1_alteredFieldsChangePolicyHash() public {
-        Veri402Types.Policy memory base =
+        Proof402Types.Policy memory base =
             _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
-        bytes32 h0 = Veri402Types.policyHash(base);
+        bytes32 h0 = Proof402Types.policyHash(base);
 
-        Veri402Types.Policy memory p;
-        p = base; p.seller = makeAddr("other"); assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.verifier = address(trueV); assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.target = address(0xdef); assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.invariantId = bytes32(uint256(0xc0ffee)); assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.maxAmount = AMOUNT + 1; assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.deadline += 1; assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.buyer = makeAddr("other"); assertTrue(Veri402Types.policyHash(p) != h0);
-        p = base; p.salt = 2; assertTrue(Veri402Types.policyHash(p) != h0);
+        Proof402Types.Policy memory p;
+        p = base; p.seller = makeAddr("other"); assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.verifier = address(trueV); assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.target = address(0xdef); assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.invariantId = bytes32(uint256(0xc0ffee)); assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.maxAmount = AMOUNT + 1; assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.deadline += 1; assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.buyer = makeAddr("other"); assertTrue(Proof402Types.policyHash(p) != h0);
+        p = base; p.salt = 2; assertTrue(Proof402Types.policyHash(p) != h0);
     }
 
     // ====================================================== FACT 2: funds held
@@ -142,7 +142,7 @@ contract Veri402EscrowTest is Test {
         vm.prank(relayer); // anyone may submit — seller or relayer
         bool passed = escrow.submitEvidence(id, hex"dead");
         assertFalse(passed);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Open));
         assertEq(token.balanceOf(address(escrow)), AMOUNT); // funds untouched
         (,,, uint16 attempts) = _task(id);
         assertEq(attempts, 1);
@@ -154,7 +154,7 @@ contract Veri402EscrowTest is Test {
         assertFalse(again);
         (,,, uint16 attempts2) = _task(id);
         assertEq(attempts2, 2);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Open));
     }
 
     function test_Fact3_revertingVerifierIsNeutral() public {
@@ -162,7 +162,7 @@ contract Veri402EscrowTest is Test {
         vm.prank(seller);
         bool passed = escrow.submitEvidence(id, hex"01");
         assertFalse(passed);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Open));
     }
 
     function test_Fact3_gasHoggingVerifierIsNeutral() public {
@@ -170,7 +170,7 @@ contract Veri402EscrowTest is Test {
         vm.prank(seller);
         bool passed = escrow.submitEvidence(id, hex"01");
         assertFalse(passed);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Open));
     }
 
     // ================================================== FACT 4: valid captures
@@ -180,18 +180,18 @@ contract Veri402EscrowTest is Test {
 
         vm.prank(relayer); // submitter irrelevant — payout to RECORDED seller
         vm.expectEmit(true, true, true, true, address(escrow));
-        emit Veri402Escrow.TaskCaptured(1, seller, PAYOUT, FEE);
+        emit Proof402Escrow.TaskCaptured(1, seller, PAYOUT, FEE);
         bool passed = escrow.submitEvidence(id, hex"02");
         assertTrue(passed);
 
         assertEq(token.balanceOf(seller), sellerBefore + PAYOUT);
         assertEq(escrow.accruedFees(), FEE);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Captured));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Captured));
         assertEq(escrow.openObligations(), 0);
 
         // exactly once — terminal
         vm.prank(seller);
-        vm.expectRevert("V402: task not open");
+        vm.expectRevert("P402: task not open");
         escrow.submitEvidence(id, hex"02");
     }
 
@@ -201,10 +201,10 @@ contract Veri402EscrowTest is Test {
         escrow.submitEvidence(id, hex"02");
 
         vm.prank(buyer);
-        vm.expectRevert("V402: task not open");
+        vm.expectRevert("P402: task not open");
         escrow.reclaim(id);
         vm.prank(buyer);
-        vm.expectRevert("V402: task not open");
+        vm.expectRevert("P402: task not open");
         escrow.voidTask(id);
     }
 
@@ -221,7 +221,7 @@ contract Veri402EscrowTest is Test {
     function test_Fact5_earlyReclaimReverts() public {
         uint256 id = _create(address(falseV));
         vm.prank(buyer);
-        vm.expectRevert("V402: not expired");
+        vm.expectRevert("P402: not expired");
         escrow.reclaim(id);
     }
 
@@ -235,15 +235,15 @@ contract Veri402EscrowTest is Test {
 
         vm.prank(buyer);
         vm.expectEmit(true, true, true, true, address(escrow));
-        emit Veri402Escrow.TaskReclaimed(1, buyer, AMOUNT);
+        emit Proof402Escrow.TaskReclaimed(1, buyer, AMOUNT);
         escrow.reclaim(id);
 
         assertEq(token.balanceOf(buyer), buyerBefore + AMOUNT); // FULL hold, no fee
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Reclaimed));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Reclaimed));
         assertEq(escrow.openObligations(), 0);
 
         vm.prank(buyer);
-        vm.expectRevert("V402: task not open");
+        vm.expectRevert("P402: task not open");
         escrow.reclaim(id); // terminal
     }
 
@@ -259,36 +259,36 @@ contract Veri402EscrowTest is Test {
     // ================================================================== guardrails
     function test_createTaskReverts() public {
         vm.startPrank(buyer);
-        Veri402Types.Policy memory pol =
+        Proof402Types.Policy memory pol =
             _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
 
         pol.seller = address(0);
-        vm.expectRevert("V402: zero seller");
+        vm.expectRevert("P402: zero seller");
         escrow.createTask(pol);
 
         pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
         pol.verifier = address(0);
-        vm.expectRevert("V402: zero verifier");
+        vm.expectRevert("P402: zero verifier");
         escrow.createTask(pol);
 
         pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
         pol.target = address(0);
-        vm.expectRevert("V402: zero target");
+        vm.expectRevert("P402: zero target");
         escrow.createTask(pol);
 
         pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
         pol.maxAmount = 0;
-        vm.expectRevert("V402: zero amount");
+        vm.expectRevert("P402: zero amount");
         escrow.createTask(pol);
 
         pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp - 1), 1);
-        vm.expectRevert("V402: deadline passed");
+        vm.expectRevert("P402: deadline passed");
         escrow.createTask(pol);
 
         // not the buyer
         pol = _policy(address(falseV), address(0xabc), uint64(block.timestamp + 1 days), 1);
         pol.buyer = makeAddr("not-me");
-        vm.expectRevert("V402: buyer must be caller");
+        vm.expectRevert("P402: buyer must be caller");
         escrow.createTask(pol);
         vm.stopPrank();
     }
@@ -299,7 +299,7 @@ contract Veri402EscrowTest is Test {
         escrow.submitEvidence(id, hex"02");
         vm.warp(block.timestamp + 2 days);
         vm.prank(buyer);
-        vm.expectRevert("V402: task not open");
+        vm.expectRevert("P402: task not open");
         escrow.reclaim(id);
     }
 
@@ -307,12 +307,12 @@ contract Veri402EscrowTest is Test {
         uint256 id = _create(address(falseV));
         uint256 before = token.balanceOf(buyer);
         vm.prank(keeper);
-        vm.expectRevert("V402: only buyer");
+        vm.expectRevert("P402: only buyer");
         escrow.voidTask(id);
         vm.prank(buyer);
         escrow.voidTask(id);
         assertEq(token.balanceOf(buyer), before + AMOUNT);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Voided));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Voided));
     }
 
     function test_feeSweepOnlyTreasury() public {
@@ -321,7 +321,7 @@ contract Veri402EscrowTest is Test {
         escrow.submitEvidence(id, hex"02");
 
         vm.prank(buyer);
-        vm.expectRevert("V402: only treasury");
+        vm.expectRevert("P402: only treasury");
         escrow.withdrawFees();
 
         uint256 tBefore = token.balanceOf(treasury);
@@ -359,7 +359,7 @@ contract Veri402EscrowTest is Test {
         // Reentrancy was blocked (guard fired) yet verification completed and captured.
         assertTrue(evilV.reentryReverted());
         assertTrue(passed);
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Captured));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Captured));
         assertEq(token.balanceOf(seller), PAYOUT);
     }
 
@@ -368,7 +368,7 @@ contract Veri402EscrowTest is Test {
         vm.prank(seller);
         escrow.submitEvidence(id, hex"03");
         vm.prank(seller);
-        vm.expectRevert("V402: task not open");
+        vm.expectRevert("P402: task not open");
         escrow.submitEvidence(id, hex"03");
     }
 
@@ -382,7 +382,7 @@ contract Veri402EscrowTest is Test {
         assertTrue(escrow.submitEvidence(a, hex"04")); // true verifier: captures
         vm.prank(seller);
         assertFalse(escrow.submitEvidence(b, hex"04")); // false verifier: rejects same bytes
-        assertEq(uint8(escrow.taskState(b)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(b)), uint8(Proof402Types.TaskState.Open));
     }
 
     function test_attemptCapBounded() public {
@@ -392,7 +392,7 @@ contract Veri402EscrowTest is Test {
             escrow.submitEvidence(id, hex"ff");
         }
         vm.prank(seller);
-        vm.expectRevert("V402: attempts exhausted");
+        vm.expectRevert("P402: attempts exhausted");
         escrow.submitEvidence(id, hex"ff");
     }
 
@@ -402,13 +402,13 @@ contract Veri402EscrowTest is Test {
     function test_gasStarvedAttemptRevertsLoudlyAndRecordsNothing() public {
         uint256 id = _create(address(trueV));
         (bool ok, bytes memory ret) = address(escrow).call{gas: 120_000}(
-            abi.encodeCall(Veri402Escrow.submitEvidence, (id, hex"02"))
+            abi.encodeCall(Proof402Escrow.submitEvidence, (id, hex"02"))
         );
         assertFalse(ok, "starved call must revert");
-        assertEq(_revertString(ret), "V402: insufficient adjudication gas");
+        assertEq(_revertString(ret), "P402: insufficient adjudication gas");
         (,,, uint16 attempts) = _task(id);
         assertEq(attempts, 0, "starved attempt must not be recorded");
-        assertEq(uint8(escrow.taskState(id)), uint8(Veri402Types.TaskState.Open));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Open));
     }
 
     function _revertString(bytes memory ret) internal pure returns (string memory) {
@@ -431,9 +431,9 @@ contract Veri402EscrowTest is Test {
         internal
         view
         returns (
-            Veri402Types.Policy memory policy,
+            Proof402Types.Policy memory policy,
             bytes32 policyHash,
-            Veri402Types.TaskState state,
+            Proof402Types.TaskState state,
             uint16 attempts
         )
     {

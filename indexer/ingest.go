@@ -12,8 +12,8 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 
-	escbind "veri402.dev/indexer/bindings/escrow"
-	verbind "veri402.dev/indexer/bindings/verifier"
+	escbind "proof402.dev/indexer/bindings/escrow"
+	verbind "proof402.dev/indexer/bindings/verifier"
 )
 
 // Ingestor is a derived event store: it observes escrow + verifier events and
@@ -28,7 +28,7 @@ type Ingestor struct {
 	Chunk    uint64
 	Poll     time.Duration
 
-	esc *escbind.Veri402EscrowFilterer
+	esc *escbind.Proof402EscrowFilterer
 	ver *verbind.VaultExploitVerifierFilterer
 
 	Latest uint64 // chain head
@@ -36,7 +36,7 @@ type Ingestor struct {
 }
 
 func NewIngestor(client *ethclient.Client, store *Store, escrow, verifier common.Address, chainID int64, from uint64, chunk uint64, poll time.Duration) (*Ingestor, error) {
-	esc, err := escbind.NewVeri402EscrowFilterer(escrow, client)
+	esc, err := escbind.NewProof402EscrowFilterer(escrow, client)
 	if err != nil {
 		return nil, err
 	}

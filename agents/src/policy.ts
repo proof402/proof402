@@ -1,7 +1,7 @@
 import { encodeAbiParameters, keccak256, parseAbiParameters, type Address, type Hex } from "viem";
 
 /**
- * Canonical Veri402 policy — TypeScript mirror of the Solidity `Veri402Types.Policy`
+ * Canonical Proof402 policy — TypeScript mirror of the Solidity `Proof402Types.Policy`
  * encoding. The SAME vector is pinned three ways:
  *   - Solidity: `contracts/test/PolicyGolden.t.sol`
  *   - JSON:     `policy/golden/policy.json`

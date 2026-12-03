@@ -2,7 +2,7 @@
 pragma solidity ^0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {Veri402Types} from "../src/Veri402Types.sol";
+import {Proof402Types} from "../src/Proof402Types.sol";
 
 /// @title Policy golden vector — binds Solidity, Haskell, and any future port.
 /// @notice The same fixed vector lives in `policy/golden/policy.json` and is verified
@@ -25,7 +25,7 @@ contract PolicyGoldenTest is Test {
     bytes32 constant GOLDEN_HASH = 0x05e2731b95c82a25bde635cd6713c66ef617002af2c14678cf779e45275a4a3a;
 
     function test_goldenPolicyHash() public pure {
-        Veri402Types.Policy memory p = Veri402Types.Policy({
+        Proof402Types.Policy memory p = Proof402Types.Policy({
             version: VERSION,
             chainId: CHAIN_ID,
             buyer: BUYER,
@@ -37,12 +37,12 @@ contract PolicyGoldenTest is Test {
             deadline: DEADLINE,
             salt: SALT
         });
-        assertEq32(Veri402Types.policyHash(p), GOLDEN_HASH);
+        assertEq32(Proof402Types.policyHash(p), GOLDEN_HASH);
     }
 
     /// @notice Encoding layout is part of the commitment: 10 words, field order fixed.
     function test_goldenEncodingLayout() public pure {
-        Veri402Types.Policy memory p = Veri402Types.Policy({
+        Proof402Types.Policy memory p = Proof402Types.Policy({
             version: VERSION,
             chainId: CHAIN_ID,
             buyer: BUYER,

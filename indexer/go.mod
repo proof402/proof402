@@ -1,4 +1,4 @@
-module veri402.dev/indexer
+module proof402.dev/indexer
 
 go 1.27
 
