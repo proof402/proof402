@@ -8,7 +8,8 @@
     "buyer": "bun run src/buyer.ts",
     "a": "bun run src/specialist-a.ts",
     "b": "bun run src/specialist-b.ts",
-    "demo": "bun run src/demo.ts"
+    "demo": "bun run src/demo.ts",
+    "hedera:fund": "bun run src/hedera-fund.ts"
   },
   "dependencies": {
     "viem": "^2.58.8"

@@ -1,0 +1,11 @@
+name = "proof402-lean"
+version = "0.1.0"
+defaultTargets = ["proof402-lean"]
+
+[[lean_lib]]
+name = "Proof402"
+roots = ["Proof402"]
+
+[[lean_exe]]
+name = "proof402-lean"
+root = "Main"

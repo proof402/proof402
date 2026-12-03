@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Abi, Address, Hex } from "viem";
 import { REPO_ROOT, addressOf, env, keyOf } from "./env";
-import { chainFor, publicClient, resolveNetwork, rpcUrl, USDC_BASE_SEPOLIA, walletClient, type Network } from "./chain";
+import { chainFor, explorerBase, publicClient, resolveNetwork, rpcUrl, USDC_BASE_SEPOLIA, walletClient, type Network } from "./chain";
 import type { DeploymentInfo } from "./deployment";
 
 import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
@@ -28,7 +28,15 @@ export async function deployAll(): Promise<DeploymentInfo> {
   const deployer = addressOf("DEPLOYER");
   const wc = walletClient(net, keyOf("DEPLOYER"));
   const treasury = deployer;
-  const useMock = net === "anvil" || env.PROOF402_USE_MOCK_USDC === "1";
+  // Hedera testnet has no Circle USDC we can rely on: the HTS token at the
+  // long-zero address requires token association for every recipient, which
+  // would make the escrow's transfers fail mid-demo. The settlement mechanics
+  // are what this port demonstrates, so we deploy our own 6-decimal token and
+  // label it as mock everywhere it appears.
+  const useMock = net === "anvil" || net === "hedera" || env.PROOF402_USE_MOCK_USDC === "1";
+  // Hedera's relay rejects some eth_estimateGas results that Base accepts, so
+  // every write supplies an explicit ceiling there.
+  const gas = net === "hedera" ? { gas: 9_000_000n } : {};
 
   const txs: Record<string, Hex> = {};
   const log = (k: string, v: string) => console.log(`  ✓ ${k.padEnd(18)} ${v}`);
@@ -43,6 +51,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
       abi: abi as Abi,
       bytecode: BIN(name),
       args: args as never,
+      ...gas,
     })) as unknown as Hex;
     const receipt = await pc.waitForTransactionReceipt({ hash });
     const address = (receipt as { contractAddress?: Address | null }).contractAddress;
@@ -65,6 +74,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
       abi: mockUsdcAbi as unknown as Abi,
       functionName: "faucetMint",
       args: [addressOf("BUYER"), 100_000_000n],
+      ...gas,
     });
     await pc.waitForTransactionReceipt({ hash: mintToBuyer });
     txs.MockUSDC_faucetMint_buyer = mintToBuyer;
@@ -102,6 +112,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
     abi: coinAbi as unknown as Abi,
     functionName: "mint",
     args: [verifier, VERIFIER_COIN_SUPPLY],
+    ...gas,
   });
   await pc.waitForTransactionReceipt({ hash: mintTx });
   txs.ChallengeCoin_mint_verifier = mintTx;
@@ -119,7 +130,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
     network: net,
     chainId: chain.id,
     rpc: rpcUrl(net),
-    explorer: net === "anvil" ? "http://localhost:8545" : "https://sepolia.basescan.org",
+    explorer: explorerBase(net),
     deployedAt: new Date().toISOString(),
     deployer,
     treasury,

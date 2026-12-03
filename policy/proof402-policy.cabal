@@ -32,6 +32,7 @@ executable proof402-policy
         text,
         scientific,
         directory,
+        filepath,
         proof402-policy
     default-language: Haskell2010
 

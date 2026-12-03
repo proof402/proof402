@@ -24,7 +24,7 @@ const HEDERA_TESTNET = defineChain({
   id: 296,
   name: "Hedera Testnet",
   nativeCurrency: { name: "HBAR", symbol: "HBAR", decimals: 18 },
-  rpcUrls: { default: { http: [env.PROOF402_RPC_URL || "https://testnet.hashio.io"] } },
+  rpcUrls: { default: { http: [env.PROOF402_HEDERA_RPC_URL || "https://testnet.hashio.io"] } },
 });
 
 export function chainFor(net: Network) {
@@ -35,7 +35,7 @@ export function chainFor(net: Network) {
 
 export function rpcUrl(net: Network): string {
   if (net === "anvil") return env.PROOF402_RPC_URL || "http://127.0.0.1:8545";
-  if (net === "hedera") return env.PROOF402_RPC_URL || "https://testnet.hashio.io";
+  if (net === "hedera") return env.PROOF402_HEDERA_RPC_URL || "https://testnet.hashio.io";
   return env.PROOF402_RPC_URL || "https://sepolia.base.org";
 }
 

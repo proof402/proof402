@@ -11,7 +11,7 @@
 -- The tool never substitutes its own hash for the onchain one.
 module Main (main) where
 
-import           Control.Monad               (unless)
+import           Control.Monad               (filterM, unless)
 import           qualified Data.Aeson          as A
 import           qualified Data.Aeson.Key      as AK
 import           qualified Data.Aeson.KeyMap    as KM
@@ -23,6 +23,7 @@ import           Numeric                     (showHex)
 import           System.Directory            (doesFileExist)
 import           System.Environment          (getArgs)
 import           System.Exit                 (exitFailure, exitSuccess)
+import           System.FilePath             ((</>))
 import           System.IO                   (hPutStrLn, stderr)
 
 import           Proof402.Policy
@@ -31,6 +32,19 @@ goldenPath, liveAPath, liveBPath :: FilePath
 goldenPath = "golden/policy.json"
 liveAPath = "examples/live-task-A-basesepolia.json"
 liveBPath = "examples/live-task-B-basesepolia.json"
+
+-- | Locate the policy package root whatever the caller's cwd is, so that
+-- @cabal run proof402-policy -- check@ works from the repo root as well as
+-- from @policy/@. The check is a determinism proof; it must not depend on
+-- where it was invoked from.
+findPolicyRoot :: IO FilePath
+findPolicyRoot = do
+    found <- filterM hasGolden [".", "policy", "..", "../policy"]
+    pure $ case found of
+        (d:_) -> d
+        []    -> "."
+  where
+    hasGolden d = doesFileExist (d </> goldenPath)
 
 main :: IO ()
 main = do
@@ -96,7 +110,8 @@ checkFile path = do
 
 cmdCheck :: IO ()
 cmdCheck = do
-    results <- mapM checkFile [goldenPath, liveAPath, liveBPath]
+    root <- findPolicyRoot
+    results <- mapM checkFile [root </> goldenPath, root </> liveAPath, root </> liveBPath]
     if all id results
         then do
             putStrLn ""

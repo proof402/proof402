@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Proof402 — Hedera testnet credentials</title>
+<style>
+  * { box-sizing: border-box; }
+  body { background: #0a0a0c; color: #e4e4e7; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 560px; margin: 4rem auto; padding: 0 1.25rem 4rem; line-height: 1.5; }
+  h1 { font-size: 1.25rem; margin: 0 0 0.25rem; letter-spacing: -0.01em; }
+  h1 span { color: #71717a; font-weight: 400; }
+  .sub { color: #71717a; font-size: 0.82rem; margin-bottom: 2rem; }
+  .card { border: 1px solid #27272a; border-radius: 12px; padding: 1.25rem 1.35rem; margin: 1rem 0; background: #101013; }
+  .card.warn { border-color: #78350f; background: #1a1206; }
+  label { display: block; font-size: 0.78rem; color: #a1a1aa; margin-bottom: 0.4rem; font-weight: 600; letter-spacing: 0.01em; }
+  input { width: 100%; background: #18181b; border: 1px solid #27272a; border-radius: 8px; padding: 0.65rem 0.8rem; color: #e4e4e7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; outline: none; transition: border-color 120ms, box-shadow 120ms; }
+  input:focus { border-color: #22d3ee; box-shadow: 0 0 0 3px rgba(34,211,238,0.1); }
+  input[type="password"] { letter-spacing: 0.06em; }
+  .field { margin-bottom: 0.9rem; }
+  .hint { font-size: 0.72rem; color: #71717a; margin-top: 0.35rem; }
+  button { background: #0e7490; color: #fff; border: 0; border-radius: 8px; padding: 0.7rem 1.4rem; font-weight: 600; font-size: 0.88rem; cursor: pointer; margin-top: 0.6rem; width: 100%; transition: background 120ms; }
+  button:hover:not(:disabled) { background: #0891b2; }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .ok { color: #34d399; } .err { color: #f87171; } .warnc { color: #fbbf24; }
+  a { color: #22d3ee; text-decoration: none; } a:hover { text-decoration: underline; }
+  code { font-family: ui-monospace, monospace; font-size: 0.78rem; background: #18181b; border: 1px solid #27272a; border-radius: 4px; padding: 0.1rem 0.32rem; }
+  .steps { font-size: 0.8rem; color: #a1a1aa; line-height: 1.75; }
+  .steps b { color: #e4e4e7; }
+  .badge { display: inline-block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.18rem 0.45rem; border-radius: 4px; background: #0e7490; color: #fff; vertical-align: 1px; }
+  .result { margin-top: 1rem; font-size: 0.8rem; }
+  .result dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0.6rem 0 0; }
+  .result dt { color: #71717a; } .result dd { margin: 0; font-family: ui-monospace, monospace; font-size: 0.76rem; word-break: break-all; }
+  hr { border: 0; border-top: 1px solid #27272a; margin: 1.25rem 0; }
+  .footer { color: #52525b; font-size: 0.72rem; margin-top: 2.5rem; }
+</style>
+</head>
+<body>
+
+<h1>Hedera testnet <span>· credential intake</span></h1>
+<div class="sub">Local only — binds 127.0.0.1, writes <code>.env</code> with mode 600, nothing leaves this machine.</div>
+
+<div class="card warn">
+  <div class="steps">
+    <b>One thing to get right:</b> choose <b>ECDSA</b> as the key type. Hedera's JSON-RPC relay
+    (Hashio) cannot sign with ED25519 keys. This page detects the wrong key type and refuses it,
+    so you find out here instead of halfway through a deployment.
+  </div>
+</div>
+
+<div class="card">
+  <div class="steps">
+    <b>Get the credentials</b> (about 90 seconds):<br>
+    1. Open <a href="https://portal.hedera.com" target="_blank" rel="noreferrer">portal.hedera.com</a> and sign in<br>
+    2. Under <b>Testnet access</b>, copy an existing account or create one → <b>key type: ECDSA</b><br>
+    3. Copy the <b>Account ID</b> — the <code>0.0.12345</code> form<br>
+    4. Copy the <b>ECDSA private key</b> — the <code>0x…</code> hex form<br>
+    5. Testnet HBAR is included; no payment, no card
+  </div>
+</div>
+
+<div class="card">
+  <form id="form" onsubmit="return save(event)" autocomplete="off">
+    <div class="field">
+      <label for="accountId">Hedera Account ID</label>
+      <input type="text" id="accountId" placeholder="0.0.12345" required spellcheck="false" />
+    </div>
+    <div class="field">
+      <label for="privateKey">ECDSA Private Key</label>
+      <input type="password" id="privateKey" placeholder="0x…" required spellcheck="false" />
+      <div class="hint">Not displayed, not logged, not committed. Used only to sign the testnet deployment.</div>
+    </div>
+    <div class="field">
+      <label for="rpcUrl">JSON-RPC Relay</label>
+      <input type="url" id="rpcUrl" value="https://testnet.hashio.io" spellcheck="false" />
+      <div class="hint">Leave as-is unless you run your own relay.</div>
+    </div>
+    <button type="submit" id="btn">Verify and save</button>
+    <div id="status" class="result" role="status" aria-live="polite"></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="steps">
+    <b>What gets checked before anything is saved</b><br>
+    · account ID is a live testnet account (public mirror node)<br>
+    · the key is secp256k1, not ED25519<br>
+    · the derived EVM address matches the address the account actually owns<br>
+    · the account holds testnet HBAR (balance is read from the relay)
+  </div>
+</div>
+
+<div class="footer">Proof402 · ETHGlobal Agentic Markets · this page is served by a local process and stops when that process stops.</div>
+
+<script>
+async function save(e) {
+  e.preventDefault();
+  const accountId = document.getElementById("accountId").value.trim();
+  const privateKey = document.getElementById("privateKey").value.trim();
+  const rpcUrl = document.getElementById("rpcUrl").value.trim() || "https://testnet.hashio.io";
+  const btn = document.getElementById("btn");
+  const status = document.getElementById("status");
+
+  btn.disabled = true;
+  btn.textContent = "Checking on Hedera…";
+  status.innerHTML = "";
+
+  try {
+    const res = await fetch("/api/save-hedera", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId, privateKey, rpcUrl }),
+    });
+    const data = await res.json();
+
+    if (data.ok) {
+      document.getElementById("privateKey").value = "";
+      btn.textContent = "Saved";
+      const bal = data.balanceHbar;
+      const balLine = bal === null
+        ? '<span class="warnc">could not read balance — relay may be busy</span>'
+        : (bal === "0" ? '<span class="warnc">0 HBAR — fund via the portal faucet</span>' : `${bal} HBAR`);
+      status.innerHTML =
+        '<span class="ok">✓ Verified and saved to .env</span>' +
+        '<dl>' +
+        `<dt>account</dt><dd>${data.accountId}</dd>` +
+        `<dt>evm address</dt><dd>${data.evmAddress}</dd>` +
+        `<dt>balance</dt><dd>${balLine}</dd>` +
+        '</dl>' +
+        '<p class="hint" style="margin-top:0.8rem">Next: deploy the contracts on Hedera testnet and run the same five-fact demo.</p>';
+    } else {
+      btn.disabled = false;
+      btn.textContent = "Verify and save";
+      status.innerHTML = `<span class="err">${escapeHtml(data.error || "Failed to save")}</span>`;
+    }
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = "Verify and save";
+    status.innerHTML = `<span class="err">Could not reach the local server: ${escapeHtml(err.message)}</span>`;
+  }
+  return false;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+</script>
+</body>
+</html>
