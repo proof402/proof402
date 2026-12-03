@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>pay402.base.eth — agent namespace setup</title>
+<script type="module">
+// Pay402 ENS namespace setup — runs entirely in YOUR browser, wallet stays here.
+// Registers nothing itself: it (1) verifies you own pay402.base.eth, then
+// (2) creates subnames buyer/a/b with address records, via direct L2 calls.
+import {
+  createPublicClient, createWalletClient, custom, http, defineChain,
+  keccak256, toBytes, concat, encodeFunctionData, getAddress, hexToBigInt,
+} from "https://esm.sh/viem@2.58.8";
+
+const BASE = defineChain({
+  id: 8453,
+  name: "Base",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: ["https://mainnet.base.org"] } },
+});
+
+const REGISTRY = "0xb94704422c2a1e396835a571837aa5ae53285a95";
+const RESOLVER = "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD";
+const PARENT = "pay402.base.eth";
+
+const SUBNAMES = [
+  { label: "buyer", address: "0x1090551dc7c65d06E2119d2d20993D2fd0934324" },
+  { label: "a",     address: "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba" },
+  { label: "b",     address: "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008" },
+];
+
+// ENS namehash, explicit and tiny: node('') = 0, then keccak(node ++ keccak(label)).
+const labelhash = (l) => keccak256(toBytes(l));
+function namehash(name) {
+  if (!name) return "0x" + "0".repeat(64);
+  const [label, ...rest] = name.split(".");
+  const parent = namehash(rest.join("."));
+  return keccak256(concat([toBytes(parent), toBytes(labelhash(label))]));
+}
+
+const ABI = {
+  owner:      { type: "function", name: "owner", inputs: [{ type: "bytes32" }], outputs: [{ type: "address" }], stateMutability: "view" },
+  setSubnodeRecord: { type: "function", name: "setSubnodeRecord",
+    inputs: [{ type: "bytes32" }, { type: "bytes32" }, { type: "address" }, { type: "address" }, { type: "uint64" }],
+    outputs: [], stateMutability: "nonpayable" },
+  setAddr:    { type: "function", name: "setAddr",
+    inputs: [{ type: "bytes32" }, { type: "address" }], outputs: [], stateMutability: "nonpayable" },
+  addr:       { type: "function", name: "addr", inputs: [{ type: "bytes32" }], outputs: [{ type: "address" }], stateMutability: "view" },
+};
+
+const $ = (id) => document.getElementById(id);
+const log = (msg, cls = "") => {
+  const el = document.createElement("div");
+  el.className = cls;
+  el.textContent = msg;
+  $("log").appendChild(el);
+  window.scrollTo(0, document.body.scrollHeight);
+};
+
+let pc, wc, account;
+
+async function connect() {
+  if (!window.ethereum) { log("No wallet detected — install MetaMask or use the Coinbase Wallet browser extension.", "err"); return; }
+  pc = createPublicClient({ chain: BASE, transport: http() });
+  const [addr] = await window.ethereum.request({ method: "eth_requestAccounts" });
+  account = getAddress(addr);
+  await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] })
+    .catch(async (e) => {
+      if (e.code === 4902) {
+        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
+          chainId: "0x2105", chainName: "Base",
+          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"],
+        }] });
+      } else throw e;
+    });
+  wc = createWalletClient({ chain: BASE, account, transport: custom(window.ethereum) });
+  $("wallet").textContent = `connected: ${account} on Base`;
+  $("wallet").className = "ok";
+  log("wallet connected on Base.");
+  await checkOwnership();
+}
+
+async function checkOwnership() {
+  const node = namehash(PARENT);
+  const owner = await pc.readContract({ address: REGISTRY, abi: [ABI.owner], functionName: "owner", args: [node] });
+  if (owner === "0x0000000000000000000000000000000000000000") {
+    $("ownstate").innerHTML = `You do NOT own <b>${PARENT}</b> yet.<br>
+      1) Fund your wallet with a little ETH on Base (Coinbase → withdraw ETH → network: Base, ~$3 is plenty).<br>
+      2) Open <a href="https://base.org/names" target="_blank" rel="noreferrer">base.org/names</a> in this browser, register <b>pay402</b> for 1 year (~$1.56 + cents gas), same wallet.<br>
+      3) Come back and click Check again.`;
+    $("ownstate").className = "warn";
+    $("create").disabled = true;
+    return;
+  }
+  const mine = owner.toLowerCase() === account.toLowerCase();
+  $("ownstate").innerHTML = mine
+    ? `You own <b>${PARENT}</b> ✓ — ready to mint the agents' subnames.`
+    : `<b>${PARENT}</b> is owned by ${owner} — connect THAT wallet (registration wallet) to continue.`;
+  $("ownstate").className = mine ? "ok" : "warn";
+  $("create").disabled = !mine;
+  if (mine) log(`ownership confirmed: ${PARENT}`);
+}
+
+async function sendTx(to, data) {
+  const hash = await wc.sendTransaction({ to, data, chain: BASE, account });
+  const receipt = await pc.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success") throw new Error(`tx reverted: ${hash}`);
+  return hash;
+}
+
+async function createSubnames() {
+  $("create").disabled = true;
+  const parentNode = namehash(PARENT);
+  for (const { label, address } of SUBNAMES) {
+    const node = namehash(`${label}.${PARENT}`);
+    log(`→ ${label}.${PARENT} …`);
+    // 1) create the subnode with the resolver wired
+    await sendTx(REGISTRY, encodeFunctionData({
+      abi: [ABI.setSubnodeRecord], functionName: "setSubnodeRecord",
+      args: [parentNode, labelhash(label), account, RESOLVER, 0n],
+    }));
+    log(`   subnode created`, "ok");
+    // 2) point it at the agent wallet
+    await sendTx(RESOLVER, encodeFunctionData({
+      abi: [ABI.setAddr], functionName: "setAddr", args: [node, address],
+    }));
+    log(`   address → ${address}`, "ok");
+  }
+  log("verifying resolution …");
+  for (const { label, address } of SUBNAMES) {
+    const node = namehash(`${label}.${PARENT}`);
+    const resolved = await pc.readContract({ address: RESOLVER, abi: [ABI.addr], functionName: "addr", args: [node] });
+    const good = resolved.toLowerCase() === address.toLowerCase();
+    log(`${label}.${PARENT} → ${resolved} ${good ? "✓" : "✗ MISMATCH"}`, good ? "ok" : "err");
+  }
+  log("done. The agents now have names. Tell the build agent to finish wiring.");
+  $("create").disabled = false;
+}
+
+window.app = { connect, checkOwnership: () => checkOwnership(), createSubnames };
+</script>
+<style>
+  body { background: #09090b; color: #e4e4e7; font-family: ui-sans-serif, system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h1 span { color: #a1a1aa; font-weight: 400; }
+  a { color: #22d3ee; }
+  .card { border: 1px solid #27272a; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; background: #101013; }
+  .ok { color: #34d399; } .warn { color: #fbbf24; } .err { color: #f87171; }
+  button { background: #0e7490; color: white; border: 0; border-radius: 8px; padding: 0.5rem 1rem; font-weight: 600; cursor: pointer; margin-right: 0.5rem; }
+  button:disabled { background: #3f3f46; cursor: not-allowed; }
+  #log div { font-family: ui-monospace, monospace; font-size: 0.8rem; padding: 2px 0; }
+  .sub { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #a1a1aa; }
+</style>
+</head>
+<body>
+<h1>pay402.base.eth <span>· agent namespace setup (local — your wallet never leaves this browser)</span></h1>
+<div class="card">
+  <div id="wallet">not connected</div>
+  <div style="margin-top:.6rem">
+    <button onclick="window.app.connect()">Connect wallet</button>
+    <button onclick="window.app.checkOwnership()">Re-check ownership</button>
+  </div>
+</div>
+<div class="card" id="ownstate">Connect your wallet to begin.</div>
+<div class="card">
+  <div style="font-weight:600; margin-bottom:.4rem">Agents to name</div>
+  <div class="sub">buyer.pay402.base.eth → 0x1090…4324 (BUYER orchestrator)</div>
+  <div class="sub">a.pay402.base.eth → 0xd06d…d5ba (Specialist A — fails honestly)</div>
+  <div class="sub">b.pay402.base.eth → 0x1254…d008 (Specialist B — earns capture)</div>
+  <div style="margin-top:.8rem">
+    <button id="create" onclick="window.app.createSubnames()" disabled>Create 3 subnames (6 txs, cents each)</button>
+  </div>
+</div>
+<div class="card"><div id="log"></div></div>
+</body>
+</html>

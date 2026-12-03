@@ -1,0 +1,13 @@
+{
+  "_comment": "LIVE task #1 executed on Base Sepolia (Dec 4, 2026). The compiler must independently reproduce the onchain policy hash recorded in the task creation event and receipt.",
+  "expected_policy_hash": "0xc6205d43b5eaebc3bcc783043f6e25e3e36eecfbb0051d7080b927faac35970b",
+  "chain_id": 84532,
+  "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+  "seller": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+  "verifier": "0x984cf504165c1be7c734a4bec527736bf0102084",
+  "target": "0x270a0b959dd105fef178e46416478d810b33b327",
+  "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+  "max_amount": 5000000,
+  "deadline": 1796325837,
+  "salt": 1796325537383001
+}

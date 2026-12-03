@@ -1,0 +1,13 @@
+{
+  "_comment": "LIVE task #2 executed on Base Sepolia (Dec 4, 2026) — captured by Specialist B. The compiler must independently reproduce the onchain policy hash.",
+  "expected_policy_hash": "0x382f9327e90fb86715b4fac6cccdab5f0942cadcae06031bfb3e31c17a8fbf9f",
+  "chain_id": 84532,
+  "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+  "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+  "verifier": "0x984cf504165c1be7c734a4bec527736bf0102084",
+  "target": "0x270a0b959dd105fef178e46416478d810b33b327",
+  "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+  "max_amount": 5000000,
+  "deadline": 1796327337,
+  "salt": 1796325539947002
+}
