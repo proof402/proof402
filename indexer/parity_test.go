@@ -193,3 +193,28 @@ func TestReadDocMissingFile(t *testing.T) {
 		}
 	}
 }
+
+// A batch of tool calls is charged per call against the caller's own API budget:
+// one POST cannot buy 16 in-process API calls for one token.
+func TestMCPBatchSpendsCallerBudget(t *testing.T) {
+	_, h := testAPI(t)
+	call := `{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"get_stats","arguments":{}}}`
+	batch := make([]string, 16)
+	for i := range batch {
+		batch[i] = fmt.Sprintf(call, i+1)
+	}
+	body := "[" + strings.Join(batch, ",") + "]"
+	limited := false
+	for round := 0; round < 4 && !limited; round++ { // burst 60: the fourth batch cannot fit
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.RemoteAddr = "198.51.100.7:4444"
+		h.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests || strings.Contains(rec.Body.String(), "rate limited") {
+			limited = true
+		}
+	}
+	if !limited {
+		t.Error("64 tool calls in four batches were not limited (burst is 60)")
+	}
+}

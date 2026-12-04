@@ -112,18 +112,30 @@ func (l *limiter) evict(now time.Time) {
 // clientIP is the address rate limits key on. On Fly the platform proxy sets
 // Fly-Client-IP and overwrites any client-supplied value, so it is trusted there and
 // only there; elsewhere the TCP peer is used. X-Forwarded-For and similar headers are
-// never trusted: any client can write them.
+// never trusted: any client can write them. An IPv6 client is keyed by its /64, the
+// smallest block a network hands one subscriber: keying on the full address would
+// give each of its 2^64 addresses a fresh budget.
 func clientIP(r *http.Request) string {
+	host := ""
 	if onFly {
-		if v := strings.TrimSpace(r.Header.Get("Fly-Client-IP")); v != "" {
-			return v
+		host = strings.TrimSpace(r.Header.Get("Fly-Client-IP"))
+	}
+	if host == "" {
+		h, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			h = r.RemoteAddr
 		}
+		host = h
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	return rateKey(host)
+}
+
+func rateKey(host string) string {
+	ip := net.ParseIP(host)
+	if ip == nil || ip.To4() != nil {
+		return host
 	}
-	return host
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
 }
 
 var onFly = os.Getenv("FLY_APP_NAME") != ""
@@ -303,7 +315,8 @@ func handleCSPReport(w http.ResponseWriter, r *http.Request) {
 		}
 		return s
 	}
-	log.Printf("[csp] %s blocked %q on %s %s", rep.R.Directive, clip(rep.R.Blocked, 200), clip(rep.R.Doc, 120), clip(rep.R.Sample, 80))
+	// Every field is the client's text: quoted, so it cannot start a new log line.
+	log.Printf("[csp] %q blocked %q on %q %q", clip(rep.R.Directive, 40), clip(rep.R.Blocked, 200), clip(rep.R.Doc, 120), clip(rep.R.Sample, 80))
 	w.WriteHeader(http.StatusNoContent)
 }
 

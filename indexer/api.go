@@ -89,12 +89,17 @@ func (a *APIServer) Handler() http.Handler {
 		}
 	}
 	mux.Handle("/x402", x402)
-	mux.Handle("/x402/", x402)
-	mux.Handle("/mcp", &MCPServer{api: a, files: files, routes: mux})
+	mux.Handle("/x402/", demoBudget(x402, newLimiter(demoPerIPDay/86400.0, demoPerIPDay)))
+	mcp := &MCPServer{api: a, files: files}
+	mux.Handle("/mcp", mcp)
 	if a.StaticDir != "" {
 		mux.Handle("/", spa(files))
 	}
-	return NewEdge(a.StaticDir).Wrap(mux)
+	h := NewEdge(a.StaticDir).Wrap(mux)
+	// Tool calls go through the edge too, as the caller's own requests: each spends a
+	// token from the caller's bucket, so a 16-call batch costs 16 calls, not one.
+	mcp.routes = h
+	return h
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

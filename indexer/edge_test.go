@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -151,5 +152,48 @@ func TestLimiterMemoryIsBounded(t *testing.T) {
 	}
 	if len(l.m) > maxBuckets {
 		t.Errorf("limiter grew to %d buckets", len(l.m))
+	}
+}
+
+func TestEdgeKeysIPv6ByPrefix(t *testing.T) {
+	e, h := newTestEdge(t)
+	e.now = func() time.Time { return time.Unix(1_700_000_000, 0) }
+	// Rotating addresses inside one /64 must not mint fresh budgets.
+	limited := false
+	for i := 0; i < 200; i++ {
+		ip := "[2001:db8:1:2::" + strconv.Itoa(i+1) + "]"
+		if do(h, "GET", "/v1/stats", ip, nil).Code == 429 {
+			limited = true
+			break
+		}
+	}
+	if !limited {
+		t.Error("rotating IPv6 addresses inside one /64 bypassed the limit")
+	}
+	if do(h, "GET", "/v1/stats", "[2001:db8:1:3::1]", nil).Code != 200 {
+		t.Error("another /64 was limited")
+	}
+	if got := rateKey("203.0.113.9"); got != "203.0.113.9" {
+		t.Errorf("IPv4 key = %q", got)
+	}
+}
+
+func TestDemoBudgetPerVisitor(t *testing.T) {
+	hits := 0
+	h := demoBudget(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }), newLimiter(demoPerIPDay/86400.0, demoPerIPDay))
+	for i := 0; i < demoPerIPDay+3; i++ {
+		do(h, "POST", "/x402/demo", "7.7.7.7", nil)
+	}
+	if hits != demoPerIPDay {
+		t.Errorf("visitor started %d purchases, want %d", hits, demoPerIPDay)
+	}
+	if w := do(h, "POST", "/x402/demo", "8.8.8.8", nil); w.Code != 200 {
+		t.Errorf("another visitor refused: %d", w.Code)
+	}
+	if w := do(h, "GET", "/x402/demo", "7.7.7.7", nil); w.Code != 200 || hits != demoPerIPDay+2 {
+		t.Errorf("status reads must not be charged")
+	}
+	if w := do(h, "POST", "/x402/demo", "7.7.7.7", nil); w.Code != 429 || !strings.Contains(w.Body.String(), `"fallback":true`) {
+		t.Errorf("refusal shape: %d %s", w.Code, w.Body.String())
 	}
 }
