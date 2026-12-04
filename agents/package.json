@@ -2,7 +2,7 @@
   "name": "proof402-agents",
   "private": true,
   "version": "0.1.0",
-  "description": "Proof402 agent runtime \u2014 buyer, specialists A/B, deployer, and the five-fact demo choreography (Bun + viem).",
+  "description": "Proof402 agent runtime — buyer, specialists A/B, deployer, and the five-fact demo choreography (Bun + viem).",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/proof402/proof402.git",
@@ -37,7 +37,8 @@
     "@tachibtc/taurus-vault-core": "^0.4.1",
     "@tachibtc/taurus-wallet-aggregator": "^0.4.5",
     "bitcoinjs-lib": "7.0.5",
-    "viem": "^2.58.8"
+    "viem": "^2.58.8",
+    "x402-fetch": "1.2.0"
   },
   "devDependencies": {
     "bun-types": "^1.4.5"

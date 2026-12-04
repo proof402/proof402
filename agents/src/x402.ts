@@ -16,8 +16,17 @@
  * If the seller cannot deliver, nothing is captured and the buyer reclaims the
  * full hold after the deadline: an x402 payment that cannot be lost to a
  * seller that did not do the work.
+ *
+ * Standard x402 clients: the 402 also offers scheme `exact`, with payTo set to
+ * the Proof402X402Intake contract. A stock client signs its usual EIP-3009
+ * TransferWithAuthorization; the seller submits it to the intake, which opens
+ * the same escrow hold (terms fixed in the contract), then delivers as above.
+ * The X-PAYMENT-RESPONSE transaction is the capture: payment completes only
+ * when the proof verifies.
  */
 import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
+import intakeAbi from "../../contracts/abis/Proof402X402Intake.json";
+import { parseEventLogs, parseSignature, type Hex } from "viem";
 import verifierAbi from "../../contracts/abis/VaultExploitVerifier.json";
 import { erc20Abi } from "./erc20";
 import { addressOf, keyOf } from "./env";
@@ -26,9 +35,11 @@ import { loadDeployment } from "./deployment";
 import { buildPolicy, policyHash, POLICY_VERSION } from "./policy";
 import { exploitEvidence } from "./evidence";
 import { withSigner } from "./signer-lock";
+import { wrapFetchWithPayment } from "x402-fetch";
+import { publicActions } from "viem";
 
 export const X402_SCHEME = "proof402-escrow";
-export const X402_PRICE = 1_000_000n; // 1.00 USDC
+export const X402_PRICE = 100_000n; // 0.10 USDC — within stock x402 clients' default spend cap
 const MIN_DEADLINE_S = 300;
 const NETWORK_NAME: Partial<Record<Network, string>> = { basesepolia: "base-sepolia", anvil: "anvil" };
 
@@ -85,6 +96,48 @@ export function requirements(net: Network, resource: string): PaymentRequirement
   };
 }
 
+/** Standard `exact` requirement whose payee is the intake contract (null if not deployed). */
+export function exactRequirements(net: Network, resource: string): (Omit<PaymentRequirements, "extra"> & { extra: Record<string, unknown> }) | null {
+  const dep = loadDeployment(net);
+  const intake = dep.x402Intake;
+  if (!intake) return null;
+  return {
+    scheme: "exact",
+    network: NETWORK_NAME[net] ?? net,
+    maxAmountRequired: intake.price,
+    resource,
+    description:
+      "Exploit audit of the ChallengeVault. payTo is the Proof402 intake: your payment becomes an escrow hold that pays the seller only if its proof verifies onchain, else refunds you",
+    mimeType: "application/json",
+    payTo: intake.address,
+    maxTimeoutSeconds: 300,
+    asset: dep.token.address,
+    extra: {
+      name: intake.eip712.name,
+      version: intake.eip712.version,
+      proof402: {
+        intake: intake.address,
+        escrow: dep.escrow,
+        seller: intake.seller,
+        verifier: dep.verifier.address,
+        holdSeconds: intake.holdSeconds,
+        refund: "intake.refund(taskId) after the hold window, callable by anyone",
+      },
+    },
+  };
+}
+
+/** Clients opt into the native scheme with this header; stock x402 clients
+ *  validate every `accepts` entry and reject unknown schemes, so the default
+ *  402 lists only the standard `exact` option. */
+export const SCHEMES_HEADER = "x-proof402-schemes";
+
+export function accepts(net: Network, resource: string, native = false) {
+  const exact = exactRequirements(net, resource);
+  if (!exact) return [requirements(net, resource)];
+  return native ? [exact, requirements(net, resource)] : [exact];
+}
+
 // ------------------------------------------------------------------ seller
 
 type Delivered = { status: number; body: unknown; headers: Record<string, string> };
@@ -92,27 +145,63 @@ const delivered = new Map<string, Delivered>(); // taskId → response (idempote
 
 export async function handleX402(net: Network, req: Request, resource: string): Promise<Response> {
   const reqs = requirements(net, resource);
+  const native = (req.headers.get(SCHEMES_HEADER) ?? "").includes(X402_SCHEME);
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body, null, 2), { status, headers: { "content-type": "application/json", ...headers } });
   const pay = req.headers.get("x-payment");
-  if (!pay) return json(402, { x402Version: 1, error: "X-PAYMENT header is required", accepts: [reqs] });
+  if (!pay) return json(402, { x402Version: 1, error: "X-PAYMENT header is required", accepts: accepts(net, resource, native) });
 
   let taskId: bigint;
+  let exact: { authorization: any; signature: Hex } | null = null;
   try {
     const p = unb64(pay);
-    if (p.scheme !== X402_SCHEME) throw new Error(`unsupported scheme ${p.scheme}`);
-    taskId = BigInt(p.payload.taskId);
+    if (p.scheme === "exact") {
+      exact = p.payload;
+      if (!exact?.authorization || !exact?.signature) throw new Error("exact payload needs authorization + signature");
+      taskId = 0n;
+    } else if (p.scheme === X402_SCHEME) {
+      taskId = BigInt(p.payload.taskId);
+    } else throw new Error(`unsupported scheme ${p.scheme}`);
   } catch (e) {
-    return json(402, { x402Version: 1, error: `malformed X-PAYMENT: ${(e as Error).message}`, accepts: [reqs] });
+    return json(402, { x402Version: 1, error: `malformed X-PAYMENT: ${(e as Error).message}`, accepts: accepts(net, resource, native) });
   }
-  const cached = delivered.get(taskId.toString());
+  const cacheKey = exact ? `exact:${String(exact.authorization.from).toLowerCase()}:${exact.authorization.nonce}` : taskId.toString();
+  const cached = delivered.get(cacheKey);
   if (cached) return json(cached.status, cached.body, cached.headers);
 
   return withSigner("SPECIALIST_B", async () => {
-    const again = delivered.get(taskId.toString());
+    const again = delivered.get(cacheKey);
     if (again) return json(again.status, again.body, again.headers);
 
     const pc = publicClient(net);
+    let payer: string | null = null;
+    let holdTx: Hex | null = null;
+    if (exact) {
+      // settle the standard authorization into a Proof402 hold via the intake
+      const intake = loadDeployment(net).x402Intake!;
+      const a = exact.authorization;
+      const bad: string[] = [];
+      if (String(a.to).toLowerCase() !== intake.address.toLowerCase()) bad.push(`authorization.to must be the intake ${intake.address}`);
+      if (BigInt(a.value) < BigInt(intake.price)) bad.push(`value ${a.value} < price ${intake.price}`);
+      if (bad.length) return json(402, { x402Version: 1, error: bad.join("; "), accepts: accepts(net, resource, native) });
+      const sig = parseSignature(exact.signature);
+      const v = Number(sig.v ?? BigInt(27 + (sig.yParity ?? 0)));
+      const wcB = walletClient(net, keyOf("SPECIALIST_B"));
+      try {
+        holdTx = await wcB.writeContract({
+          address: intake.address, abi: intakeAbi, functionName: "hold", chain: wcB.chain, account: wcB.account!,
+          args: [a.from, BigInt(a.value), BigInt(a.validAfter), BigInt(a.validBefore), a.nonce, v, sig.r, sig.s],
+          ...gasCeiling(net),
+        });
+      } catch (e) {
+        return json(402, { x402Version: 1, error: `authorization rejected: ${(e as Error).message.split("\n")[0]}`, accepts: accepts(net, resource, native) });
+      }
+      const hr = await pc.waitForTransactionReceipt({ hash: holdTx });
+      const held = parseEventLogs({ abi: intakeAbi as any, logs: hr.logs, eventName: "Held" }) as any[];
+      if (!held.length) return json(402, { x402Version: 1, error: "hold not opened", accepts: accepts(net, resource, native) });
+      taskId = held[0].args.taskId as bigint;
+      payer = a.from;
+    }
     const t = (await pc.readContract({ address: reqs.extra.escrow, abi: escrowAbi, functionName: "tasks", args: [taskId] })) as any;
     const p = t[0];
     const state = Number(t[2]);
@@ -127,7 +216,7 @@ export async function handleX402(net: Network, req: Request, resource: string): 
     if (!eq(p.invariantId, reqs.extra.invariantId)) problems.push("wrong invariant");
     if (BigInt(p.maxAmount) < X402_PRICE) problems.push(`hold ${p.maxAmount} < price ${X402_PRICE}`);
     if (Number(p.deadline) < now + 60) problems.push("deadline too close to deliver");
-    if (problems.length) return json(402, { x402Version: 1, error: problems.join("; "), accepts: [reqs] });
+    if (problems.length) return json(402, { x402Version: 1, error: problems.join("; "), accepts: accepts(net, resource, native) });
 
     // the work: compose the exploit from the committed terms and prove it onchain
     const dep = loadDeployment(net);
@@ -149,7 +238,7 @@ export async function handleX402(net: Network, req: Request, resource: string): 
     const explorer = explorerBase(net);
     const out: Delivered = {
       status: 200,
-      headers: { "x-payment-response": b64({ success: true, transaction: tx, network: reqs.network, payer: p.buyer }) },
+      headers: { "x-payment-response": b64({ success: true, transaction: tx, network: reqs.network, payer: payer ?? p.buyer }) },
       body: {
         finding: {
           title: "ChallengeVault credits the sandbox executor instead of the depositor",
@@ -160,7 +249,9 @@ export async function handleX402(net: Network, req: Request, resource: string): 
         evidence,
         verdict: "verified onchain by the VaultExploitVerifier sandbox replay",
         settlement: {
+          scheme: exact ? "exact → Proof402 intake hold" : X402_SCHEME,
           taskId: taskId.toString(),
+          ...(holdTx ? { holdTx } : {}),
           captureTx: tx,
           explorer: `${explorer}/tx/${tx}`,
           payout: cap[0].args.payout?.toString(),
@@ -169,7 +260,7 @@ export async function handleX402(net: Network, req: Request, resource: string): 
         },
       },
     };
-    delivered.set(taskId.toString(), out);
+    delivered.set(cacheKey, out);
     return json(out.status, out.body, out.headers);
   });
 }
@@ -185,7 +276,7 @@ export async function payAndFetch(net: Network, url: string, opts: { requestUrl?
   const t0 = Date.now();
   const at = () => Date.now() - t0;
 
-  const r1 = await fetch(fetchUrl);
+  const r1 = await fetch(fetchUrl, { headers: { [SCHEMES_HEADER]: X402_SCHEME } });
   const body1 = (await r1.json()) as { accepts: PaymentRequirements[] };
   steps.push({ step: "request", detail: `GET ${url}`, status: r1.status, body: body1, ms: at() });
   if (r1.status !== 402) throw new Error(`expected 402, got ${r1.status}`);
@@ -224,7 +315,7 @@ export async function payAndFetch(net: Network, url: string, opts: { requestUrl?
   steps.push({ step: "hold", detail: `escrow hold #${taskId}: ${Number(amount) / 1e6} USDC, seller ${req.payTo}, released only on a verified proof`, tx, ms: at() });
 
   const header = b64({ x402Version: 1, scheme: X402_SCHEME, network: req.network, payload: { taskId: taskId.toString() } });
-  const r2 = await fetch(fetchUrl, { headers: { "X-PAYMENT": header } });
+  const r2 = await fetch(fetchUrl, { headers: { "X-PAYMENT": header, [SCHEMES_HEADER]: X402_SCHEME } });
   const body2 = await r2.json();
   const pr = r2.headers.get("x-payment-response");
   steps.push({
@@ -236,5 +327,43 @@ export async function payAndFetch(net: Network, url: string, opts: { requestUrl?
     tx: pr ? unb64(pr).transaction : undefined,
     ms: at(),
   });
+  return steps;
+}
+
+/**
+ * Pay with Coinbase's stock x402 client (`x402-fetch`, default config) — the
+ * standard `exact` scheme, payTo = the Proof402 intake. Nothing here is
+ * Proof402-specific except the transcript recorder wrapped around fetch.
+ */
+export async function payWithStockClient(net: Network, url: string, opts: { requestUrl?: string } = {}): Promise<Step[]> {
+  const fetchUrl = opts.requestUrl ?? url;
+  const steps: Step[] = [];
+  const t0 = Date.now();
+  const recording: typeof fetch = (async (input: any, init?: any) => {
+    const res = await fetch(fetchUrl, init);
+    const body = await res.clone().json().catch(() => null);
+    const sent: Record<string, string> = {};
+    const h = new Headers(init?.headers);
+    if (h.get("x-payment")) sent["X-PAYMENT"] = h.get("x-payment")!;
+    const pr = res.headers.get("x-payment-response");
+    if (pr) sent["X-PAYMENT-RESPONSE"] = pr;
+    if (res.status === 402) {
+      steps.push({ step: "request", detail: `GET ${url}`, status: 402, body, ms: Date.now() - t0 });
+    } else {
+      const holdTx = body?.settlement?.holdTx;
+      if (holdTx)
+        steps.push({
+          step: "hold",
+          detail: `x402 exact authorization → Proof402 intake → escrow hold #${body.settlement.taskId}, released only on a verified proof`,
+          tx: holdTx,
+          ms: Date.now() - t0,
+        });
+      steps.push({ step: "retry", detail: `GET ${url} with X-PAYMENT (stock x402-fetch)`, status: res.status, headers: sent, body, tx: pr ? unb64(pr).transaction : undefined, ms: Date.now() - t0 });
+    }
+    return res;
+  }) as any;
+  const wallet = walletClient(net, keyOf("BUYER")).extend(publicActions);
+  const res = await withSigner("BUYER", () => wrapFetchWithPayment(recording, wallet as any)(fetchUrl));
+  if (!steps.length) steps.push({ step: "retry", detail: `GET ${url}`, status: res.status, ms: Date.now() - t0 });
   return steps;
 }
