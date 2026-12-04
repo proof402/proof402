@@ -242,7 +242,7 @@ export async function resolveSpecialistForHire(
   who: "SPECIALIST_A" | "SPECIALIST_B",
 ): Promise<HireIdentity> {
   const expected = addressOf(who);
-  let name: string = AGENT_NAMES[who]; // used only where no registry is deployed on this chain
+  let name = ""; // set only from the agent's own registration file
   let ensChain: EnsChainId = 1;
   const out: HireIdentity = { address: expected, ensName: name, ensResolved: null, ensBlock: "0" };
 
@@ -281,7 +281,12 @@ export async function resolveSpecialistForHire(
       out.note = `registry deployed on ${net} but ${who} not registered`;
     }
   } else {
-    out.note = `no ERC-8004 registry on ${net} — identity via ENS only`;
+    // Names are claimed, never assumed. Without a registry there is no registration
+    // file in which the agent could claim one, so its identity is its account
+    // (CAIP-10), which is exactly what the escrow pays.
+    out.ensName = `eip155:${await publicClient(net).getChainId()}:${expected}`;
+    out.note = `no ERC-8004 registry on ${net}: no name claimed; identity is the account`;
+    return out;
   }
 
   const res = await resolveForSettlement(name, expected, ensChain);

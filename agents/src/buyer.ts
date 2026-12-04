@@ -80,9 +80,9 @@ export async function createTasks(): Promise<Manifest> {
     resolveSpecialistForHire(net, "SPECIALIST_B"),
   ]);
   for (const h of [hireA, hireB]) {
-    const via =
-      (h.registry ? `ERC-8004 #${h.registry.agentId} @ ${h.registry.address.slice(0, 10)}…` : "no registry on this net") +
-      ` · ENS ${h.ensName} → ${h.ensResolved ?? "unresolved"} @ block ${h.ensBlock}`;
+    const via = h.registry
+      ? `ERC-8004 #${h.registry.agentId} @ ${h.registry.address.slice(0, 10)}… · ENS ${h.ensName} → ${h.ensResolved ?? "unresolved"} @ block ${h.ensBlock}`
+      : "no name claimed";
     console.log(`  · ${h.ensName.padEnd(22)} ${via}${h.note ? `  (${h.note})` : ""}`);
   }
 
