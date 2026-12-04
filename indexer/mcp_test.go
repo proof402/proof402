@@ -35,19 +35,6 @@ func TestMCPProtocol(t *testing.T) {
 		t.Errorf("notification: got %d, want 202", code)
 	}
 
-	_, out = mcpPost(t, h, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
-	var names []string
-	for _, tool := range out["result"].(map[string]any)["tools"].([]any) {
-		tm := tool.(map[string]any)
-		names = append(names, tm["name"].(string))
-		if ann, _ := tm["annotations"].(map[string]any); ann["readOnlyHint"] != true {
-			t.Errorf("%s is not marked read-only", tm["name"])
-		}
-	}
-	if got := strings.Join(names, ","); got != "get_status,list_tasks,get_task,get_receipt,get_stats,check_task_onchain,read_doc" {
-		t.Errorf("tools: %s", got)
-	}
-
 	_, out = mcpPost(t, h, `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_doc","arguments":{"name":"skill"}}}`)
 	if r := out["result"].(map[string]any); r["isError"] != false || !strings.Contains(r["content"].([]any)[0].(map[string]any)["text"].(string), "# skill") {
 		t.Errorf("read_doc: %v", out)

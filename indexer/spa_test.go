@@ -35,7 +35,7 @@ func TestSPARouting(t *testing.T) {
 		status     int
 	}{
 		{"/", "console", 200},
-		{"/tasks/76", "console", 200},  // the console routes its own pages
+		{"/tasks/76", "console", 200}, // the console routes its own pages
 		{"/pay", "console", 200},
 		{"/docs", "docs index", 200},
 		{"/docs/", "docs index", 200},
