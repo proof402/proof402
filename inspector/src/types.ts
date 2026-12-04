@@ -110,26 +110,29 @@ export interface Stats {
 }
 
 /** The Rust simulator's isolated output envelope (SIMULATED — never live data). */
+export interface SimTotals {
+  tasks: number;
+  passed: number;
+  paid_usdc: number;
+  refunded_usdc: number;
+  paid_for_failed_usdc: number;
+}
+
+/** Simulator output (schema proof402.sim/2). SIMULATED — never mixed with live data. */
 export interface SimRun {
-  schema: "proof402.sim/1";
+  schema: "proof402.sim/2";
   label: "SIMULATED";
   seed: number;
   tasks: number;
-  runs: Array<{
-    task: number;
-    specialist: "A" | "B";
-    attempts: number;
-    passed: boolean;
-    routed_by: string;
-  }>;
-  raw_signals: {
-    /** Tasks routed to each specialist. Optional for older sim/1 files. */
-    tasks_a?: number;
-    tasks_b?: number;
-    attempts_a: number;
-    attempts_b: number;
-    captures_b: number;
-    expired_a: number;
-    ev_b: number;
-  };
+  price_usdc: number;
+  policy: { name: string; gamma: number; c: number; learns_from: string };
+  sellers: { id: string; role: string; segments: { from: number; to: number; pass_rate: number }[] }[];
+  events: { task: number; text: string }[];
+  proof402: SimTotals;
+  x402_same_routing: SimTotals;
+  x402_uniform_routing: SimTotals;
+  adaptation: { moved_off_c_after: number | null; adopted_d_after: number | null };
+  windows: { end: number; share: [number, number, number, number]; passed: number; uniform_passed: number }[];
+  wasted: { task: number; same_routing: number; uniform_routing: number }[];
+  runs: { task: number; seller: string; passed: boolean; reason: string }[];
 }
