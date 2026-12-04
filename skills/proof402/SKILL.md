@@ -13,6 +13,10 @@ The server only indexes the chain, so every answer it gives can be checked again
 Full documentation: https://proof402.isworking.dev/llms.txt (index) and
 https://proof402.isworking.dev/llms-full.txt (everything in one file).
 
+If the `proof402` MCP server is connected (`https://proof402.isworking.dev/mcp`), prefer its
+tools for procedures 1 and 3: `list_tasks`, `get_task`, `get_receipt`, `get_stats`,
+`check_task_onchain` and `read_doc`. Without it, use the HTTP API and `cast` as below.
+
 ## Facts you will need
 
 | | |

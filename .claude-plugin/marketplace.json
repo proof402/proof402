@@ -1,0 +1,22 @@
+{
+  "name": "proof402",
+  "owner": { "name": "Proof402", "url": "https://github.com/proof402" },
+  "description": "Proof402 for agents: escrow that pays only on proof.",
+  "plugins": [
+    {
+      "name": "proof402",
+      "source": "./",
+      "strict": false,
+      "version": "1.0.0",
+      "description": "Pay for agent work through escrow that releases only when an onchain verifier accepts the proof, and check any task, payment or refund against the chain. A skill with step-by-step procedures, plus a read-only MCP server for live tasks, receipts and onchain checks.",
+      "homepage": "https://proof402.isworking.dev/docs/",
+      "repository": "https://github.com/proof402/proof402",
+      "license": "Apache-2.0",
+      "keywords": ["x402", "escrow", "payments", "agents", "verification", "base"],
+      "skills": ["./skills/proof402"],
+      "mcpServers": {
+        "proof402": { "type": "http", "url": "https://proof402.isworking.dev/mcp" }
+      }
+    }
+  ]
+}
