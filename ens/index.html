@@ -219,7 +219,7 @@ async function moveStatus() {
     const full = !!ctx && same(a0, a1);
     const on = same(res, AGENT_RESOLVER);
     approved &&= ok; filled &&= full; switched &&= on;
-    rows.push(`<div class="sub">${(label + "." + PARENT).padEnd(24, "\u00a0")} ${ok ? '<span class="ok">writer ✓</span>' : "writer —"} · ${full ? '<span class="ok">records ready ✓</span>' : "records —"} · ${on ? '<span class="ok">using Proof402 resolver</span>' : "using stock resolver"}</div>`);
+    rows.push(`<div class="sub">${(label + "." + PARENT).padEnd(24, "\u00a0")} ${ok ? '<span class="ok">writer ✓</span>' : "writer —"} · ${full ? '<span class="ok">records ready ✓</span>' : "records —"} · ${on ? '<span class="ok">using Proof402 resolver</span>' : same(res, RESOLVER) ? "using stock resolver" : `using ${short(res)} (old)`}</div>`);
   }
   $("movestate").innerHTML = rows.join("");
   const mine = account && same(owner, account);
