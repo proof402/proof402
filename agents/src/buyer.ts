@@ -9,7 +9,8 @@
  */
 import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { addressOf, env, keyOf } from "./env";
-import { chainFor, gasCeiling, publicClient, resolveNetwork, walletClient } from "./chain";
+import { gasCeiling, chainFor, publicClient, resolveNetwork, walletClient } from "./chain";
+import { resolveSpecialistForHire } from "./registry8004";
 import { loadDeployment } from "./deployment";
 import { buildPolicy, policyHash } from "./policy";
 import {
@@ -70,6 +71,21 @@ export async function createTasks(): Promise<Manifest> {
   console.log(`\n== BUYER: authorizing holds (network ${net}, chain ${chain.id}) ==`);
   await ensureAllowance(net);
 
+  // Identity-first hire: the seller address comes from the identity pipeline
+  // (ERC-8004 registry wallet where deployed + onchain ENS resolution on Base
+  // mainnet), and every available source must agree with the configured
+  // address. Any disagreement aborts the hire — the name outranks the config.
+  const [hireA, hireB] = await Promise.all([
+    resolveSpecialistForHire(net, "SPECIALIST_A"),
+    resolveSpecialistForHire(net, "SPECIALIST_B"),
+  ]);
+  for (const h of [hireA, hireB]) {
+    const via =
+      (h.registry ? `ERC-8004 #${h.registry.agentId} @ ${h.registry.address.slice(0, 10)}…` : "no registry on this net") +
+      ` · ENS ${h.ensName} → ${h.ensResolved ?? "unresolved"} @ block ${h.ensBlock}`;
+    console.log(`  · ${h.ensName.padEnd(22)} ${via}${h.note ? `  (${h.note})` : ""}`);
+  }
+
   const tasks: ManifestTaskJson[] = [];
   // Deadlines are computed from CHAIN time, not wall clock: local anvil chains
   // carry accumulated time warps between runs, and the chain is the clock the
@@ -77,10 +93,11 @@ export async function createTasks(): Promise<Manifest> {
   const block = await pc.getBlock();
   const now = Number(block.timestamp);
   for (const kind of ["A", "B"] as const) {
+    const hire = kind === "A" ? hireA : hireB;
     const policy = buildPolicy({
       chainId: chain.id,
       buyer,
-      seller: addressOf(kind === "A" ? "SPECIALIST_A" : "SPECIALIST_B"),
+      seller: hire.address, // provenance: identity-pipeline-resolved, not hardcoded
       verifier: dep.verifier.address,
       target: dep.factory,
       invariantId: dep.verifier.invariantId,
@@ -141,6 +158,13 @@ export async function createTasks(): Promise<Manifest> {
       policyHash: expectedHash,
       createdTx: tx,
       createdAtBlock: Number(receipt.blockNumber),
+      identity: {
+        ensName: hire.ensName,
+        ensResolved: hire.ensResolved,
+        ensBlock: hire.ensBlock,
+        registry: hire.registry,
+        note: hire.note,
+      },
     });
   }
 

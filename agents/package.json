@@ -18,6 +18,7 @@
     "b": "bun run src/specialist-b.ts",
     "demo": "bun run src/demo.ts",
     "receipts": "bun run src/receipts.ts",
+    "registry": "bun run src/registry8004.ts",
     "hedera:fund": "bun run src/hedera-fund.ts"
   },
   "dependencies": {

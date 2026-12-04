@@ -29,6 +29,20 @@ export interface ManifestTaskJson {
   policyHash: string;
   createdTx: string;
   createdAtBlock: number;
+  /**
+   * Identity binding captured at hire time: the seller was selected through
+   * the identity pipeline (ERC-8004 registry wallet + onchain ENS resolution
+   * on Base mainnet), not from a hardcoded address. A registry entry is
+   * present only when the settlement chain has a registry deployment; notes
+   * record any unavailable source honestly. Absent on older manifests.
+   */
+  identity?: {
+    ensName: string;
+    ensResolved: string | null;
+    ensBlock: string;
+    registry?: { address: string; agentId: number; agentWallet: string };
+    note?: string;
+  };
 }
 
 export interface Manifest {

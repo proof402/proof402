@@ -1,0 +1,13 @@
+{
+  "network": "basesepolia",
+  "chainId": 84532,
+  "address": "0x8063564c4d1d4a69a246db493e0f43473bb4a96a",
+  "deployer": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "deployTx": "0x2449f7f791637f1d36345bf53d827117fbd29cd57be3bf6ab44dbac743bfed57",
+  "deployedAt": "2026-12-04T01:46:10.005Z",
+  "agentIds": {
+    "BUYER": 1,
+    "SPECIALIST_A": 2,
+    "SPECIALIST_B": 3
+  }
+}

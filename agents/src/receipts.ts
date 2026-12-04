@@ -46,7 +46,19 @@ export interface Receipt {
   };
   participants: {
     buyer: { address: string; ens: string | null };
-    seller: { address: string; ens: string | null };
+    seller: {
+      address: string;
+      ens: string | null;
+      /** Proof recorded at hire time when the seller was resolved through the
+       *  identity pipeline (registry + onchain ENS) rather than asserted. */
+      identity?: {
+        ensName: string;
+        ensResolved: string | null;
+        ensBlock: string;
+        registry?: { address: string; agentId: number; agentWallet: string };
+        note?: string;
+      };
+    };
   };
   generated_at: string;
 }
@@ -220,7 +232,14 @@ export async function buildReceipt(
     outcome,
     participants: {
       buyer: { address: policy.buyer, ens: "buyer.pay402.base.eth" },
-      seller: { address: policy.seller, ens: kindToEns(task.kind) },
+      seller: {
+        address: policy.seller,
+        // When the task was created through the identity pipeline, the receipt
+        // carries the actual resolution proof (name, resolved address, block,
+        // registry binding) instead of asserting the name.
+        ens: task.identity?.ensName ?? kindToEns(task.kind),
+        identity: task.identity,
+      },
     },
     generated_at: new Date().toISOString(),
   };
