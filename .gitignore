@@ -41,3 +41,7 @@ policy/dist-newstyle/
 # private notes (strategy, schedule) — never committed
 .local/
 deploy/seed/
+
+# example clients: local payer keys
+examples/**/payer.key
+examples/**/node_modules/
