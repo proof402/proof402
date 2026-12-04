@@ -2,7 +2,7 @@
   "name": "proof402-agents",
   "private": true,
   "version": "0.1.0",
-  "description": "Proof402 agent runtime — buyer, specialists A/B, deployer, and the five-fact demo choreography (Bun + viem).",
+  "description": "Proof402 agent runtime \u2014 buyer, specialists A/B, deployer, and the five-fact demo choreography (Bun + viem).",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/proof402/proof402.git",
@@ -21,11 +21,14 @@
     "registry": "bun run src/registry8004.ts",
     "tachi:setup": "bun run src/tachi/setup.ts",
     "tachi:demo": "bun run src/tachi/demo.ts",
-  "tachi:gas": "bun run src/tachi/gas.ts",
+    "tachi:gas": "bun run src/tachi/gas.ts",
     "hedera:fund": "bun run src/hedera-fund.ts",
-    "tachi:topup": "bun run src/tachi/topup.ts"
+    "tachi:topup": "bun run src/tachi/topup.ts",
+    "hire": "bun run src/hire-proof402.ts",
+    "hedera:agent": "bun run src/hedera-agent.ts"
   },
   "dependencies": {
+    "@hashgraph/sdk": "^2.81.0",
     "@noble/curves": "^2.4.0",
     "@scure/bip39": "^2.4.0",
     "@tachibtc/tachi-sdk-ts": "^0.3.0",
