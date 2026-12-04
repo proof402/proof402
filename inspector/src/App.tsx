@@ -9,10 +9,11 @@ import { SimPanel } from "./components/SimPanel";
 import { HeistPanel } from "./components/HeistPanel";
 import { X402Panel } from "./components/X402Panel";
 import { Overview } from "./components/Overview";
+import { NamePanel } from "./components/NamePanel";
 import { useAgents } from "./agents";
 
-type Tab = "overview" | "live" | "sim" | "heist" | "x402";
-const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#sim": "sim", "#heist": "heist", "#x402": "x402" };
+type Tab = "overview" | "live" | "sim" | "heist" | "x402" | "name";
+const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#sim": "sim", "#heist": "heist", "#x402": "x402", "#name": "name" };
 const tabFromHash = (h: string): Tab => (/^#task-\d+$/.test(h) ? "live" : HASH_TABS[h] || "overview");
 
 export function App() {
@@ -116,6 +117,7 @@ export function App() {
         <TabButton active={tab === "x402"} onClick={() => go("x402")}>HTTP 402</TabButton>
         <TabButton active={tab === "heist"} onClick={() => go("heist")}>⚡ Try to steal</TabButton>
         <TabButton active={tab === "live"} onClick={() => go("live")}>Live tasks</TabButton>
+        <TabButton active={tab === "name"} onClick={() => go("name")}>Name your agent</TabButton>
       </nav>
 
       {error && (
@@ -132,6 +134,8 @@ export function App() {
         <HeistPanel tasks={tasks} chainId={chainId} />
       ) : tab === "x402" ? (
         <X402Panel />
+      ) : tab === "name" ? (
+        <NamePanel />
       ) : (
         <>
           {stats && <StatsBar stats={stats} />}

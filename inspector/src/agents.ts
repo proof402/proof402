@@ -40,6 +40,7 @@ export type AgentIdentity = {
   wallet: string;
   name: string;
   network: string;
+  description: string;
   resolved: string | null;
   ensip25: boolean;
   verified: boolean;
@@ -53,7 +54,7 @@ const set = (s: State) => {
   listeners.forEach((l) => l());
 };
 
-type RegFile = { name?: string; services?: { name: string; endpoint: string; chainId?: number }[] };
+type RegFile = { name?: string; description?: string; services?: { name: string; endpoint: string; chainId?: number }[] };
 function decodeDataUri(uri: string): RegFile | null {
   try {
     if (uri.startsWith("data:application/json;base64,")) return JSON.parse(atob(uri.slice(29)));
@@ -82,9 +83,10 @@ async function discover(): Promise<AgentIdentity[]> {
         sepoliaBase.readContract({ ...reg, functionName: "tokenURI", args: [BigInt(agentId)] }),
         sepoliaBase.readContract({ ...reg, functionName: "getAgentWallet", args: [BigInt(agentId)] }),
       ]);
-      const svc = decodeDataUri(uri)?.services?.find((s) => s.name === "ENS");
+      const file = decodeDataUri(uri);
+      const svc = file?.services?.find((s) => s.name === "ENS");
       const net = (svc?.chainId ?? 1) as EnsNet;
-      const out: AgentIdentity = { agentId, wallet, name: svc?.endpoint ?? "", network: ENS_NETWORKS[net]?.label ?? `chain ${net}`, resolved: null, ensip25: false, verified: false };
+      const out: AgentIdentity = { agentId, wallet, name: svc?.endpoint ?? "", network: ENS_NETWORKS[net]?.label ?? `chain ${net}`, description: file?.description ?? "", resolved: null, ensip25: false, verified: false };
       if (!svc?.endpoint || !(net in ENS_NETWORKS)) return out;
       const name = normalize(svc.endpoint);
       const c = ensClient(net);

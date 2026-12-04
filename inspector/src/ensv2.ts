@@ -276,3 +276,36 @@ export function revokeStep(resolver: Address, key: string, agent: Address): Step
     data: encodeFunctionData({ abi: resolverAbi, functionName: "revokeRoles", args: [textResource(key), ROLE_SET_TEXT, agent] }),
   };
 }
+
+export type FleetMember = { label: string; spec: AgentSpec };
+export type FleetStep = Step & { agent: string };
+
+/**
+ * Plan names for several agents under one parent: the subregistry is created once and the
+ * later agents use its predicted address, so the whole fleet can go in one batch (EIP-5792).
+ */
+export async function planFleet(client: PublicClient, parent: string, owner: Address, members: FleetMember[]): Promise<FleetStep[]> {
+  const out: FleetStep[] = [];
+  let predictedSub: Address | null = null;
+  for (const m of members) {
+    let st = await readAgentNameState(client, `${m.label}.${parent}`);
+    if (!st.subregistry && predictedSub) st = { ...st, subregistry: predictedSub };
+    const steps = await planAgentName(client, st, owner, m.spec);
+    const sub = steps.find((s) => s.id === "subregistry");
+    if (sub?.produces) predictedSub = sub.produces;
+    out.push(...steps.map((s) => ({ ...s, id: `${m.label}:${s.id}`, agent: m.label })));
+  }
+  return out;
+}
+
+/** Agent wallet's delegated text keys on its resolver, read live. */
+export async function delegatedKeys(client: PublicClient, resolver: Address, agent: Address, keys: string[]) {
+  return Promise.all(
+    keys.map(async (k) => ({
+      key: k,
+      granted: await client
+        .readContract({ address: resolver, abi: resolverAbi, functionName: "hasRoles", args: [textResource(k), ROLE_SET_TEXT, agent] })
+        .catch(() => false),
+    })),
+  );
+}
