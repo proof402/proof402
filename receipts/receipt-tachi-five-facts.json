@@ -1,0 +1,53 @@
+{
+  "schema": "proof402.receipt/1",
+  "network": {
+    "name": "tachi",
+    "chain_id": "0x54434849",
+    "explorer": "https://signet.tachibtcscan.com",
+    "note": "Bitcoin Signet via the Tachi ledger; funds are sats held as ledger VTXOs, the cooperative envelope is a Taurus vault"
+  },
+  "board": "0xd6e35a18cb87ef1da3b152aa80fcdb5a4b875c90",
+  "tasks": {
+    "A": {
+      "task_id": 1,
+      "terms": {
+        "seller": "0xa0e7f26219eaec2385cc8f869a28c3eac4cdc69f",
+        "amount_sats": "1000",
+        "fee_bps": "100",
+        "deadline": 1796356840
+      },
+      "attempts": 1,
+      "outcome": "TaskExpired — buyer keeps the sats (funds held, never moved)",
+      "txs": {
+        "created": "431c9aa60cf5df2502738cb30b3ea00be20a774e39c2f6e8c67da7bcdd5cac91",
+        "wrong_reveal": "c3bfc92aa4228587689db0cff68bc5192706a7a5c0781a3e2cccb2490b8bf817",
+        "expired": "550b30f33cc2ed533bcbca9ddbe78128f7a7ec31b426a150b3e8def02baff705"
+      }
+    },
+    "B": {
+      "task_id": 2,
+      "terms": {
+        "seller": "0xa0e7f26219eaec2385cc8f869a28c3eac4cdc69f",
+        "amount_sats": "1000",
+        "fee_bps": "100",
+        "deadline": 1796358340
+      },
+      "attempts": 1,
+      "outcome": "TaskVerified — cooperative VTXO payment to the recorded seller",
+      "txs": {
+        "created": "ba03e6c1a3d86fe2b0c7a75b8c6bd1d5aa157729ee476f9bf87acf8f16b3fa98",
+        "reveal": "8cb25e7eb153c1856a474f65bb74e44eacd73c0e1a67cef0ce221acfbe2e0429",
+        "payment": "085fa498133048df665cbe220979042e02254af60ba1b2eb297dc6649a98d219",
+        "deploy": "156fc3053b5362b29a13779446aa9b6e1232e90f9d0f24ee0347a06aa7fb8de7"
+      }
+    }
+  },
+  "vaults": {
+    "buyer": "tb1pf7lvrny9sh9r8gx3x53d6ntvgaxq6h6w8hzp7xdlaauncvzxnfesrkz0jp",
+    "seller_b": "tb1pmeh0ywnl935xv6u0cqzypga2t7x8254rl43uepwfzew3wjql65ustv5lrj"
+  },
+  "identity": {
+    "note": "agent identities are registered on the ERC-8004 registry on Base (agentIds in deployments/registry-*.json); settlement here is BTC-native"
+  },
+  "generated_at": "2026-12-04T04:01:00.107Z"
+}

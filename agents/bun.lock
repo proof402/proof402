@@ -10,6 +10,7 @@
         "@tachibtc/tachi-sdk-ts": "^0.3.0",
         "@tachibtc/taurus-vault-core": "^0.4.1",
         "@tachibtc/taurus-wallet-aggregator": "^0.4.5",
+        "bitcoinjs-lib": "7.0.5",
         "viem": "^2.58.8",
       },
       "devDependencies": {

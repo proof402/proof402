@@ -26,7 +26,9 @@ import {
   getNetwork,
   type Wallet,
 } from "@tachibtc/taurus-wallet-aggregator";
+import { bech32m } from "bech32";
 import { encodeFunctionData, type Abi, type Hex } from "viem";
+import type { TaprootSigner } from "@tachibtc/taurus-vault-core";
 import { REPO_ROOT, env } from "../env";
 
 export const SIGNET_RPC = env.PROOF402_TACHI_RPC || "https://rpc-signet.tachibtc.com";
@@ -100,7 +102,11 @@ export function buyerContext(mnemonic: string): TachiBuyer {
   };
   const privateKey = node.privateKey;
   if (!privateKey) throw new Error("could not extract the buyer account key from the keystore");
-  const pubKey = Buffer.from(node.publicKey).toString("hex"); // x-only, owns the VTXOs
+  // x-only (32-byte) pubkey — the form the daemon's owner records and every
+  // Tachi API expects. BIP32 nodes expose the 33-byte compressed key, so drop
+  // the prefix byte (and keep both for signers, which want the full node).
+  const compressed = Buffer.from(node.publicKey);
+  const pubKey = (compressed.length === 33 ? compressed.subarray(1) : compressed).toString("hex");
 
   return {
     wallet,
@@ -219,9 +225,162 @@ export async function sendEvm(
   return { receipt, hash, link: `${SIGNET_EXPLORER}/tx/${hash}` };
 }
 
-/** Encode calldata with the repo's exported ABIs. */
-export function callData(abi: Abi, name: string, args: unknown[]): Hex {
-  return encodeFunctionData({ abi, functionName: name, args: args as never }) as Hex;
+// ---------------------------------------------------------- ledger nonces --
+//
+// The Tachi ledger enforces a strictly increasing per-owner nonce across *all*
+// ledger tx types (deposit, vault-open, transfer). The daemon exposes a Bitcoin
+// L1 address nonce, not this one, and a duplicate nonce is rejected — so the
+// allocator lives here: one durable counter per owner, reserved before signing.
+//
+// Seed (run history, buyer account): 0 DEPOSIT · 1 VAULT_OPEN · 2 stipend
+// TRANSFER · 3 gas DEPOSIT · 4 gas split. Keep runtime/tachi-nonces.json
+// committed-free: it is local state, like the rest of runtime/.
+
+const NONCE_PATH = join(REPO_ROOT, "runtime", "tachi-nonces.json");
+
+type NonceState = {
+  next: Record<string, number>;
+  history: Array<{ owner: string; nonce: number; label: string; at: string }>;
+};
+
+function loadNonces(): NonceState {
+  if (!existsSync(NONCE_PATH)) return { next: {}, history: [] };
+  const raw = JSON.parse(readFileSync(NONCE_PATH, "utf8")) as Partial<NonceState>;
+  return { next: raw.next ?? {}, history: raw.history ?? [] };
+}
+
+/**
+ * Reserve the next ledger nonce for `owner` (x-only pubkey hex). Reserved
+ * before signing, so a failed broadcast still burns the value — the daemon
+ * would reject a reuse anyway.
+ */
+export function nextLedgerNonce(owner: string, label: string): bigint {
+  const state = loadNonces();
+  const key = owner.toLowerCase();
+  const nonce = state.next[key] ?? 0;
+  state.next[key] = nonce + 1;
+  state.history.push({ owner: key, nonce, label, at: new Date().toISOString() });
+  writeFileSync(NONCE_PATH, JSON.stringify(state, null, 2) + "\n");
+  return BigInt(nonce);
+}
+
+/** Never re-issue a nonce below one that is already known to be spent. */
+export function ensureNonceFloor(owner: string, floor: number) {
+  const state = loadNonces();
+  const key = owner.toLowerCase();
+  if ((state.next[key] ?? 0) < floor) {
+    state.next[key] = floor;
+    writeFileSync(NONCE_PATH, JSON.stringify(state, null, 2) + "\n");
+  }
+}
+
+/** Encode calldata with the repo's exported ABIs (cast at the viem boundary). */
+export function callData(abi: unknown, name: string, args: unknown[]): Hex {
+  return encodeFunctionData({ abi: abi as Abi, functionName: name, args: args as never }) as Hex;
+}
+
+/**
+ * The full cooperative-transfer ceremony: PSBT → user sig → KDHT quorum
+ * partials (cosignTransfer) → finalize → ledger envelope → broadcast.
+ * Returns the ledger tx hash. Used by setup (stipend) and the demo (capture
+ * payment) — one code path, both real sats.
+ */
+export async function cooperativeTransfer(opts: {
+  buyer: TachiBuyer;
+  vault: { p2tr: { address: string; output: { toString(enc: "hex"): string } } } & Record<string, unknown>;
+  input: { txid: string; vout: number; valueSats: bigint; scriptPubKey: string; vtxoId: Buffer };
+  outputs: Array<{ address: string; valueSats: bigint }>;
+  feeSats: bigint;
+  nonce: bigint;
+}): Promise<string> {
+  const {
+    buildVtxoPsbt,
+    verifyVtxoPsbt,
+    signVtxoPsbtAsUser,
+    cosignTransfer,
+    finalizeVtxoPsbt,
+    buildTachiTxTransfer,
+    signTachiTx,
+    broadcastTachiTx,
+    tachiTxHash,
+  } = await import("@tachibtc/taurus-vault-core");
+  const feeOpts = { maxFeeSats: 1_000n };
+  const built = buildVtxoPsbt({
+    vault: opts.vault as never,
+    inputs: [opts.input],
+    outputs: opts.outputs,
+    feeSats: opts.feeSats,
+  });
+  verifyVtxoPsbt(built.psbt, opts.vault as never, feeOpts);
+  await signVtxoPsbtAsUser(built.psbt, buyerTaprootSigner(opts.buyer), opts.vault as never, feeOpts);
+  const cosigned = await cosignTransfer(built.psbt, opts.vault as never, {
+    url: `${SIGNET_RPC}/tachi_signTransfer`,
+    fetchImpl: fetch,
+  });
+  finalizeVtxoPsbt(built.psbt, opts.vault as never, feeOpts);
+  const draft = buildTachiTxTransfer({
+    vault: opts.vault as never,
+    inputs: [opts.input],
+    outputs: opts.outputs,
+    feeSats: opts.feeSats,
+    nonce: opts.nonce,
+    psbt: built.psbt,
+  });
+  const tachiTx = await signTachiTx(draft, buyerTaprootSigner(opts.buyer));
+  await broadcastTachiTx(tachiTx, { url: `${SIGNET_RPC}/tachi_txBroadcastSync` });
+  return (await tachiTxHash(tachiTx)).toString("hex");
 }
 
 export const explorerTx = (hash: string) => `${SIGNET_EXPLORER}/tx/${hash}`;
+
+// --------------------------------------------------- ledger-native notes --
+
+/**
+ * A bech32m v1 address whose witness program IS the raw x-only pubkey — the
+ * only address form whose ledger notes the buyer's own key owns.
+ *
+ * Why not a normal P2TR address: `payments.p2tr` tweaks the internal key, so
+ * its output key is a DIFFERENT 32-byte value (measured: buyer key
+ * 6e66ea34… → tweaked c4afa7d8…). The ledger records the output owner as the
+ * tweaked key, and a TRANSFER is signed by the raw user key — the daemon
+ * rejects the later spend ("pubkey does not own vtxo", found Dec 4). The
+ * vault address is even worse: its output key is a NUMS key no secret
+ * controls. Both variants strand the change. This address decodes back to
+ * the raw key, so change notes stay spendable.
+ */
+export function rawKeyAddress(xOnly: string): string {
+  const words = [1, ...bech32m.toWords(Buffer.from(xOnly, "hex"))];
+  return bech32m.encode("tb", words);
+}
+
+/**
+ * Mint a ledger-native DEPOSIT note owned by `xOnly` — the mechanism that
+ * funded the gas tank (gas.ts): the signet daemon accepts a bare DEPOSIT
+ * declaration and mints the note. Used for operational top-ups (gas, demo
+ * balances) after repeated runs spend the faucet-backed notes down; the
+ * vault's task funds stay backed by the L1 funding output.
+ */
+export async function mintFreeNote(
+  signer: TaprootSigner,
+  xOnly: string,
+  sats: bigint,
+  label: string,
+): Promise<string> {
+  const { buildTachiTxDeposit, signTachiTx, broadcastTachiTx, vtxoIdFromDeposit, waitForVtxoCommit } =
+    await import("@tachibtc/taurus-vault-core");
+  const draft = buildTachiTxDeposit({
+    userXOnly: Buffer.from(xOnly, "hex"),
+    amountSats: sats,
+    nonce: nextLedgerNonce(xOnly, label),
+    feeSats: 1n,
+  });
+  const tachiTx = await signTachiTx(draft, signer);
+  await broadcastTachiTx(tachiTx, { url: `${SIGNET_RPC}/tachi_txBroadcastSync` });
+  const noteId = vtxoIdFromDeposit(tachiTx, 0);
+  await waitForVtxoCommit(noteId, {
+    baseUrl: SIGNET_RPC,
+    overallTimeoutMs: 180_000,
+    pollIntervalMs: 2_000,
+  });
+  return noteId.toString("hex");
+}
