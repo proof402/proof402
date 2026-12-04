@@ -23,6 +23,7 @@ type APIServer struct {
 	Guard           *HeistGuard // nil = unguarded (local dev)
 	StaticDir       string      // inspector build to serve (public deploy); empty = API only
 	SimDir          string      // simulator output served under /sim/ (SIMULATED data only)
+	X402Upstream    string      // x402 seller (agent loop app) proxied under /x402; empty = off
 }
 
 func (a *APIServer) Handler() http.Handler {
@@ -41,6 +42,16 @@ func (a *APIServer) Handler() http.Handler {
 	if a.SimDir != "" {
 		mux.Handle("/sim/", http.StripPrefix("/sim/", http.FileServer(http.Dir(a.SimDir))))
 	}
+	if a.X402Upstream != "" {
+		// The seller holds agent keys, so it runs in the private loop app; this
+		// public machine only forwards /x402 to it over the private network.
+		if p, err := x402Proxy(a.X402Upstream); err == nil {
+			mux.Handle("/x402", p)
+			mux.Handle("/x402/", p)
+		} else {
+			fmt.Printf("proof402-indexer: x402 proxy disabled: %v\n", err)
+		}
+	}
 	if a.StaticDir != "" {
 		mux.Handle("/", spa(a.StaticDir))
 	}
@@ -51,6 +62,8 @@ func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-PAYMENT")
+		w.Header().Set("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

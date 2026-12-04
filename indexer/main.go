@@ -43,6 +43,7 @@ func main() {
 		static   = flag.String("static", "", "serve the built inspector from this dir (public deploy)")
 		simDir   = flag.String("sim", "", "serve simulator output under /sim/ from this dir")
 		guarded  = flag.Bool("guard", false, "rate-limit /v1/heist for public exposure")
+		x402Up   = flag.String("x402-upstream", "", "proxy /x402 to this x402 seller base URL (e.g. http://proof402-loop.internal:8402)")
 		coolDown = flag.Duration("heist-cooldown", 20*time.Second, "min gap between one client's heist attempts")
 		perHour  = flag.Int("heist-per-hour", 8, "heist attempts per client per hour")
 		dailyCap = flag.Int("heist-daily-cap", 300, "heist attempts per UTC day, all clients")
@@ -117,6 +118,7 @@ func main() {
 		Heist:           heist,
 		StaticDir:       *static,
 		SimDir:          *simDir,
+		X402Upstream:    *x402Up,
 	}
 	if *guarded {
 		floor, _ := new(big.Float).Mul(big.NewFloat(*gasFloor), big.NewFloat(1e18)).Int(nil)
