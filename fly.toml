@@ -1,6 +1,6 @@
 # Proof402 public demo (see deploy/Dockerfile)
 app = "proof402"
-primary_region = "bom"
+primary_region = "sin"
 
 [build]
   dockerfile = "deploy/Dockerfile"
