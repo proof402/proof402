@@ -152,6 +152,13 @@ func (f *staticFile) smallest() []byte {
 	return f.raw
 }
 
+// The docs ship raw Markdown and llms.txt for agents; Go's built-in table has neither,
+// and the container may have no /etc/mime.types.
+func init() {
+	_ = mime.AddExtensionType(".md", "text/markdown; charset=utf-8")
+	_ = mime.AddExtensionType(".txt", "text/plain; charset=utf-8")
+}
+
 func compressible(ctype string) bool {
 	return strings.HasPrefix(ctype, "text/") || strings.Contains(ctype, "javascript") ||
 		strings.Contains(ctype, "json") || strings.Contains(ctype, "svg") || strings.Contains(ctype, "xml") ||
@@ -168,6 +175,18 @@ func (f *staticFile) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
+	f.write(w, r, http.StatusOK)
+}
+
+// serveNotFound sends f as a 404 page: no ETag, so it never revalidates into a 304.
+func (f *staticFile) serveNotFound(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Accept-Encoding")
+	f.write(w, r, http.StatusNotFound)
+}
+
+// write negotiates the encoding, then sends the status line and the body.
+func (f *staticFile) write(w http.ResponseWriter, r *http.Request, status int) {
+	h := w.Header()
 	h.Set("Content-Type", f.ctype)
 	body := f.raw
 	switch {
@@ -179,7 +198,7 @@ func (f *staticFile) serve(w http.ResponseWriter, r *http.Request) {
 		body = f.gz
 	}
 	h.Set("Content-Length", itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
 	}

@@ -6,7 +6,11 @@ WORKDIR /src/inspector
 COPY inspector/package.json inspector/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY inspector/ ./
-RUN bunx --bun vite build
+# The docs pages and agent files are built from the repository's own Markdown.
+COPY README.md PLAN.md /src/
+COPY docs/ /src/docs/
+COPY skills/ /src/skills/
+RUN bunx --bun vite build && bun scripts/prerender-docs.tsx
 
 FROM golang:1.27-alpine AS indexer
 WORKDIR /src/indexer

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-theme="mocha">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><!--title--></title>
+    <meta name="theme-color" content="#1e1e2e" />
+    <script>
+      (function () {
+        var g = { mocha: "#1e1e2e", frappe: "#303446", latte: "#eff1f5" };
+        try {
+          var t = localStorage.getItem("proof402:theme");
+          if (!g[t]) t = matchMedia("(prefers-color-scheme: light)").matches ? "latte" : "mocha";
+          document.documentElement.dataset.theme = t;
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", g[t]);
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="description" content="<!--description-->" />
+    <link rel="canonical" href="<!--canonical-->" />
+    <link rel="alternate" type="text/markdown" href="<!--markdown-->" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/logo-192.png" />
+  </head>
+  <body>
+    <!--page-->
+    <script type="module" src="/src/docs/client.ts"></script>
+  </body>
+</html>

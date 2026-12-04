@@ -224,8 +224,10 @@ func serve(addr string, handler http.Handler) {
 	}
 }
 
-// spa serves the built inspector from memory; unknown paths fall back to index.html
-// so client-side deep links (#task-…) and reloads work.
+// spa serves the built site from memory. A directory is served by its index.html
+// (the docs are static pages: /docs/api → /docs/api/index.html); an unknown docs address
+// gets the docs 404 page with a 404 status; any other unknown path gets the console,
+// which routes its own pages (/tasks/76, /pay, …) and shows its own not-found page.
 func spa(files precompressed) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := path.Clean("/" + r.URL.Path)
@@ -233,6 +235,16 @@ func spa(files precompressed) http.Handler {
 			p = "/index.html"
 		}
 		f, ok := files[p]
+		if !ok {
+			f, ok = files[strings.TrimSuffix(p, "/")+"/index.html"]
+		}
+		if !ok && (p == "/docs" || strings.HasPrefix(p, "/docs/")) {
+			if nf, found := files["/docs/404.html"]; found {
+				w.Header().Set("Cache-Control", "no-cache")
+				nf.serveNotFound(w, r)
+				return
+			}
+		}
 		if strings.HasPrefix(p, "/assets/") {
 			if !ok {
 				// A hashed chunk from an older build: a real 404 (never index.html),
