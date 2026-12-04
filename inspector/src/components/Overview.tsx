@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Health, Stats, Task } from "../types";
 
-const BLOCK_S = 2; // Base Sepolia block time, for "≈ n min ago"
+const BLOCK_S = 0.2; // Base Sepolia block interval (measured: 3,399 blocks in 680 s), for "≈ n min ago"
 
 type Go = (tab: "x402" | "heist" | "live") => void;
 
