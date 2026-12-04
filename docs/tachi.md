@@ -10,6 +10,30 @@ Explorer: <https://signet.tachibtcscan.com>. Addresses: [`deployments/x402-tachi
 [`deployments/registry-tachi.json`](../deployments/registry-tachi.json). Runs:
 [`receipts/receipt-tachi-*.json`](../receipts/).
 
+## Run it yourself
+
+Needs Bun and a few thousand signet sats from the Tachi faucet. Each script deploys its own
+contracts on first run, so you get your own copies, not ours.
+
+```bash
+cd agents && bun install
+bun run tachi:setup     # first run writes a buyer mnemonic (PROOF402_TACHI_MNEMONIC) and
+                        # B's key (PROOF402_TACHI_B_KEY) to the repo-root .env, then prints the
+                        # buyer's signet address: fund it from the faucet, run it again to
+                        # open both vaults and pay B's stipend
+bun run tachi:gas       # free notes owned by each signing key: Tachi pays EVM gas only from those
+bun run tachi:demo      # the five facts on TachiTaskBoard, settled in sats
+bun run tachi:registry  # deploy TachiAgentRegistry; register the buyer and B (ERC-8004)
+bun run tachi:x402      # deploy tUSD and TachiX402Escrow, then an honest and a faulty purchase
+bun run tachi:topup     # later: refill gas from the buyer's own vault change
+```
+
+Setup, gas, the demo, the registry and the purchases print their transactions with explorer
+links; the demo and the purchases also write receipts to `receipts/`.
+Run state (nonces, vaults) is kept in `runtime/tachi-*.json`, which is gitignored and
+written only by these scripts. `PROOF402_TACHI_RPC` overrides the public daemon
+(`https://rpc-signet.tachibtc.com`).
+
 ## How the concepts map
 
 | | Base Sepolia | Tachi signet |

@@ -234,6 +234,7 @@ cd indexer && go test -race ./...
 The five facts on a local chain with throwaway wallets, step by step:
 [`docs/getting-started.md`](docs/getting-started.md#2-the-five-facts-on-a-local-chain-no-funds-no-project-keys).
 Paying the live seller with a stock x402 client: [`docs/integrate.md`](docs/integrate.md).
+The Tachi flows on Bitcoin signet, from a fresh wallet: [`docs/tachi.md`](docs/tachi.md#run-it-yourself).
 
 Keys go in a repo-root `.env` (never committed; `agents/src/env.ts` names each one it needs). Deployment manifests in `deployments/` are public.
 
