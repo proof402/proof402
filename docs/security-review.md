@@ -299,9 +299,9 @@ within the declared ranges raised the count, so the lockfile is unchanged. `insp
   on failure. The evaluator is trusted by design (README limitation 7).
 - **Answer signatures.** The indexer signs only successful JSON answers (request URI and
   exact body); errors are unsigned. The signing key has no role onchain.
-- **ENS context records.** The `agent-context` text records of the agent names on Base
-  mainnet still name the first escrow. Rewriting them is a mainnet transaction; the source
-  (`agents/src/ens-records.ts`) already names the current one.
+- **ENS context records.** The `agent-context` text records of the three agent names on Base
+  mainnet were rewritten to name the current escrow, by the delegated record writer, which
+  owns no names.
 - **Hosting settings to consider.** None of these is a vulnerability today. Each changes
   account settings, so each is left to the owner:
   - a CAA record for `isworking.dev` limiting which CAs may issue for it;
