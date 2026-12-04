@@ -24,6 +24,11 @@ const REGISTRY = "0xb94704422c2a1e396835a571837aa5ae53285a95";
 const RESOLVER = "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD";
 const PARENT = "pay402.base.eth";
 
+// Project wallet that will own the name (key held by the Proof402 machine, never in this page).
+const PROJECT_OWNER = "0x965328924A9f37d8e166e9E4c7dc9ee9B5B62B47";
+const REGISTRAR = "0x03c4738Ee98aE44591e1A4A4F3CaB6641d95DD9a"; // Basenames BaseRegistrar (ERC-721)
+const GAS_TOPUP = 500000000000000n; // 0.0005 ETH
+
 const SUBNAMES = [
   { label: "buyer", address: "0x1090551dc7c65d06E2119d2d20993D2fd0934324" },
   { label: "a",     address: "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba" },
@@ -47,6 +52,10 @@ const ABI = {
   setAddr:    { type: "function", name: "setAddr",
     inputs: [{ type: "bytes32" }, { type: "address" }], outputs: [], stateMutability: "nonpayable" },
   addr:       { type: "function", name: "addr", inputs: [{ type: "bytes32" }], outputs: [{ type: "address" }], stateMutability: "view" },
+  setOwner:   { type: "function", name: "setOwner", inputs: [{ type: "bytes32" }, { type: "address" }], outputs: [], stateMutability: "nonpayable" },
+  ownerOf:    { type: "function", name: "ownerOf", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }], stateMutability: "view" },
+  safeTransferFrom: { type: "function", name: "safeTransferFrom",
+    inputs: [{ type: "address" }, { type: "address" }, { type: "uint256" }], outputs: [], stateMutability: "nonpayable" },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -139,7 +148,63 @@ async function createSubnames() {
   $("create").disabled = false;
 }
 
-window.app = { connect, checkOwnership: () => checkOwnership(), createSubnames };
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+async function transferStatus() {
+  pc = pc || createPublicClient({ chain: BASE, transport: http() });
+  const tokenId = hexToBigInt(labelhash("pay402"));
+  const nft = await pc.readContract({ address: REGISTRAR, abi: [ABI.ownerOf], functionName: "ownerOf", args: [tokenId] });
+  const reg = await pc.readContract({ address: REGISTRY, abi: [ABI.owner], functionName: "owner", args: [namehash(PARENT)] });
+  const gas = await pc.getBalance({ address: PROJECT_OWNER });
+  const row = (label, who) => `<div class="sub">${label.padEnd(22, "\u00a0")} ${short(who)} ${same(who, PROJECT_OWNER) ? '<span class="ok">✓ project wallet</span>' : ""}</div>`;
+  $("xferstate").innerHTML =
+    row("registry owner", reg) + row("name NFT (registrar)", nft) +
+    `<div class="sub">project wallet gas\u00a0\u00a0\u00a0\u00a0 ${(Number(gas) / 1e18).toFixed(6)} ETH ${gas >= GAS_TOPUP / 2n ? '<span class="ok">✓</span>' : '<span class="warn">needs ~0.0005</span>'}</div>`;
+  const doneAll = same(reg, PROJECT_OWNER) && same(nft, PROJECT_OWNER);
+  $("xfer").disabled = !account || doneAll || !same(nft, account);
+  $("gas").disabled = !account || gas >= GAS_TOPUP / 2n;
+  if (doneAll) $("xfer").textContent = "Transferred ✓";
+  return { reg, nft };
+}
+
+async function transferName() {
+  if (!confirm(`Transfer ${PARENT} to the Proof402 project wallet ${PROJECT_OWNER}?\n\nThis wallet will no longer control the name. It cannot be undone from this wallet.`)) return;
+  $("xfer").disabled = true;
+  try {
+    const { reg, nft } = await transferStatus();
+    if (!same(reg, PROJECT_OWNER)) {
+      log(`→ registry: setOwner(${PARENT}, ${short(PROJECT_OWNER)}) …`);
+      const h = await sendTx(REGISTRY, encodeFunctionData({ abi: [ABI.setOwner], functionName: "setOwner", args: [namehash(PARENT), PROJECT_OWNER] }));
+      log(`   records control moved (tx ${short(h)})`, "ok");
+    }
+    if (!same(nft, PROJECT_OWNER)) {
+      log(`→ registrar: transfer the name NFT to ${short(PROJECT_OWNER)} …`);
+      const h = await sendTx(REGISTRAR, encodeFunctionData({ abi: [ABI.safeTransferFrom], functionName: "safeTransferFrom", args: [account, PROJECT_OWNER, hexToBigInt(labelhash("pay402"))] }));
+      log(`   name ownership moved (tx ${short(h)})`, "ok");
+    }
+    log("done — the project wallet now owns the name; it takes over buyer/a/b itself.", "ok");
+  } catch (e) {
+    log(`stopped: ${e.shortMessage || e.message}`, "err");
+  }
+  await transferStatus();
+}
+
+async function sendGas() {
+  $("gas").disabled = true;
+  try {
+    log(`→ sending 0.0005 ETH (Base) to ${short(PROJECT_OWNER)} for record-writing gas …`);
+    const hash = await wc.sendTransaction({ to: PROJECT_OWNER, value: GAS_TOPUP, chain: BASE, account });
+    await pc.waitForTransactionReceipt({ hash });
+    log(`   sent (tx ${short(hash)})`, "ok");
+  } catch (e) {
+    log(`stopped: ${e.shortMessage || e.message}`, "err");
+  }
+  await transferStatus();
+}
+
+window.app = { connect: async () => { await connect(); await transferStatus(); }, checkOwnership: () => checkOwnership(), createSubnames, transferName, sendGas, transferStatus };
+transferStatus().catch(() => {});
 </script>
 <style>
   body { background: #09090b; color: #e4e4e7; font-family: ui-sans-serif, system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
@@ -170,6 +235,20 @@ window.app = { connect, checkOwnership: () => checkOwnership(), createSubnames }
   <div class="sub">b.pay402.base.eth → 0x1254…d008 (Specialist B — earns capture)</div>
   <div style="margin-top:.8rem">
     <button id="create" onclick="window.app.createSubnames()" disabled>Create 3 subnames (6 txs, cents each)</button>
+  </div>
+</div>
+<div class="card">
+  <div style="font-weight:600; margin-bottom:.4rem">Hand the name to the Proof402 project wallet</div>
+  <div class="sub" style="margin-bottom:.5rem">→ 0x965328924A9f37d8e166e9E4c7dc9ee9B5B62B47 (project wallet)</div>
+  <div style="font-size:.85rem; color:#a1a1aa; margin-bottom:.6rem">
+    Two transactions from the wallet that owns <b>pay402.base.eth</b> today: move records control (ENS registry),
+    then the name itself (Basenames NFT). The project wallet then reclaims buyer/a/b and writes the agent records,
+    so nothing else needs your signature. Your wallet's own primary name is not touched.
+  </div>
+  <div id="xferstate" class="sub">reading ownership…</div>
+  <div style="margin-top:.8rem">
+    <button id="xfer" onclick="window.app.transferName()" disabled>Transfer pay402.base.eth (2 txs)</button>
+    <button id="gas" onclick="window.app.sendGas()" disabled>Send 0.0005 ETH for gas (optional)</button>
   </div>
 </div>
 <div class="card"><div id="log"></div></div>
