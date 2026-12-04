@@ -51,6 +51,7 @@ export const SUBREGISTRY_OWNER_ROLES =
   REG.CAN_TRANSFER_ADMIN;
 /** Token roles for the agent name (ENS's UNEMANCIPATED_ROLE_BITMAP + renew). */
 export const AGENT_NAME_TOKEN_ROLES = withAdmin(REG.SET_SUBREGISTRY, REG.SET_RESOLVER, REG.UNREGISTER, REG.RENEW) | REG.CAN_TRANSFER_ADMIN;
+export const ROLE_SET_TEXT = 1n << 4n;
 const RES = { ADDRESS: 1n << 0n, TEXT: 1n << 4n, CONTENTHASH: 1n << 8n, ABI: 1n << 12n, INTERFACE: 1n << 16n, NAME: 1n << 20n, DATA: 1n << 24n, LINK: 1n << 28n, UPGRADE: 1n << 124n };
 /** Owner of the agent's resolver: every resolver role, with admin (so the owner can grant and revoke). */
 export const RESOLVER_OWNER_ROLES = withAdmin(...Object.values(RES));
@@ -99,6 +100,7 @@ export function splitAgentName(input: string): { name: string; label: string; pa
 export type AgentNameState = {
   name: string;
   label: string;
+  parentLabel: string;
   parent: string;
   parentOwner: Address | null;
   parentExpiry: bigint;
@@ -137,7 +139,8 @@ export type AgentSpec = {
   delegateKeys: string[]; // text keys the agent may edit itself
 };
 
-export type Step = { id: string; title: string; detail: string; to: Address; data: Hex; produces?: Address };
+/** `done`: already true onchain (a resumed run skips it). */
+export type Step = { id: string; title: string; detail: string; to: Address; data: Hex; produces?: Address; done?: boolean };
 
 /** ERC-7930 interoperable address (EVM form) — the registry key ENSIP-25 uses. */
 export function erc7930(chainId: number, address: string): string {
@@ -161,10 +164,12 @@ export async function planAgentName(client: PublicClient, state: AgentNameState,
   const resSalt = BigInt(keccak256(toBytes(`proof402.agent-resolver:${node}`)));
   const steps: Step[] = [];
 
+  const deployed = async (a: Address) => ((await client.getCode({ address: a })) ?? "0x") !== "0x";
   let subregistry = state.subregistry;
   if (!subregistry) {
     subregistry = await client.readContract({ ...f, functionName: "predictProxyAddress", args: [owner, regSalt] });
     steps.push({
+      done: await deployed(subregistry),
       id: "subregistry",
       title: `Create a subname registry for ${state.parent}`,
       detail: `UserRegistry (ENS implementation ${ENSV2.userRegistryImpl.slice(0, 8)}…) owned by you.`,
@@ -193,6 +198,7 @@ export async function planAgentName(client: PublicClient, state: AgentNameState,
     ...Object.entries(agent.texts).map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns, k, v] })),
   ];
   steps.push({
+    done: await deployed(resolver),
     id: "resolver",
     title: `Deploy a resolver for ${state.name} only, with its records`,
     detail: `PermissionedResolver owned by you; sets addr → ${agent.wallet}, ENSIP-25 for agent #${agent.registry.agentId}, and ${Object.keys(agent.texts).join(", ")}.`,
@@ -208,6 +214,7 @@ export async function planAgentName(client: PublicClient, state: AgentNameState,
   steps.push(
     state.labelOwner
       ? {
+          done: state.labelResolver?.toLowerCase() === resolver.toLowerCase(),
           id: "point",
           title: `Point ${state.name} at its resolver`,
           detail: "setResolver on your subname registry.",
@@ -227,7 +234,17 @@ export async function planAgentName(client: PublicClient, state: AgentNameState,
         },
   );
 
+  const granted =
+    (await deployed(resolver)) &&
+    (
+      await Promise.all(
+        agent.delegateKeys.map((k) =>
+          client.readContract({ address: resolver, abi: resolverAbi, functionName: "hasRoles", args: [textResource(k), ROLE_SET_TEXT, agent.wallet] }).catch(() => false),
+        ),
+      )
+    ).every(Boolean);
   steps.push({
+    done: granted,
     id: "delegate",
     title: `Let the agent edit only ${agent.delegateKeys.join(", ")}`,
     detail: `Enhanced Access Control: ${agent.wallet} gets the text-setter role for these keys on this resolver only. It cannot change addr, other keys, or any other name; you can revoke it.`,
@@ -247,4 +264,15 @@ export async function planAgentName(client: PublicClient, state: AgentNameState,
     }),
   });
   return steps;
+}
+
+/** The owner takes a delegated key back. */
+export function revokeStep(resolver: Address, key: string, agent: Address): Step {
+  return {
+    id: `revoke:${key}`,
+    title: `Revoke the agent's right to edit ${key}`,
+    detail: "revokeRoles on the agent's resolver; effective immediately.",
+    to: resolver,
+    data: encodeFunctionData({ abi: resolverAbi, functionName: "revokeRoles", args: [textResource(key), ROLE_SET_TEXT, agent] }),
+  };
 }
