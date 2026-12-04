@@ -28,12 +28,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: foundry-rs/foundry-toolchain@v1
-        with: { version: stable }
+        with: { version: v1.8.5 }   # the version the suite is developed with
       - run: forge build --sizes
       - run: forge test
       - name: Coverage
         run: |
-          forge coverage --report summary --report lcov > coverage.txt
+          forge coverage --report summary --report lcov 2>&1 | tee coverage.txt
           { echo '### Contracts coverage'; grep '^|' coverage.txt; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: coverage-contracts, path: contracts/lcov.info }
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: indexer/go.mod, cache-dependency-path: indexer/go.sum }
       - uses: foundry-rs/foundry-toolchain@v1
-        with: { version: stable }
+        with: { version: v1.8.5 }   # the version the suite is developed with
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - run: cd inspector && bun install --frozen-lockfile
