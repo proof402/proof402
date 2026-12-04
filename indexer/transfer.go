@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"log"
 	"mime"
@@ -23,6 +24,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/andybalholm/brotli"
@@ -55,6 +57,13 @@ func etagMatches(r *http.Request, tag string) bool {
 	return false
 }
 
+// gzipPool reuses compressors: a new gzip.Writer allocates about 800 KB of tables, 50
+// times the cost of the answer it compresses (BenchmarkRoutes).
+var gzipPool = sync.Pool{New: func() any {
+	zw, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
+	return zw
+}}
+
 // writeJSONCached writes v as JSON with an ETag, answering 304 when unchanged.
 func writeJSONCached(w http.ResponseWriter, r *http.Request, v any) {
 	b, err := json.Marshal(v)
@@ -73,12 +82,19 @@ func writeJSONCached(w http.ResponseWriter, r *http.Request, v any) {
 		return
 	}
 	h.Set("Content-Type", "application/json")
+	if answerSigner != nil {
+		if sig, err := answerSigner.Sign(r.URL.RequestURI(), b); err == nil {
+			h.Set(signHeader, sig)
+		}
+	}
 	if len(b) >= minCompress && acceptsEncoding(r, "gzip") {
 		h.Set("Content-Encoding", "gzip")
 		w.WriteHeader(http.StatusOK)
-		zw, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
+		zw := gzipPool.Get().(*gzip.Writer)
+		zw.Reset(w)
 		_, _ = zw.Write(b)
 		_ = zw.Close()
+		gzipPool.Put(zw)
 		return
 	}
 	w.WriteHeader(http.StatusOK)

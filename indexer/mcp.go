@@ -8,13 +8,17 @@ package main
 // the agent's own x402 client, with its own key (docs/integrate.md).
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"math/big"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,11 +34,12 @@ const mcpLatest = "2025-06-18"
 
 var mcpVersions = map[string]bool{"2025-11-25": true, "2025-06-18": true, "2025-03-26": true, "2024-11-05": true}
 
-const mcpInstructions = `Proof402 is escrow for agent payments: the buyer's payment is held in a contract and released to the seller only when an onchain verifier accepts the seller's proof; if nothing passes by the deadline the buyer takes the full amount back. These tools read the public Base Sepolia deployment (chain 84532). Amounts are USDC token units (6 decimals); each also has a *_usdc field. To confirm money really moved, use check_task_onchain rather than trusting the index. To buy, use any x402 client against https://proof402.isworking.dev/x402/audit (see read_doc "integrate"); these tools never sign or spend.`
+const mcpInstructions = `Proof402 is escrow for agent payments: the buyer's payment is held in a contract and released to the seller only when an onchain verifier accepts the seller's proof; if nothing passes by the deadline the buyer takes the full amount back. These tools cover the public Base Sepolia deployment (chain 84532). Each returns exactly the JSON of the HTTP route named in its description, and _meta["proof402/signatures"] carries the index's signature over those bytes (keys: get_signing_keys). Amounts are USDC token units (6 decimals); list_tasks summaries add *_usdc decimals. To confirm money really moved, use check_task_onchain rather than trusting the index. Two tools act: attempt_heist and run_x402_demo send testnet transactions from the project's demo keys, never from yours. To buy for yourself, use any x402 client against https://proof402.isworking.dev/x402/audit (see read_doc "integrate"); no tool here signs with or spends your funds.`
 
 type MCPServer struct {
-	api   *APIServer
-	files precompressed // the built site: read_doc serves its /docs/*.md, /SKILL.md, /llms.txt
+	api    *APIServer
+	files  precompressed // the built site: read_doc serves its /docs/*.md, /SKILL.md, /llms.txt
+	routes http.Handler  // the API's own routes: every tool is answered by one of them
 }
 
 type rpcReq struct {
@@ -77,7 +82,7 @@ func (m *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		var out []rpcResp
 		for _, q := range reqs {
-			if resp, ok := m.handle(r.Context(), q); ok {
+			if resp, ok := m.handle(context.WithValue(r.Context(), mcpReqKey{}, r), q); ok {
 				out = append(out, resp)
 			}
 		}
@@ -93,7 +98,7 @@ func (m *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, rpcResp{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcErr{-32700, "parse error: expected one JSON-RPC 2.0 message"}})
 		return
 	}
-	resp, ok := m.handle(r.Context(), q)
+	resp, ok := m.handle(context.WithValue(r.Context(), mcpReqKey{}, r), q)
 	if !ok { // a notification or a response from the client: accepted, nothing to say
 		w.WriteHeader(http.StatusAccepted)
 		return
@@ -151,8 +156,35 @@ func (m *MCPServer) handle(ctx context.Context, q rpcReq) (rpcResp, bool) {
 
 // ---------------------------------------------------------------- tools
 
+// The tools are the HTTP API, reached in-process: each tool names the API route it
+// calls, so an MCP answer is byte for byte the API's answer to the same question, with
+// the same signature (see sign.go). Parity between the two is by construction.
+
+type toolSpec struct {
+	def   map[string]any
+	route func(args toolArgs) (method, path string, err error)
+	// pair: a second route whose answer joins the first (get_task adds the attempts)
+	pair func(args toolArgs) string
+}
+
+type toolArgs struct {
+	TaskID     *int64 `json:"task_id"`
+	AgentID    *int64 `json:"agent_id"`
+	State      string `json:"state"`
+	Address    string `json:"address"`
+	Limit      int    `json:"limit"`
+	Name       string `json:"name"`
+	Capability string `json:"capability"`
+	Endpoint   string `json:"endpoint"`
+	Scheme     string `json:"scheme"`
+}
+
 func readOnly(title string) map[string]any {
 	return map[string]any{"title": title, "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+}
+
+func acting(title string) map[string]any {
+	return map[string]any{"title": title, "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true}
 }
 
 func obj(props map[string]any, required ...string) map[string]any {
@@ -182,58 +214,178 @@ func (m *MCPServer) docNames() []string {
 	return names
 }
 
-func (m *MCPServer) tools() []map[string]any {
-	t := []map[string]any{
-		{
+func (m *MCPServer) taskPath(args toolArgs, sub string) (string, string, error) {
+	if args.TaskID == nil {
+		return "", "", fmt.Errorf("task_id is required")
+	}
+	return http.MethodGet, fmt.Sprintf("/v1/tasks/%d/%d%s", m.api.ChainID, *args.TaskID, sub), nil
+}
+
+func get(path string) func(toolArgs) (string, string, error) {
+	return func(toolArgs) (string, string, error) { return http.MethodGet, path, nil }
+}
+
+func (m *MCPServer) specs() []toolSpec {
+	s := []toolSpec{
+		{def: map[string]any{
 			"name":        "get_status",
-			"description": "The indexer's view of the chain: chain id, escrow and verifier addresses, latest indexed block, and whether the index is stale. Check this first if data looks old.",
+			"description": "GET /health. The indexer's view of the chain: chain id, escrow and verifier addresses, latest indexed block, and whether the index is stale. Check this first if data looks old.",
 			"inputSchema": obj(map[string]any{}),
 			"annotations": readOnly("Indexer status"),
-		},
-		{
+		}, route: get("/health")},
+		{def: map[string]any{
 			"name":        "list_tasks",
-			"description": "Escrow tasks, newest first. Filter by state or by a buyer or seller address to find an agent's own tasks.",
+			"description": "GET /v1/tasks?state=&address=&limit=. Escrow tasks, newest first. Filter by state or by a buyer or seller address to find an agent's own tasks.",
 			"inputSchema": obj(map[string]any{
 				"state":   map[string]any{"type": "string", "enum": []string{"Open", "Captured", "Reclaimed", "Voided"}, "description": "Open: money held. Captured: seller paid. Reclaimed: buyer refunded after the deadline. Voided: buyer cancelled before any proof."},
 				"address": map[string]any{"type": "string", "pattern": "^0x[0-9a-fA-F]{40}$", "description": "Only tasks where this address is the buyer or the seller."},
 				"limit":   map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
 			}),
 			"annotations": readOnly("List tasks"),
-		},
-		{
+		}, route: func(a toolArgs) (string, string, error) {
+			q := url.Values{}
+			if a.State != "" {
+				q.Set("state", a.State)
+			}
+			if a.Address != "" {
+				q.Set("address", a.Address)
+			}
+			limit := a.Limit
+			if limit <= 0 {
+				limit = 20
+			}
+			q.Set("limit", strconv.Itoa(limit))
+			return http.MethodGet, "/v1/tasks?" + q.Encode(), nil
+		}},
+		{def: map[string]any{
 			"name":        "get_task",
-			"description": "One task: its committed terms (buyer, seller, verifier, amount, deadline, terms hash), state, settlement, and every proof submitted with the verifier's verdict.",
+			"description": "GET /v1/tasks/{chain}/{id} and its /attempts. One task: its committed terms (buyer, seller, verifier, amount, deadline, terms hash), state, settlement, and every proof submitted with the verifier's verdict.",
 			"inputSchema": obj(map[string]any{"task_id": taskIDProp}, "task_id"),
 			"annotations": readOnly("Get a task"),
-		},
-		{
+		}, route: func(a toolArgs) (string, string, error) { return m.taskPath(a, "") },
+			pair: func(a toolArgs) string { _, p, _ := m.taskPath(a, "/attempts"); return p }},
+		{def: map[string]any{
 			"name":        "get_receipt",
-			"description": "The task's receipt: a self-describing JSON record of terms, proofs and outcome, with the transactions it was built from so each line can be checked on an explorer.",
+			"description": "GET /v1/tasks/{chain}/{id}/receipt. The task's receipt: a self-describing JSON record of terms, proofs and outcome, with the transactions it was built from so each line can be checked on an explorer.",
 			"inputSchema": obj(map[string]any{"task_id": taskIDProp}, "task_id"),
 			"annotations": readOnly("Get a receipt"),
-		},
-		{
-			"name":        "get_stats",
-			"description": "Totals across all tasks: counts by state, amounts paid, refunded and held, and proofs accepted and rejected.",
-			"inputSchema": obj(map[string]any{}),
-			"annotations": readOnly("Totals"),
-		},
-		{
+		}, route: func(a toolArgs) (string, string, error) { return m.taskPath(a, "/receipt") }},
+		{def: map[string]any{
 			"name":        "check_task_onchain",
-			"description": "Reads the task from the escrow contract and the settlement transaction from the chain, and checks them against the index: settlement token, terms hash recomputed from the terms, terms, state, proof count, and who the money went to. Use before telling anyone money moved. It reads through this server's RPC connection; for a check that relies on nothing of Proof402's, see read_doc \"verify\".",
+			"description": "GET /v1/tasks/{chain}/{id}/check. Reads the task from the escrow contract and the settlement transaction from the chain, and checks them against the index: settlement token, terms hash recomputed from the terms, terms, state, proof count, and who the money went to. Use before telling anyone money moved. It reads through this server's RPC connection; for a check that relies on nothing of Proof402's, see read_doc \"verify\".",
 			"inputSchema": obj(map[string]any{"task_id": taskIDProp}, "task_id"),
 			"annotations": map[string]any{"title": "Check a task against the chain", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
-		},
+		}, route: func(a toolArgs) (string, string, error) { return m.taskPath(a, "/check") }},
+		{def: map[string]any{
+			"name":        "get_stats",
+			"description": "GET /v1/stats. Totals across all tasks: counts by state, amounts paid, refunded and held, and proofs accepted and rejected.",
+			"inputSchema": obj(map[string]any{}),
+			"annotations": readOnly("Totals"),
+		}, route: get("/v1/stats")},
+		{def: map[string]any{
+			"name":        "list_agents",
+			"description": "GET /v1/agents?capability=. Agents registered in the ERC-8004 registry: wallet, registration file, the services each sells over x402 (with capabilities), and its ENS name checked both ways. Use capability to find a seller (e.g. \"exploit-audit\", \"btc-risk-signal\").",
+			"inputSchema": obj(map[string]any{"capability": map[string]any{"type": "string", "description": "Only agents with an x402 service offering this capability."}}),
+			"annotations": map[string]any{"title": "List agents", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
+		}, route: func(a toolArgs) (string, string, error) {
+			if a.Capability != "" {
+				return http.MethodGet, "/v1/agents?capability=" + url.QueryEscape(a.Capability), nil
+			}
+			return http.MethodGet, "/v1/agents", nil
+		}},
+		{def: map[string]any{
+			"name":        "get_agent",
+			"description": "GET /v1/agents/{agentId}. One registered agent, with its name check: the name must resolve to the agent's wallet and carry the ENSIP-25 record for this registry entry.",
+			"inputSchema": obj(map[string]any{"agent_id": map[string]any{"type": "integer", "minimum": 1}}, "agent_id"),
+			"annotations": map[string]any{"title": "Get an agent", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
+		}, route: func(a toolArgs) (string, string, error) {
+			if a.AgentID == nil {
+				return "", "", fmt.Errorf("agent_id is required")
+			}
+			return http.MethodGet, fmt.Sprintf("/v1/agents/%d", *a.AgentID), nil
+		}},
+		{def: map[string]any{
+			"name":        "get_payment_offer",
+			"description": "GET an x402 seller endpoint without paying: returns the 402 answer with its payment terms (scheme, amount, payTo, network, deadline). Read it before paying with your own x402 client. Endpoints are listed by list_agents.",
+			"inputSchema": obj(map[string]any{"endpoint": map[string]any{"type": "string", "description": "A Proof402 x402 endpoint, e.g. https://proof402.isworking.dev/x402/audit"}}, "endpoint"),
+			"annotations": map[string]any{"title": "Read a payment offer", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
+		}, route: func(a toolArgs) (string, string, error) {
+			u, err := url.Parse(a.Endpoint)
+			if err != nil || (u.Host != "" && u.Host != siteHost) || !strings.HasPrefix(u.Path, "/x402/") || strings.Contains(u.Path, "..") {
+				return "", "", fmt.Errorf("endpoint must be a Proof402 x402 endpoint (https://%s/x402/…)", siteHost)
+			}
+			return http.MethodGet, u.RequestURI(), nil
+		}},
+		{def: map[string]any{
+			"name":        "get_heist_status",
+			"description": "GET /v1/heist. The public theft challenge: the escrow's USDC balance, the demo attacker's address, and whether a live attempt is available now.",
+			"inputSchema": obj(map[string]any{}),
+			"annotations": map[string]any{"title": "Heist status", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
+		}, route: get("/v1/heist")},
+		{def: map[string]any{
+			"name":        "attempt_heist",
+			"description": "POST /v1/heist. Submits a forged proof against a task from the server's demo attacker key (never yours) and reports the chain's verdict: the escrow refuses it and no money moves. Rate-limited; when no live attempt is available it returns a recorded one marked fallback.",
+			"inputSchema": obj(map[string]any{"task_id": taskIDProp}, "task_id"),
+			"annotations": acting("Try to steal from the escrow"),
+		}, route: func(a toolArgs) (string, string, error) {
+			if a.TaskID == nil {
+				return "", "", fmt.Errorf("task_id is required")
+			}
+			return http.MethodPost, "/v1/heist", nil
+		}},
+		{def: map[string]any{
+			"name":        "run_x402_demo",
+			"description": "POST /x402/demo. Runs one live purchase from the project's demo buyer (its testnet USDC, never yours) against the audit seller and returns every step with transactions. scheme \"exact\" uses a stock x402 client; \"proof402-escrow\" opens the escrow directly. Rate-limited; may return a recorded run marked fallback.",
+			"inputSchema": obj(map[string]any{"scheme": map[string]any{"type": "string", "enum": []string{"exact", "proof402-escrow"}, "default": "exact"}}),
+			"annotations": acting("Run the demo purchase"),
+		}, route: func(a toolArgs) (string, string, error) {
+			if a.Scheme == "proof402-escrow" {
+				return http.MethodPost, "/x402/demo?scheme=proof402-escrow", nil
+			}
+			return http.MethodPost, "/x402/demo", nil
+		}},
+		{def: map[string]any{
+			"name":        "get_simulation",
+			"description": "GET /sim/latest.json. The latest market simulation: many simulated buyers and sellers, with settlement outcomes. SIMULATED data, not chain data.",
+			"inputSchema": obj(map[string]any{}),
+			"annotations": readOnly("Simulation results"),
+		}, route: get("/sim/latest.json")},
+		{def: map[string]any{
+			"name":        "get_signing_keys",
+			"description": "GET /.well-known/proof402-keys.json. The keys that sign every answer (secp256k1 as an Ethereum address, and ML-DSA-65), and how to verify the Proof402-Signature carried in each result's _meta.",
+			"inputSchema": obj(map[string]any{}),
+			"annotations": readOnly("Signing keys"),
+		}, route: get("/.well-known/proof402-keys.json")},
 	}
 	if names := m.docNames(); len(names) > 0 {
-		t = append(t, map[string]any{
+		s = append(s, toolSpec{def: map[string]any{
 			"name":        "read_doc",
-			"description": "Proof402's documentation as Markdown. \"skill\" is a step-by-step guide for agents (buying over x402, verifying, selling); \"llms\" is the index of everything; \"integrate\" covers paying and selling; \"api\" the HTTP API; \"verify\" independent checks with cast.",
+			"description": "GET /docs/{name}.md. Proof402's documentation as Markdown. \"skill\" is a step-by-step guide for agents (buying over x402, verifying, selling); \"llms\" is the index of everything; \"integrate\" covers paying and selling; \"api\" the HTTP API; \"verify\" independent checks with cast.",
 			"inputSchema": obj(map[string]any{"name": map[string]any{"type": "string", "enum": names}}, "name"),
 			"annotations": readOnly("Read the docs"),
-		})
+		}, route: func(a toolArgs) (string, string, error) {
+			path := "/docs/" + a.Name + ".md"
+			switch a.Name {
+			case "skill":
+				path = "/SKILL.md"
+			case "llms":
+				path = "/llms.txt"
+			}
+			if a.Name == "" || strings.ContainsAny(a.Name, "/.") || m.files[path] == nil {
+				return "", "", fmt.Errorf("no document %q; available: %s", a.Name, strings.Join(m.docNames(), ", "))
+			}
+			return http.MethodGet, path, nil
+		}})
 	}
-	return t
+	return s
+}
+
+func (m *MCPServer) tools() []map[string]any {
+	var out []map[string]any
+	for _, s := range m.specs() {
+		out = append(out, s.def)
+	}
+	return out
 }
 
 func (m *MCPServer) known(name string) bool {
@@ -243,6 +395,38 @@ func (m *MCPServer) known(name string) bool {
 		}
 	}
 	return false
+}
+
+type mcpReqKey struct{}
+
+// answer is one API response obtained in-process.
+type answer struct {
+	uri, sig string
+	status   int
+	body     []byte
+	header   http.Header
+}
+
+// route calls the API in-process, as the MCP client's own request (same client IP for
+// rate limits and the heist guard).
+func (m *MCPServer) route(ctx context.Context, method, uri string, body []byte) answer {
+	req := httptest.NewRequestWithContext(ctx, method, uri, bytes.NewReader(body))
+	if orig, ok := ctx.Value(mcpReqKey{}).(*http.Request); ok {
+		req.RemoteAddr = orig.RemoteAddr
+		for _, h := range []string{"Fly-Client-IP", "X-Forwarded-For", "X-Real-IP"} {
+			if v := orig.Header.Get(h); v != "" {
+				req.Header.Set(h, v)
+			}
+		}
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	m.routes.ServeHTTP(rec, req)
+	res := rec.Result()
+	b, _ := io.ReadAll(res.Body)
+	return answer{uri: uri, sig: res.Header.Get(signHeader), status: res.StatusCode, body: b, header: res.Header}
 }
 
 // toolResult carries v both as structured content and as JSON text (for clients that
@@ -256,123 +440,110 @@ func toolResult(v any, err error) map[string]any {
 }
 
 func (m *MCPServer) call(ctx context.Context, name string, raw json.RawMessage) map[string]any {
-	var args struct {
-		TaskID  *int64 `json:"task_id"`
-		State   string `json:"state"`
-		Address string `json:"address"`
-		Limit   int    `json:"limit"`
-		Name    string `json:"name"`
-	}
+	var args toolArgs
 	if len(raw) > 0 && string(raw) != "null" {
 		if err := json.Unmarshal(raw, &args); err != nil {
 			return toolResult(nil, fmt.Errorf("invalid arguments: %v", err))
 		}
 	}
-	needTask := func() (*Task, error) {
-		if args.TaskID == nil {
-			return nil, fmt.Errorf("task_id is required")
+	var spec *toolSpec
+	for _, s := range m.specs() {
+		if s.def["name"] == name {
+			spec = &s
+			break
 		}
-		t, err := m.api.Store.GetTask(m.api.ChainID, m.api.EscrowHex, *args.TaskID)
-		if err != nil {
-			return nil, err
-		}
-		if t == nil {
-			return nil, fmt.Errorf("task %d not found on chain %d (escrow %s); list_tasks shows the ids that exist", *args.TaskID, m.api.ChainID, m.api.EscrowHex)
-		}
-		return t, nil
 	}
-
-	switch name {
-	case "get_status":
-		return toolResult(m.api.healthPayload(), nil)
-
-	case "get_stats":
-		st, err := m.api.Store.Stats(m.api.ChainID)
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		st.ByState = orEmpty(st.ByState)
-		return toolResult(st, nil)
-
-	case "list_tasks":
-		tasks, err := m.api.Store.ListTasks(m.api.ChainID)
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		limit := args.Limit
-		if limit <= 0 {
-			limit = 20
-		}
-		if limit > 100 {
-			limit = 100
-		}
-		addr := strings.ToLower(args.Address)
-		out := []map[string]any{}
-		total := 0
-		for i := len(tasks) - 1; i >= 0; i-- {
-			t := tasks[i]
-			if args.State != "" && t.State != args.State {
-				continue
-			}
-			if addr != "" && strings.ToLower(t.Buyer) != addr && strings.ToLower(t.Seller) != addr {
-				continue
-			}
-			total++
-			if len(out) < limit {
-				out = append(out, taskSummary(&t))
-			}
-		}
-		return toolResult(map[string]any{"tasks": out, "returned": len(out), "matching": total}, nil)
-
-	case "get_task":
-		t, err := needTask()
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		attempts, err := m.api.Store.ListAttempts(m.api.ChainID, m.api.EscrowHex, t.TaskID)
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		if attempts == nil {
-			attempts = []Attempt{}
-		}
-		return toolResult(map[string]any{"task": t, "amounts_usdc": usdcAmounts(t), "attempts": attempts, "page": fmt.Sprintf("https://proof402.isworking.dev/tasks/%d", t.TaskID)}, nil)
-
-	case "get_receipt":
-		t, err := needTask()
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		attempts, err := m.api.Store.ListAttempts(m.api.ChainID, m.api.EscrowHex, t.TaskID)
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		rc, err := BuildReceipt(t, attempts, m.api.VerifierVersion, m.api.Explorer)
-		return toolResult(rc, err)
-
-	case "check_task_onchain":
-		t, err := needTask()
-		if err != nil {
-			return toolResult(nil, err)
-		}
-		res, err := m.api.checkOnchain(ctx, t)
-		return toolResult(res, err)
-
-	case "read_doc":
-		key := "/docs/" + args.Name + ".md"
-		switch args.Name {
-		case "skill":
-			key = "/SKILL.md"
-		case "llms":
-			key = "/llms.txt"
-		}
-		f, ok := m.files[key]
-		if !ok || args.Name == "" || strings.ContainsAny(args.Name, "/.") {
-			return toolResult(nil, fmt.Errorf("no document %q; available: %s", args.Name, strings.Join(m.docNames(), ", ")))
-		}
-		return map[string]any{"content": []map[string]any{{"type": "text", "text": string(f.raw)}}, "isError": false}
+	if spec == nil {
+		return toolResult(nil, fmt.Errorf("unknown tool %s", name))
 	}
-	return toolResult(nil, fmt.Errorf("unknown tool %s", name))
+	method, uri, err := spec.route(args)
+	if err != nil {
+		return toolResult(nil, err)
+	}
+	if name == "read_doc" { // the site's own files, as GET serves them
+		return map[string]any{"content": []map[string]any{{"type": "text", "text": string(m.files[strings.SplitN(uri, "?", 2)[0]].raw)}}, "isError": false}
+	}
+	if m.routes == nil {
+		return toolResult(nil, fmt.Errorf("%s is not available on this server", name))
+	}
+	var body []byte
+	if name == "attempt_heist" {
+		body, _ = json.Marshal(map[string]int64{"taskId": *args.TaskID})
+	}
+	answers := []answer{m.route(ctx, method, uri, body)}
+	if spec.pair != nil && answers[0].status == 200 {
+		answers = append(answers, m.route(ctx, http.MethodGet, spec.pair(args), nil))
+	}
+	return mcpResult(name, answers)
+}
+
+// mcpResult turns API answers into a tool result. Each answer is one text item holding
+// the API's exact bytes, so its signature (in _meta) verifies against that text.
+func mcpResult(name string, answers []answer) map[string]any {
+	first := answers[0]
+	if first.status >= 400 && !fallbackBody(first.body) && first.status != http.StatusPaymentRequired {
+		msg := strings.TrimSpace(string(first.body))
+		var e struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(first.body, &e) == nil && e.Error != "" {
+			msg = e.Error
+		}
+		return map[string]any{"content": []map[string]any{{"type": "text", "text": fmt.Sprintf("%s (HTTP %d)", msg, first.status)}}, "isError": true}
+	}
+	var content []map[string]any
+	var sigs []map[string]any
+	structured := map[string]any{}
+	for i, a := range answers {
+		content = append(content, map[string]any{"type": "text", "text": string(a.body)})
+		if a.sig != "" {
+			sigs = append(sigs, map[string]any{"content_index": i, "uri": a.uri, "signature": a.sig})
+		}
+		var v any
+		if json.Unmarshal(a.body, &v) == nil {
+			key := "result"
+			if i > 0 {
+				key = "attempts"
+			} else if len(answers) > 1 {
+				key = "task"
+			}
+			structured[key] = v
+		}
+	}
+	if first.status == http.StatusPaymentRequired {
+		hdr := map[string]string{}
+		for k, v := range first.header {
+			lk := strings.ToLower(k)
+			if strings.HasPrefix(lk, "x-payment") || strings.HasPrefix(lk, "x-proof402") || lk == "www-authenticate" {
+				hdr[k] = strings.Join(v, ", ")
+			}
+		}
+		structured["http_status"] = 402
+		structured["payment_headers"] = hdr
+	}
+	res := map[string]any{"content": content, "isError": false}
+	if len(structured) > 0 {
+		if v, ok := structured["result"]; ok && len(structured) == 1 {
+			if mm, ok := v.(map[string]any); ok {
+				res["structuredContent"] = mm
+			} else {
+				res["structuredContent"] = structured
+			}
+		} else {
+			res["structuredContent"] = structured
+		}
+	}
+	if len(sigs) > 0 {
+		res["_meta"] = map[string]any{"proof402/signatures": sigs}
+	}
+	return res
+}
+
+func fallbackBody(b []byte) bool {
+	var v struct {
+		Fallback bool `json:"fallback"`
+	}
+	return json.Unmarshal(b, &v) == nil && v.Fallback
 }
 
 // usdc renders token units (6 decimals) exactly: "99000" → "0.099".

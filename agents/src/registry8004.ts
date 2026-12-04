@@ -63,7 +63,7 @@ export type RegistrationFile = {
   type: string;
   name: string;
   description: string;
-  services: Array<{ name: string; endpoint: string; version?: string; chainId?: number }>;
+  services: Array<{ name: string; endpoint: string; version?: string; chainId?: number; capabilities?: string[] }>;
   x402Support: boolean;
   active: boolean;
   registrations: Array<{ agentId: number; agentRegistry: string }>;
@@ -82,6 +82,15 @@ const DESCRIPTIONS: Record<keyof typeof AGENT_NAMES, string> = {
     "executor, withdraws below the committed floor, and captures on verified evidence.",
 };
 
+// x402 services by capability, so a buyer can find a seller in the registry
+// (GET /v1/agents?capability=…, MCP list_agents). Same entries as /agents/b.json.
+const X402_SERVICES: Partial<Record<keyof typeof AGENT_NAMES, RegistrationFile["services"]>> = {
+  SPECIALIST_B: [
+    { name: "x402", endpoint: "https://proof402.isworking.dev/x402/tachi/btc-risk", version: "1", capabilities: ["btc-risk-signal"] },
+    { name: "x402", endpoint: "https://proof402.isworking.dev/x402/audit", version: "1", capabilities: ["exploit-audit"] },
+  ],
+};
+
 export function buildRegistrationFile(
   who: keyof typeof AGENT_NAMES,
   registration?: { agentId: number; agentRegistry: string },
@@ -95,6 +104,7 @@ export function buildRegistrationFile(
       // The ENS service entry is what the hire flow resolves: the name is an
       // input to settlement, not a display label.
       { name: "ENS", endpoint: AGENT_NAMES[who], version: "v1" },
+      ...(X402_SERVICES[who] ?? []),
     ],
     x402Support: true,
     active: true,
@@ -388,6 +398,31 @@ export async function verifyBinding(): Promise<BindingProof> {
   return proof;
 }
 
+// ------------------------------------------------------------------ update --
+
+/** Rewrite each registered agent's file where it differs from buildRegistrationFile. */
+export async function updateRegistrations(): Promise<void> {
+  const net = resolveNetwork();
+  const pc = publicClient(net);
+  const dep = loadRegistryDeployment(net);
+  const registry = dep.address as `0x${string}`;
+  const agentRegistryString = await readAgentRegistryString(net, registry);
+  for (const who of ["BUYER", "SPECIALIST_A", "SPECIALIST_B"] as const) {
+    const agentId = dep.agentIds[who];
+    if (!agentId) continue;
+    const want = registrationDataUri(buildRegistrationFile(who, { agentId, agentRegistry: agentRegistryString }));
+    const have = (await pc.readContract({ address: registry, abi: registryAbi, functionName: "tokenURI", args: [BigInt(agentId)] })) as string;
+    if (have === want) {
+      console.log(`  · ${who} #${agentId} up to date`);
+      continue;
+    }
+    const wc = walletClient(net, keyOf(who));
+    const tx = (await wc.writeContract({ address: registry, abi: registryAbi, functionName: "setAgentURI", args: [BigInt(agentId), want], ...gasCeiling(net) })) as Hex;
+    await pc.waitForTransactionReceipt({ hash: tx });
+    console.log(`  ✓ ${who} #${agentId} registration updated · ${explorerBase(net)}/tx/${tx}`);
+  }
+}
+
 // -------------------------------------------------------------------- cli --
 
 if (import.meta.main) {
@@ -403,8 +438,11 @@ if (import.meta.main) {
       case "verify":
         await verifyBinding();
         break;
+      case "update":
+        await updateRegistrations();
+        break;
       default:
-        console.log("usage: bun run registry <deploy|register|verify>");
+        console.log("usage: bun run registry <deploy|register|update|verify>");
     }
   })().catch((e) => {
     console.error(e);

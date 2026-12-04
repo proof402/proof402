@@ -40,4 +40,5 @@ ENTRYPOINT ["/app/entrypoint.sh", \
   "-explorer", "https://sepolia.basescan.org", "-chunk", "200", "-poll", "4s", \
   "-static", "/app/dist", "-sim", "/app/sim", "-guard", \
   "-heist-daily-cap", "200", "-heist-gas-floor-eth", "0.0001", \
-  "-x402-upstream", "http://proof402-loop.internal:8402"]
+  "-x402-upstream", "http://proof402-loop.internal:8402", \
+  "-agent-registry", "0x8063564c4d1d4a69a246db493e0f43473bb4a96a"]

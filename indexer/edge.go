@@ -140,7 +140,7 @@ const (
 
 func classify(p string) pathClass {
 	switch {
-	case strings.HasPrefix(p, "/v1/") || p == "/health" || p == "/mcp":
+	case strings.HasPrefix(p, "/v1/") || p == "/health" || p == "/mcp" || p == "/.well-known/proof402-keys.json":
 		return classAPI
 	case p == "/x402" || strings.HasPrefix(p, "/x402/"):
 		return classX402
@@ -237,7 +237,7 @@ func (e *Edge) Wrap(next http.Handler) http.Handler {
 			h.Set("Access-Control-Allow-Origin", "*")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			h.Set("Access-Control-Allow-Headers", "Content-Type, X-PAYMENT, X-PROOF402-SCHEMES, MCP-Protocol-Version, Mcp-Session-Id")
-			h.Set("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, Retry-After, Mcp-Session-Id")
+			h.Set("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, Retry-After, Mcp-Session-Id, Proof402-Signature, ETag")
 			h.Set("Access-Control-Max-Age", "600")
 		}
 

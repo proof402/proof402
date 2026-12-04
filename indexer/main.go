@@ -13,10 +13,12 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"flag"
 	"fmt"
 	"log"
 	"math/big"
+	"net/http"
 	"os"
 	"os/signal"
 	"time"
@@ -48,6 +50,9 @@ func main() {
 		perHour  = flag.Int("heist-per-hour", 8, "heist attempts per client per hour")
 		dailyCap = flag.Int("heist-daily-cap", 300, "heist attempts per UTC day, all clients")
 		gasFloor = flag.Float64("heist-gas-floor-eth", 0.0003, "refuse heists below this attacker ETH balance")
+		agentReg = flag.String("agent-registry", "", "ERC-8004 agent registry on this chain, for /v1/agents (empty = off)")
+		ethRPC   = flag.String("eth-rpc", "https://ethereum-rpc.publicnode.com", "Ethereum mainnet RPC for ENS names (empty = off)")
+		sepRPC   = flag.String("sepolia-rpc", "https://ethereum-sepolia-rpc.publicnode.com", "Sepolia RPC for ENS names on Sepolia (empty = off)")
 	)
 	flag.Parse()
 
@@ -113,6 +118,45 @@ func main() {
 		StaticDir:       *static,
 		SimDir:          *simDir,
 		X402Upstream:    *x402Up,
+	}
+	// Signed answers: the seed comes from PROOF402_SIGNING_SEED (128 hex characters). Without
+	// it the server signs with a key made at start-up, which no one can pin: fine locally.
+	seedHex := os.Getenv("PROOF402_SIGNING_SEED")
+	var seed []byte
+	if seedHex != "" {
+		if seed, err = ParseSeed(seedHex); err != nil {
+			log.Fatalf("%v", err)
+		}
+	} else {
+		seed = make([]byte, 64)
+		for {
+			if _, err := rand.Read(seed); err != nil {
+				log.Fatalf("signing seed: %v", err)
+			}
+			if api.Signer, err = NewSigner(seed); err == nil {
+				break
+			}
+		}
+		fmt.Println("proof402-indexer: PROOF402_SIGNING_SEED unset; signing with a key made at start-up")
+	}
+	if api.Signer == nil {
+		if api.Signer, err = NewSigner(seed); err != nil {
+			log.Fatalf("signer: %v", err)
+		}
+	}
+	fmt.Printf("proof402-indexer: answers signed by %s (key id %s, secp256k1 + ML-DSA-65)\n", api.Signer.Address.Hex(), api.Signer.KeyID)
+
+	if *agentReg != "" {
+		api.Agents = &Agents{Registry: common.HexToAddress(*agentReg), ChainID: *chain, Chain: client,
+			ENS: map[int64]*ENSResolver{}, HTTP: &http.Client{Timeout: 8 * time.Second}}
+		for id, u := range map[int64]string{1: *ethRPC, 11155111: *sepRPC} {
+			if u == "" {
+				continue
+			}
+			if c, err := ethclient.Dial(u); err == nil {
+				api.Agents.ENS[id] = NewENSResolver(c)
+			}
+		}
 	}
 	if *guarded {
 		floor, _ := new(big.Float).Mul(big.NewFloat(*gasFloor), big.NewFloat(1e18)).Int(nil)

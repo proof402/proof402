@@ -24,7 +24,12 @@ type APIServer struct {
 	SimDir          string      // simulator output served under /sim/ (SIMULATED data only)
 	X402Upstream    string      // x402 seller (agent loop app) proxied under /x402; empty = off
 	Hub             *Hub        // live push (/v1/stream); nil = off
+	Agents          *Agents     // ERC-8004 registry + name checks (/v1/agents); nil = off
+	Signer          *Signer     // signs JSON answers; nil = unsigned (tests, local dev)
 }
+
+// answerSigner signs every writeJSONCached answer when set (see sign.go).
+var answerSigner *Signer
 
 func (a *APIServer) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -32,6 +37,16 @@ func (a *APIServer) Handler() http.Handler {
 	mux.HandleFunc("/v1/tasks", a.handleTasks)
 	mux.HandleFunc("/v1/tasks/", a.handleTaskSubroutes)
 	mux.HandleFunc("/v1/stats", a.handleStats)
+	mux.HandleFunc("/v1/agents", a.handleAgents)
+	mux.HandleFunc("/v1/agents/", a.handleAgents)
+	answerSigner = a.Signer
+	mux.HandleFunc("/.well-known/proof402-keys.json", func(w http.ResponseWriter, r *http.Request) {
+		if a.Signer == nil {
+			writeErr(w, 404, "this server does not sign its answers")
+			return
+		}
+		writeJSONCached(w, r, a.Signer.KeysDocument())
+	})
 	mux.HandleFunc("/v1/csp-report", handleCSPReport)
 	if a.Hub != nil {
 		mux.Handle("/v1/stream", a.Hub)
@@ -45,6 +60,9 @@ func (a *APIServer) Handler() http.Handler {
 	}
 	files := precompressed{}
 	precompress(files, a.StaticDir, "/")
+	if a.Agents != nil {
+		a.Agents.Files = files
+	}
 	precompress(files, a.SimDir, "/sim/")
 	if a.SimDir != "" {
 		mux.Handle("/sim/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -57,17 +75,22 @@ func (a *APIServer) Handler() http.Handler {
 			f.serve(w, r)
 		}))
 	}
+	// The seller holds agent keys, so it runs in the private loop app; this public
+	// machine only forwards /x402 to it over the private network. Without one, /x402
+	// answers 404 in JSON rather than falling through to the site.
+	var x402 http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeErr(w, 404, "no x402 seller is configured on this server")
+	})
 	if a.X402Upstream != "" {
-		// The seller holds agent keys, so it runs in the private loop app; this
-		// public machine only forwards /x402 to it over the private network.
 		if p, err := x402Proxy(a.X402Upstream); err == nil {
-			mux.Handle("/x402", p)
-			mux.Handle("/x402/", p)
+			x402 = p
 		} else {
 			fmt.Printf("proof402-indexer: x402 proxy disabled: %v\n", err)
 		}
 	}
-	mux.Handle("/mcp", &MCPServer{api: a, files: files})
+	mux.Handle("/x402", x402)
+	mux.Handle("/x402/", x402)
+	mux.Handle("/mcp", &MCPServer{api: a, files: files, routes: mux})
 	if a.StaticDir != "" {
 		mux.Handle("/", spa(files))
 	}
@@ -130,22 +153,97 @@ func (a *APIServer) healthPayload() map[string]any {
 	}
 }
 
+// handleTasks lists tasks. With no filter it returns every task in id order (the site's
+// view); with ?state=, ?address= or ?limit= it returns the matching tasks newest first,
+// like the MCP list_tasks tool.
 func (a *APIServer) handleTasks(w http.ResponseWriter, r *http.Request) {
-	tasks, err := a.Store.ListTasks(a.ChainID)
-	if err != nil {
-		writeErr(w, 500, err.Error())
+	q := r.URL.Query()
+	state, addr, limitS := q.Get("state"), q.Get("address"), q.Get("limit")
+	if state == "" && addr == "" && limitS == "" {
+		tasks, err := a.Store.ListTasks(a.ChainID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if tasks == nil {
+			tasks = []Task{}
+		}
+		writeJSONCached(w, r, map[string]any{"tasks": tasks, "count": len(tasks)})
 		return
 	}
-	if tasks == nil {
-		tasks = []Task{}
+	limit := 0
+	if limitS != "" {
+		n, err := strconv.Atoi(limitS)
+		if err != nil || n < 1 {
+			writeErr(w, 400, "limit must be a positive integer")
+			return
+		}
+		limit = n
 	}
-	writeJSONCached(w, r, map[string]any{"tasks": tasks, "count": len(tasks)})
+	res, err := a.FilterTasks(state, addr, limit)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSONCached(w, r, res)
+}
+
+var taskStates = map[string]bool{"Open": true, "Captured": true, "Reclaimed": true, "Voided": true}
+
+// FilterTasks is the filtered listing shared by GET /v1/tasks?… and MCP list_tasks.
+// limit 0 means 20; the most is 100.
+func (a *APIServer) FilterTasks(state, address string, limit int) (map[string]any, error) {
+	if state != "" && !taskStates[state] {
+		return nil, fmt.Errorf("state must be one of Open, Captured, Reclaimed, Voided")
+	}
+	if address != "" && !isHexAddress(address) {
+		return nil, fmt.Errorf("address must be 0x followed by 40 hex characters")
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	tasks, err := a.Store.ListTasks(a.ChainID)
+	if err != nil {
+		return nil, err
+	}
+	addr := strings.ToLower(address)
+	out := []map[string]any{}
+	total := 0
+	for i := len(tasks) - 1; i >= 0; i-- {
+		t := tasks[i]
+		if state != "" && t.State != state {
+			continue
+		}
+		if addr != "" && strings.ToLower(t.Buyer) != addr && strings.ToLower(t.Seller) != addr {
+			continue
+		}
+		total++
+		if len(out) < limit {
+			out = append(out, taskSummary(&t))
+		}
+	}
+	return map[string]any{"tasks": out, "returned": len(out), "matching": total}, nil
+}
+
+func isHexAddress(s string) bool {
+	if len(s) != 42 || !strings.HasPrefix(s, "0x") && !strings.HasPrefix(s, "0X") {
+		return false
+	}
+	for _, c := range s[2:] {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/") // v1 tasks {chain} {id} [sub]
 	if len(parts) < 4 {
-		writeErr(w, 404, "expected /v1/tasks/{chainId}/{taskId}[/attempts|/receipt]")
+		writeErr(w, 404, "expected /v1/tasks/{chainId}/{taskId}[/attempts|/receipt|/check]")
 		return
 	}
 	chainID, err := strconv.ParseInt(parts[2], 10, 64)
@@ -196,6 +294,13 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		writeJSONCached(w, r, rc)
+	case "check":
+		res, err := a.checkOnchain(r.Context(), task)
+		if err != nil {
+			writeErr(w, 502, err.Error())
+			return
+		}
+		writeJSONCached(w, r, res)
 	default:
 		writeErr(w, 404, "unknown subresource "+sub)
 	}
