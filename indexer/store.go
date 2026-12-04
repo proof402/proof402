@@ -147,8 +147,15 @@ func (s *Store) BlockHashesDesc(chainID int64, atOrBelow int64) ([]struct {
 }
 
 // RollbackTo deletes derived rows above the given height (reorg recovery).
+// Deletes and the cursor rewind commit together, so a crash can never leave rows
+// removed while the cursor still points past them (which would skip re-ingestion).
 func (s *Store) RollbackTo(chainID int64, escrow string, height int64) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM attempts WHERE chain_id=? AND block_number>?`, chainID, height)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`DELETE FROM attempts WHERE chain_id=? AND block_number>?`, chainID, height)
 	if err != nil {
 		return 0, err
 	}
@@ -156,14 +163,22 @@ func (s *Store) RollbackTo(chainID int64, escrow string, height int64) (int64, e
 	// Tasks whose creation or terminal event is above the ancestor get re-derived
 	// on replay; attempt deletions above suffice for created tasks (TaskCreated
 	// re-arrives idempotently), so we only drop terminal marks above the cut.
-	_, err = s.db.Exec(`UPDATE tasks SET state='Open', terminal_tx=NULL, terminal_block=NULL,
+	if _, err = tx.Exec(`UPDATE tasks SET state='Open', terminal_tx=NULL, terminal_block=NULL,
 		payout=NULL, fee=NULL, refunded=NULL
-		WHERE chain_id=? AND escrow=? AND terminal_block>?`, chainID, escrow, height)
-	if err != nil {
+		WHERE chain_id=? AND escrow=? AND terminal_block>?`, chainID, escrow, height); err != nil {
 		return attempts, err
 	}
-	_, err = s.db.Exec(`DELETE FROM tasks WHERE chain_id=? AND escrow=? AND created_block>?`, chainID, escrow, height)
-	return attempts, err
+	if _, err = tx.Exec(`DELETE FROM tasks WHERE chain_id=? AND escrow=? AND created_block>?`, chainID, escrow, height); err != nil {
+		return attempts, err
+	}
+	if _, err = tx.Exec(`DELETE FROM block_hashes WHERE chain_id=? AND block_number>?`, chainID, height); err != nil {
+		return attempts, err
+	}
+	if _, err = tx.Exec(`UPDATE ingestion_cursor SET last_block=?, block_hash=(SELECT block_hash FROM block_hashes WHERE chain_id=? AND block_number=?)
+		WHERE chain_id=? AND escrow=?`, height, chainID, height, chainID, escrow); err != nil {
+		return attempts, err
+	}
+	return attempts, tx.Commit()
 }
 
 // --- tasks ----------------------------------------------------------------

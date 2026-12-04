@@ -90,17 +90,28 @@ func NewIngestor(client *ethclient.Client, store *Store, escrow, verifier common
 func (ing *Ingestor) Run(ctx context.Context) error {
 	tick := time.NewTicker(ing.Poll)
 	defer tick.Stop()
-	if err := ing.pollOnce(ctx); err != nil {
-		log.Printf("[ingest] initial poll: %v", err)
-	}
+	ing.catchUp(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-tick.C:
-			if err := ing.pollOnce(ctx); err != nil {
-				log.Printf("[ingest] poll: %v", err)
-			}
+			ing.catchUp(ctx)
+		}
+	}
+}
+
+// catchUp polls repeatedly while the cursor is more than one chunk behind head,
+// so a cold start or a rescan reaches the tip in minutes rather than hours.
+func (ing *Ingestor) catchUp(ctx context.Context) {
+	for i := 0; i < 2000 && ctx.Err() == nil; i++ {
+		if err := ing.pollOnce(ctx); err != nil {
+			log.Printf("[ingest] poll: %v", err)
+			return
+		}
+		s := ing.Snapshot()
+		if s.Head <= s.Cursor+ing.Chunk {
+			return
 		}
 	}
 }
@@ -124,19 +135,25 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 
 	// ---- reorg detection: cursor hash must still be canonical ---------------
 	if cursor >= 0 && curHash != "" {
-		mismatch := false
+		// A lagging RPC node (cursor above its head) or a failed header fetch is NOT a
+		// reorg: retry next poll. Only a canonical header with a different hash is.
 		if uint64(cursor) > head {
-			mismatch = true
-		} else {
-			h, err := ing.Client.HeaderByNumber(ctx, big.NewInt(cursor))
-			if err != nil || h == nil || h.Hash().Hex() != curHash {
-				mismatch = true
-			}
+			return fmt.Errorf("rpc head %d is behind cursor %d (lagging node); retrying", head, cursor)
 		}
-		if mismatch {
+		h, err := ing.Client.HeaderByNumber(ctx, big.NewInt(cursor))
+		if err != nil {
+			return fmt.Errorf("cursor header %d: %w", cursor, err)
+		}
+		if h == nil {
+			return fmt.Errorf("cursor header %d: empty response", cursor)
+		}
+		if h.Hash().Hex() != curHash {
 			ancestor, err := ing.findAncestor(ctx, cursor)
 			if err != nil {
 				return err
+			}
+			if cursor-ancestor > maxReorgDepth {
+				return fmt.Errorf("refusing rollback of %d blocks (%d → %d): deeper than any expected reorg; check the RPC", cursor-ancestor, cursor, ancestor)
 			}
 			dropped, err := ing.Store.RollbackTo(ing.ChainID, ing.Escrow.Hex(), ancestor)
 			if err != nil {
@@ -307,12 +324,20 @@ func (ing *Ingestor) findAncestor(ctx context.Context, from int64) (int64, error
 			break
 		}
 		b, err := ing.Client.HeaderByNumber(ctx, big.NewInt(h.Number))
-		if err == nil && b != nil && b.Hash().Hex() == h.Hash {
+		if err != nil || b == nil {
+			return 0, fmt.Errorf("ancestor search at %d: %v (aborting; no rollback on a failed read)", h.Number, err)
+		}
+		if b.Hash().Hex() == h.Hash {
 			return h.Number, nil
 		}
 	}
 	return int64(ing.From), nil
 }
+
+// maxReorgDepth bounds any automatic rollback. Base Sepolia reorgs are a few
+// blocks; anything deeper means a bad RPC answer, and wiping evidence on it is worse
+// than pausing ingestion.
+const maxReorgDepth = 1000
 
 func boolInt(b bool) int {
 	if b {
