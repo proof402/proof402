@@ -1,42 +1,65 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import type { Health, Stats, Task } from "./types";
-import { LiveBadge, SimBadge } from "./components/Badges";
 import { TaskCard } from "./components/TaskCard";
 import { TaskDetail } from "./components/TaskDetail";
 import { StatsBar } from "./components/StatsBar";
-import { SimPanel } from "./components/SimPanel";
-import { HeistPanel } from "./components/HeistPanel";
-import { X402Panel } from "./components/X402Panel";
 import { Overview } from "./components/Overview";
-import { NamePanel } from "./components/NamePanel";
+import { AgentsPage } from "./components/AgentsPage";
 import { useAgents } from "./agents";
+import { PageBoundary } from "./components/PageBoundary";
 
-type Tab = "overview" | "live" | "sim" | "heist" | "x402" | "name";
-const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#sim": "sim", "#heist": "heist", "#x402": "x402", "#name": "name" };
+// Heavier, less-visited pages load on demand (the naming page pulls in viem).
+const X402Panel = lazy(() => import("./components/X402Panel").then((m) => ({ default: m.X402Panel })));
+const HeistPanel = lazy(() => import("./components/HeistPanel").then((m) => ({ default: m.HeistPanel })));
+const SimPanel = lazy(() => import("./components/SimPanel").then((m) => ({ default: m.SimPanel })));
+const NamePanel = lazy(() => import("./components/NamePanel").then((m) => ({ default: m.NamePanel })));
+
+export type Tab = "overview" | "live" | "x402" | "heist" | "agents" | "name" | "sim";
+const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#x402": "x402", "#heist": "heist", "#agents": "agents", "#name": "name", "#sim": "sim" };
 const tabFromHash = (h: string): Tab => (/^#task-\d+$/.test(h) ? "live" : HASH_TABS[h] || "overview");
+const hashFor = (t: Tab) => (t === "overview" ? "" : t === "live" ? "#tasks" : `#${t}`);
+
+const PAGES: Record<Tab, { title: string; blurb: string }> = {
+  overview: { title: "Overview", blurb: "Agents pay only for work the chain can verify." },
+  live: { title: "Tasks", blurb: "Every escrow hold, its proofs and its receipt, from chain events." },
+  x402: { title: "Pay an agent", blurb: "A real HTTP 402 purchase: the payment becomes an escrow hold, not a transfer." },
+  heist: { title: "Try to steal", blurb: "Submit a fake proof against live escrow and watch the verifier refuse it." },
+  agents: { title: "Agents", blurb: "Who is trading, read live from the agent registry and their ENS names." },
+  name: { title: "Use your ENS name", blurb: "Give an agent a subname of yours, with edit rights limited to the records you choose." },
+  sim: { title: "Routing simulation", blurb: "1,000 labeled tasks, simulated. Never mixed with live data." },
+};
+
+type NavItem = { tab: Tab; label: string; icon: React.ReactNode; sub?: boolean };
+const NAV: NavItem[][] = [
+  [
+    { tab: "overview", label: "Overview", icon: <IconGrid /> },
+    { tab: "live", label: "Tasks", icon: <IconList /> },
+    { tab: "agents", label: "Agents", icon: <IconAgents /> },
+    { tab: "name", label: "Use your ENS name", icon: <IconTag />, sub: true },
+  ],
+  [
+    { tab: "x402", label: "Pay an agent", icon: <IconPay /> },
+    { tab: "heist", label: "Try to steal", icon: <IconShield /> },
+  ],
+  [{ tab: "sim", label: "Simulation", icon: <IconSim /> }],
+];
 
 export function App() {
-  useAgents(); // live ERC-8004 → ENS discovery; re-renders names everywhere when it lands
+  useAgents(); // live registry → ENS discovery; names appear everywhere once it lands
   const [tab, setTab] = useState<Tab>(() => (typeof window !== "undefined" ? tabFromHash(window.location.hash) : "overview"));
-  const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<number | null>(() => {
+    const m = typeof window !== "undefined" ? window.location.hash.match(/^#task-(\d+)$/) : null;
+    return m ? Number(m[1]) : null;
+  });
   const [compare, setCompare] = useState(false);
+  const feed = useFeed();
 
-  // Deep links: #task-2 opens that task, so a judge can be handed one URL.
   useEffect(() => {
-    const fromHash = () => {
-      const m = window.location.hash.match(/^#task-(\d+)$/);
-      return m ? Number(m[1]) : null;
-    };
-    const initial = fromHash();
-    if (initial !== null) setOpenId(initial);
     const onHash = () => {
       setTab(tabFromHash(window.location.hash));
-      setOpenId(fromHash());
+      const m = window.location.hash.match(/^#task-(\d+)$/);
+      setOpenId(m ? Number(m[1]) : null);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -45,171 +68,239 @@ export function App() {
   const go = (t: Tab) => {
     setTab(t);
     setOpenId(null);
-    history.replaceState(null, "", t === "overview" ? window.location.pathname : t === "live" ? "#tasks" : `#${t}`);
+    history.replaceState(null, "", hashFor(t) || window.location.pathname);
     window.scrollTo({ top: 0 });
   };
-
   const open = (id: number | null) => {
     setOpenId(id);
-    if (id === null) {
-      history.replaceState(null, "", "#tasks");
-    } else {
-      history.replaceState(null, "", `#task-${id}`);
-    }
+    history.replaceState(null, "", id === null ? "#tasks" : `#task-${id}`);
   };
 
-  useEffect(() => {
-    let alive = true;
-    const poll = async () => {
-      try {
-        const h = await api.health();
-        const t = await api.tasks(h.chain_id);
-        const s = await api.stats(h.chain_id);
-        if (!alive) return;
-        setHealth(h);
-        setTasks(t.tasks);
-        setStats(s);
-        setError(null);
-      } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
-      }
-    };
-    poll();
-    const timer = setInterval(poll, 4000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
-
-  const chainId = health?.chain_id ?? 31337;
-  const explorer = useMemo(() => (health && health.chain_id === 84532 ? "https://sepolia.basescan.org" : "http://localhost:8545"), [health]);
-
+  const { tasks, stats, health } = feed;
+  const chainId = health?.chain_id ?? 84532;
+  const explorer = health && health.chain_id !== 84532 ? "http://localhost:8545" : "https://sepolia.basescan.org";
   const openTask = tasks?.find((t) => t.task_id === openId) ?? null;
-  // comparison view: the two most recent tasks, side by side — same components.
   const pair = useMemo(() => (tasks && tasks.length >= 2 ? tasks.slice(-2) : []), [tasks]);
+  const page = PAGES[tab];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <header className="mb-5 flex flex-wrap items-center gap-3">
-        <a href="#" onClick={() => go("overview")} className="flex items-center gap-2.5">
-          <img src="/logo.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-lg ring-1 ring-zinc-800" />
-          <span className="text-xl font-bold tracking-tight text-zinc-50">
-            Proof<span className="text-cyan-400">402</span>
-          </span>
-        </a>
-        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-          {tab !== "sim" && health && (
-            <>
-              <LiveBadge stale={health.stale} />
-              <span className="hidden font-mono sm:inline">Base Sepolia · head {health.latest_block}</span>
-            </>
-          )}
-          {tab === "sim" && <span className="font-mono text-fuchsia-300/70">isolated simulator output — no chain data on this tab</span>}
-          <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="rounded-md px-2 py-1 font-semibold text-zinc-400 ring-1 ring-zinc-800 hover:text-zinc-200">
-            GitHub ↗
+    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
+      <aside className="border-b border-zinc-800 bg-zinc-950 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">
+        <div className="flex items-center gap-2.5 px-5 py-4 lg:py-5">
+          <a href="#" onClick={(e) => (e.preventDefault(), go("overview"))} className="flex items-center gap-2.5">
+            <img src="/logo.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
+            <span className="text-[17px] font-semibold tracking-tight text-zinc-50">Proof402</span>
+          </a>
+          <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="ml-auto text-xs text-zinc-500 hover:text-zinc-200 lg:hidden">
+            GitHub
           </a>
         </div>
-      </header>
-
-      <nav className="mb-5 flex gap-1 overflow-x-auto rounded-xl bg-zinc-900/70 p-1 ring-1 ring-zinc-800">
-        <TabButton active={tab === "overview"} onClick={() => go("overview")}>Overview</TabButton>
-        <TabButton active={tab === "x402"} onClick={() => go("x402")}>HTTP 402</TabButton>
-        <TabButton active={tab === "heist"} onClick={() => go("heist")}>⚡ Try to steal</TabButton>
-        <TabButton active={tab === "live"} onClick={() => go("live")}>Live tasks</TabButton>
-        <TabButton active={tab === "name"} onClick={() => go("name")}>Name your agent</TabButton>
-      </nav>
-
-      {error && (
-        <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">
-          indexer unreachable: {error} — start it with <code className="font-mono">cd indexer && go run .</code>
-        </div>
-      )}
-
-      {tab === "overview" ? (
-        <Overview stats={stats} tasks={tasks} health={health} go={go} />
-      ) : tab === "sim" ? (
-        <SimPanel />
-      ) : tab === "heist" ? (
-        <HeistPanel tasks={tasks} chainId={chainId} />
-      ) : tab === "x402" ? (
-        <X402Panel />
-      ) : tab === "name" ? (
-        <NamePanel />
-      ) : (
-        <>
-          {stats && <StatsBar stats={stats} />}
-
-          {tasks && tasks.length >= 2 && !openTask && (
-            <div className="mt-4 flex items-center gap-3">
-              <button
-                onClick={() => setCompare((c) => !c)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 ${
-                  compare ? "bg-cyan-500/20 text-cyan-200 ring-cyan-500/40" : "bg-zinc-900 text-zinc-300 ring-zinc-700 hover:bg-zinc-800"
-                }`}
-              >
-                {compare ? "hide A/B comparison" : "show A/B comparison — same payment, different outcomes"}
-              </button>
-              {compare && <LiveBadge stale={!!health?.stale} />}
-            </div>
-          )}
-
-          {openTask ? (
-            <div className="mt-4 space-y-4">
-              <BackButton onClick={() => open(null)} />
-              <TaskDetail chainId={chainId} task={openTask} explorer={explorer} />
-            </div>
-          ) : compare && pair.length === 2 ? (
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              {pair.map((t) => (
-                <TaskDetail key={t.task_id} chainId={chainId} task={t} explorer={explorer} />
+        <nav aria-label="Sections" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:block lg:space-y-5 lg:overflow-visible lg:px-3 lg:pb-0">
+          {NAV.map((group, gi) => (
+            <ul key={gi} className="flex gap-1 lg:block lg:space-y-0.5">
+              {group.map((n) => (
+                <li key={n.tab} className={n.sub ? "lg:pl-5" : ""}>
+                  <button
+                    onClick={() => go(n.tab)}
+                    aria-current={tab === n.tab ? "page" : undefined}
+                    className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors ${
+                      tab === n.tab ? "bg-zinc-800/80 text-zinc-50" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                    } ${n.sub ? "text-[13px]" : ""}`}
+                  >
+                    <span className={tab === n.tab ? "text-cyan-400" : "text-zinc-500"}>{n.icon}</span>
+                    {n.label}
+                  </button>
+                </li>
               ))}
-              <p className="text-xs text-zinc-500 lg:col-span-2">
-                Same payment shape, different outcomes — because the evidence differed.
-              </p>
+            </ul>
+          ))}
+        </nav>
+        <div className="absolute bottom-0 hidden w-60 border-t border-zinc-800 px-5 py-4 text-xs leading-relaxed text-zinc-500 lg:block">
+          Verification-gated escrow for agent payments.{" "}
+          <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-zinc-50">
+            Source on GitHub
+          </a>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <header className="sticky top-0 z-10 border-b border-zinc-800 bg-zinc-950/85 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 sm:px-8">
+            <div className="min-w-0">
+              <h1 className="text-[15px] font-semibold text-zinc-50">{page.title}</h1>
+              <p className="truncate text-[13px] text-zinc-400">{page.blurb}</p>
             </div>
-          ) : (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {tasks === null ? (
-                <p className="text-sm text-zinc-500">loading tasks…</p>
-              ) : tasks.length === 0 ? (
-                <p className="text-sm text-zinc-500">no tasks observed yet — run the demo</p>
-              ) : (
-                tasks.map((t) => <TaskCard key={t.task_id} task={t} onOpen={open} />)
-              )}
+            <SyncStatus feed={feed} simulated={tab === "sim"} />
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
+          {feed.error && !tasks && (
+            <div role="alert" className="mb-5 rounded-xl border border-refused/30 bg-refused/10 p-4 text-sm text-zinc-200">
+              Live chain data is unreachable right now ({feed.error}). Retrying automatically; the demo pages still work.
             </div>
           )}
-        </>
-      )}
-
-      <footer className="mt-10 border-t border-zinc-900 pt-4 text-[11px] text-zinc-600">
-        Live rows are derived from observed onchain events only (Go indexer, idempotent +
-        reorg-aware). Receipts: proof402.receipt/1.{" "}
-        <a href="#sim" className="text-zinc-500 underline decoration-zinc-700 hover:text-zinc-300">
-          Routing simulation (1,000 labeled tasks, SIMULATED — never mixed with live data)
-        </a>
-      </footer>
+          <PageBoundary resetKey={tab}>
+          <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+            {tab === "overview" ? (
+              <Overview stats={stats} tasks={tasks} health={health} go={go} />
+            ) : tab === "sim" ? (
+              <SimPanel />
+            ) : tab === "heist" ? (
+              <HeistPanel tasks={tasks} chainId={chainId} />
+            ) : tab === "x402" ? (
+              <X402Panel />
+            ) : tab === "agents" ? (
+              <AgentsPage go={go} />
+            ) : tab === "name" ? (
+              <NamePanel />
+            ) : openTask ? (
+              <div className="space-y-4">
+                <button onClick={() => open(null)} className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-900">
+                  All tasks
+                </button>
+                <TaskDetail chainId={chainId} task={openTask} explorer={explorer} />
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {stats && <StatsBar stats={stats} />}
+                {tasks && tasks.length >= 2 && (
+                  <button
+                    onClick={() => setCompare((c) => !c)}
+                    aria-pressed={compare}
+                    className={`rounded-lg px-3 py-1.5 text-[13px] ring-1 ${compare ? "bg-cyan-500/15 text-cyan-200 ring-cyan-500/40" : "text-zinc-300 ring-zinc-700 hover:bg-zinc-900"}`}
+                  >
+                    {compare ? "Hide the comparison" : "Compare the last two tasks side by side"}
+                  </button>
+                )}
+                {compare && pair.length === 2 ? (
+                  <div className="grid gap-4 xl:grid-cols-2">
+                    {pair.map((t) => (
+                      <TaskDetail key={t.task_id} chainId={chainId} task={t} explorer={explorer} />
+                    ))}
+                  </div>
+                ) : tasks === null ? (
+                  <p className="text-sm text-zinc-500">Loading tasks…</p>
+                ) : tasks.length === 0 ? (
+                  <p className="text-sm text-zinc-400">No tasks indexed yet. The agent loop opens one every 20 minutes.</p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {tasks
+                      .slice()
+                      .reverse()
+                      .map((t) => (
+                        <TaskCard key={t.task_id} task={t} onOpen={open} />
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </Suspense>
+          </PageBoundary>
+        </main>
+      </div>
     </div>
   );
 }
 
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+// ------------------------------------------------------------------ live feed
+
+type Feed = { tasks: Task[] | null; stats: Stats | null; health: Health | null; error: string | null; syncedAt: number | null };
+
+/** Polls the indexer: pauses while the tab is hidden, backs off on errors, keeps the last good data. */
+function useFeed(): Feed {
+  const [feed, setFeed] = useState<Feed>({ tasks: null, stats: null, health: null, error: null, syncedAt: null });
+  const fails = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!alive || document.hidden) return;
+      timer = setTimeout(poll, Math.min(60_000, 4000 * 2 ** fails.current));
+    };
+    const poll = async () => {
+      try {
+        const h = await api.health();
+        const [t, s] = await Promise.all([api.tasks(h.chain_id), api.stats(h.chain_id)]);
+        if (!alive) return;
+        fails.current = 0;
+        setFeed({ health: h, tasks: t.tasks, stats: s, error: null, syncedAt: Date.now() });
+      } catch (e) {
+        if (!alive) return;
+        fails.current = Math.min(fails.current + 1, 4);
+        setFeed((f) => ({ ...f, error: e instanceof Error ? e.message : String(e) }));
+      }
+      schedule();
+    };
+    const onVis = () => {
+      if (!document.hidden) poll();
+      else clearTimeout(timer);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    poll();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+  return feed;
+}
+
+function SyncStatus({ feed, simulated }: { feed: Feed; simulated: boolean }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (simulated) return <p className="ml-auto text-xs text-fuchsia-300/80">Simulated data only on this page</p>;
+  const h = feed.health;
+  const age = feed.syncedAt ? Math.round((now - feed.syncedAt) / 1000) : null;
+  const bad = !!feed.error || !!h?.stale;
   return (
-    <button
-      onClick={onClick}
-      className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-        active ? "bg-zinc-800 text-zinc-100 ring-1 ring-zinc-700" : "text-zinc-500 hover:text-zinc-300"
-      }`}
-    >
-      {children}
-    </button>
+    <p className="ml-auto flex items-center gap-2 text-xs text-zinc-400" aria-live="polite">
+      <span className={`h-2 w-2 rounded-full ${bad ? "bg-held" : h ? "bg-paid" : "bg-zinc-600"}`} aria-hidden />
+      {h ? (
+        <>
+          <span className="text-zinc-200">Base Sepolia</span>
+          <span className="tabular-nums">block {h.latest_block.toLocaleString()}</span>
+          <span className="hidden tabular-nums sm:inline">{feed.error ? "reconnecting" : h.stale ? "indexer catching up" : age !== null && age > 2 ? `synced ${age}s ago` : "live"}</span>
+        </>
+      ) : (
+        <span>{feed.error ? "Reconnecting to the indexer" : "Connecting"}</span>
+      )}
+    </p>
   );
 }
 
-function BackButton({ onClick }: { onClick: () => void }) {
+// ------------------------------------------------------------------ icons (16px, stroke)
+
+function Svg({ children }: { children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-800">
-      ← all tasks
-    </button>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {children}
+    </svg>
   );
+}
+function IconGrid() {
+  return <Svg><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></Svg>;
+}
+function IconList() {
+  return <Svg><path d="M5.5 4h8M5.5 8h8M5.5 12h8" /><circle cx="2.5" cy="4" r=".6" /><circle cx="2.5" cy="8" r=".6" /><circle cx="2.5" cy="12" r=".6" /></Svg>;
+}
+function IconAgents() {
+  return <Svg><circle cx="5.5" cy="5.5" r="2.2" /><path d="M1.8 13c.4-2 1.9-3.2 3.7-3.2s3.3 1.2 3.7 3.2" /><circle cx="11.5" cy="6" r="1.8" /><path d="M10.6 9.9c1.9-.3 3.3.8 3.6 2.6" /></Svg>;
+}
+function IconTag() {
+  return <Svg><path d="M2.5 2.5h5l6 6-5 5-6-6z" /><circle cx="5.3" cy="5.3" r=".9" /></Svg>;
+}
+function IconPay() {
+  return <Svg><path d="M2 5V2.5h2.5M14 11v2.5h-2.5" /><path d="M5 8.3l2 2 4-4.6" /></Svg>;
+}
+function IconShield() {
+  return <Svg><path d="M8 1.8l5 2v4c0 3.2-2.2 5.3-5 6.4-2.8-1.1-5-3.2-5-6.4v-4z" /><path d="M8 5.5v3.2M8 10.7v.1" /></Svg>;
+}
+function IconSim() {
+  return <Svg><path d="M2 13.5h12" /><path d="M3.5 11l3-4 2.5 2.5L13 4" /></Svg>;
 }

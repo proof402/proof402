@@ -59,7 +59,7 @@ export function NamePanel() {
   const members: FleetMember[] = useMemo(
     () =>
       agents
-        .filter((a) => picked[a.agentId] ?? true)
+        .filter((a) => picked[a.agentId] ?? a.agentId === agents[agents.length - 1]?.agentId)
         .map((a) => {
           const label = (a.name.split(".")[0] || `agent${a.agentId}`).toLowerCase();
           return {
@@ -245,7 +245,7 @@ export function NamePanel() {
               const label = (a.name.split(".")[0] || `agent${a.agentId}`).toLowerCase();
               return (
                 <label key={a.agentId} className="flex items-center gap-2 font-mono text-xs text-zinc-300">
-                  <input type="checkbox" checked={picked[a.agentId] ?? true} onChange={(e) => setPicked({ ...picked, [a.agentId]: e.target.checked })} />
+                  <input type="checkbox" checked={picked[a.agentId] ?? a.agentId === agents[agents.length - 1]?.agentId} onChange={(e) => setPicked({ ...picked, [a.agentId]: e.target.checked })} />
                   <span className="text-cyan-300">
                     {label}.{parent || "yourname.eth"}
                   </span>
@@ -365,7 +365,10 @@ export function NamePanel() {
               <tbody className="font-mono text-zinc-300">
                 {checks.map((c) => (
                   <tr key={c.name} className="border-t border-zinc-800/70 align-top">
-                    <td className="py-1.5 pr-3 text-cyan-300">{c.name}</td>
+                    <td className="py-1.5 pr-3 text-cyan-300">
+                      {c.name}
+                      {!c.resolver && <p className="font-sans text-[11px] text-zinc-500">not created yet</p>}
+                    </td>
                     <td className="py-1.5 pr-3">{ok(c.resolves)}</td>
                     <td className="py-1.5 pr-3">{ok(c.ensip25)}</td>
                     <td className="py-1.5 pr-3">

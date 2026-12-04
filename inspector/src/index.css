@@ -1,13 +1,80 @@
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 @import "tailwindcss";
+
+/*
+  Proof402 console palette.
+  The neutral scale is a cool graphite-blue (remapped onto `zinc` so every panel adopts it);
+  four state colours carry meaning everywhere and are never decorative:
+    held     amber  — funds locked in escrow
+    paid     green  — a proof verified, seller paid
+    refused  rose   — an invalid proof, nothing moved
+    returned slate  — no proof by the deadline, buyer refunded
+  Brand cyan (from the logo's hold brackets) marks what you can act on.
+*/
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-zinc-50: #f6f8fb;
+  --color-zinc-100: #eaeef5;
+  --color-zinc-200: #d6dce8;
+  --color-zinc-300: #b8c1d3;
+  --color-zinc-400: #93a0b8;
+  --color-zinc-500: #6c7a94;
+  --color-zinc-600: #4b5871;
+  --color-zinc-700: #323d55;
+  --color-zinc-800: #222b3f;
+  --color-zinc-900: #161d2d;
+  --color-zinc-950: #0c111c;
+
+  --color-held: #e9b44c;
+  --color-paid: #4fd18b;
+  --color-refused: #f2727f;
+  --color-returned: #8ea2d0;
+}
 
 :root {
   color-scheme: dark;
 }
 
 body {
-  @apply bg-zinc-950 text-zinc-100 antialiased;
+  @apply bg-zinc-950 font-sans text-zinc-100 antialiased;
+  font-feature-settings: "ss01", "tnum";
 }
 
 ::selection {
   @apply bg-cyan-500/30;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-cyan-400);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The one orchestrated motion: settlement bars draw in from where funds were held. */
+@keyframes tape-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.tape-bar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: tape-draw 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }

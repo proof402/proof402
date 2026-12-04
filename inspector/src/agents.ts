@@ -11,22 +11,21 @@
  * A name is shown only when both directions agree; anything else shows the address.
  */
 import { useSyncExternalStore } from "react";
-import { createPublicClient, http, parseAbi, type Hex } from "viem";
-import { baseSepolia, mainnet, sepolia } from "viem/chains";
-import { normalize } from "viem/ens";
+import type { Hex, PublicClient } from "viem";
+// viem loads on demand (dynamic import below), keeping it out of the first paint.
 
 const AGENT_REGISTRY = { chainId: 84532, address: "0x8063564c4d1d4a69a246db493e0f43473bb4a96a" as Hex };
 const ENS_NETWORKS = {
-  1: { label: "Ethereum", chain: mainnet, rpc: "https://ethereum-rpc.publicnode.com" },
-  11155111: { label: "Sepolia · ENSv2", chain: sepolia, rpc: "https://ethereum-sepolia-rpc.publicnode.com" },
+  1: { label: "Ethereum", rpc: "https://ethereum-rpc.publicnode.com" },
+  11155111: { label: "Sepolia (ENSv2)", rpc: "https://ethereum-sepolia-rpc.publicnode.com" },
 } as const;
 type EnsNet = keyof typeof ENS_NETWORKS;
 
-const regAbi = parseAbi([
-  "function nextAgentId() view returns (uint256)",
-  "function tokenURI(uint256) view returns (string)",
-  "function getAgentWallet(uint256) view returns (address)",
-]);
+const regAbi = [
+  { type: "function", name: "nextAgentId", inputs: [], outputs: [{ type: "uint256" }], stateMutability: "view" },
+  { type: "function", name: "tokenURI", inputs: [{ type: "uint256" }], outputs: [{ type: "string" }], stateMutability: "view" },
+  { type: "function", name: "getAgentWallet", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }], stateMutability: "view" },
+] as const;
 
 /** ERC-7930 interoperable address (EVM form) — the registry key ENSIP-25 uses. */
 function erc7930(chainId: number, address: string): string {
@@ -65,13 +64,14 @@ function decodeDataUri(uri: string): RegFile | null {
   return null;
 }
 
-const ensClients = new Map<number, ReturnType<typeof createPublicClient>>();
-function ensClient(id: EnsNet) {
-  if (!ensClients.has(id)) ensClients.set(id, createPublicClient({ chain: ENS_NETWORKS[id].chain, transport: http(ENS_NETWORKS[id].rpc) }));
-  return ensClients.get(id)!;
-}
-
 async function discover(): Promise<AgentIdentity[]> {
+  const [{ createPublicClient, http }, { baseSepolia, mainnet, sepolia }, { normalize }] = await Promise.all([import("viem"), import("viem/chains"), import("viem/ens")]);
+  const chains = { 1: mainnet, 11155111: sepolia } as const;
+  const ensClients = new Map<number, PublicClient>();
+  const ensClient = (id: EnsNet) => {
+    if (!ensClients.has(id)) ensClients.set(id, createPublicClient({ chain: chains[id], transport: http(ENS_NETWORKS[id].rpc) }) as PublicClient);
+    return ensClients.get(id)!;
+  };
   const sepoliaBase = createPublicClient({ chain: baseSepolia, transport: http(), batch: { multicall: true } });
   const reg = { address: AGENT_REGISTRY.address, abi: regAbi } as const;
   const next = Number(await sepoliaBase.readContract({ ...reg, functionName: "nextAgentId" }));

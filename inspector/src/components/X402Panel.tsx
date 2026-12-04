@@ -94,7 +94,7 @@ export function X402Panel() {
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
-            className="ml-auto shrink-0 rounded bg-zinc-800 px-2 py-1 text-[10px] uppercase tracking-wider text-zinc-300 hover:bg-zinc-700"
+            className="ml-auto shrink-0 rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-700"
           >
             {copied ? "copied" : "copy"}
           </button>
@@ -106,7 +106,7 @@ export function X402Panel() {
             disabled={busy}
             className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-black hover:bg-cyan-400 disabled:opacity-50"
           >
-            {busy ? "buying… (≈6 s, real transactions)" : "▶ live purchase with the stock x402 client"}
+            {busy ? "buying… (≈6 s, real transactions)" : "Buy from the agent with a stock x402 client"}
           </button>
           <button
             onClick={() => go(true)}

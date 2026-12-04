@@ -76,11 +76,9 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-          the escrow is permissionless — try to rob it
-        </p>
+        <p className="text-[15px] font-semibold text-zinc-50">Anyone can call this escrow. Try to take the money.</p>
         <div className="mt-3 flex items-end gap-3">
-          <span className="font-mono text-6xl font-bold text-emerald-300 tabular-nums">
+          <span className="text-6xl font-semibold text-held tabular-nums">
             {status?.escrowBalance ?? "—"}
           </span>
           <span className="mb-2 text-sm text-zinc-500">USDC held right now</span>
@@ -100,9 +98,9 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
             <button
               onClick={steal}
               disabled={busy}
-              className="mt-3 w-full rounded-lg bg-rose-600 px-4 py-3 text-sm font-bold uppercase tracking-wide text-white transition hover:bg-rose-500 disabled:opacity-50"
+              className="mt-3 w-full rounded-lg bg-refused px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
             >
-              {busy ? "submitting forged evidence…" : "try to steal the escrow"}
+              {busy ? "Submitting a forged proof…" : "Submit a forged proof"}
             </button>
             <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
               submits a forged withdrawal from the designated attacker
@@ -178,9 +176,7 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
 
       {history.length > 1 && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            this session's attempts
-          </p>
+          <p className="text-[13px] font-medium text-zinc-300">Your attempts this session</p>
           <ul className="mt-2 space-y-1 font-mono text-xs text-zinc-400">
             {history.map((h, i) => (
               <li key={i}>

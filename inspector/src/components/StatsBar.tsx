@@ -3,23 +3,22 @@ import { fmt6 } from "../format";
 
 export function StatsBar({ stats }: { stats: Stats | null }) {
   if (!stats) return null;
+  const cells: [string, string][] = [
+    ["Tasks", stats.tasks_total.toLocaleString()],
+    ["Paid", (stats.by_state["Captured"] ?? 0).toLocaleString()],
+    ["Returned", (stats.by_state["Reclaimed"] ?? 0).toLocaleString()],
+    ["Proofs submitted", stats.attempts_total.toLocaleString()],
+    ["Paid out", fmt6(stats.captures_payout_sum)],
+    ["Protocol fees", fmt6(stats.fees_sum)],
+  ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      <Cell k="tasks" v={stats.tasks_total.toLocaleString()} />
-      <Cell k="captured" v={(stats.by_state["Captured"] ?? 0).toLocaleString()} />
-      <Cell k="reclaimed" v={(stats.by_state["Reclaimed"] ?? 0).toLocaleString()} />
-      <Cell k="attempts" v={stats.attempts_total.toLocaleString()} />
-      <Cell k="payouts Σ" v={fmt6(stats.captures_payout_sum)} />
-      <Cell k="fees Σ" v={fmt6(stats.fees_sum)} />
-    </div>
-  );
-}
-
-function Cell({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2">
-      <div className="text-[10px] tracking-widest text-zinc-500 uppercase">{k}</div>
-      <div className="font-mono text-sm text-zinc-100">{v}</div>
-    </div>
+    <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-800 sm:grid-cols-3 xl:grid-cols-6" style={{ gap: 1 }}>
+      {cells.map(([k, v]) => (
+        <div key={k} className="bg-zinc-900 px-4 py-3">
+          <dd className="text-[17px] font-semibold tabular-nums text-zinc-50">{v}</dd>
+          <dt className="mt-0.5 text-xs text-zinc-400">{k}</dt>
+        </div>
+      ))}
+    </dl>
   );
 }
