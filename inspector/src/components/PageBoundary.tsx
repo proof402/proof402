@@ -16,7 +16,11 @@ export class PageBoundary extends Component<{ children: ReactNode; resetKey: str
 
   componentDidCatch(error: Error) {
     const chunk = /dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(error.message);
-    if (chunk && !sessionStorage.getItem(RELOAD_KEY)) {
+    // Time-based guard: at most one automatic reload per 30 s. It is never cleared on
+    // render (a Suspense fallback renders cleanly before a chunk fails, which would
+    // reset a flag and loop on a flaky connection).
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+    if (chunk && Date.now() - last > 30_000) {
       sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
       window.location.reload();
     }
@@ -27,10 +31,7 @@ export class PageBoundary extends Component<{ children: ReactNode; resetKey: str
   }
 
   render() {
-    if (!this.state.error) {
-      sessionStorage.removeItem(RELOAD_KEY);
-      return this.props.children;
-    }
+    if (!this.state.error) return this.props.children;
     return (
       <div role="alert" className="rounded-2xl border border-refused/30 bg-refused/10 px-5 py-4 text-sm text-zinc-200">
         <p className="font-medium">This page failed to load.</p>

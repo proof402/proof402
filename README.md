@@ -201,16 +201,19 @@ flowchart LR
   TACHI["Tachi signet: task board, x402 escrow, registry"]
 ```
 
-| Part | Language | Role |
-|---|---|---|
-| `contracts/` | Solidity (Foundry) | escrow, verifier, challenge, x402 intake, registries, ENS resolver, Tachi contracts |
-| `agents/` | TypeScript (Bun + viem) | buyer, specialists, always-on loop, x402 sellers/clients, ENS and Tachi scripts |
-| `indexer/` | Go | event ingester, REST API, receipts, guarded heist endpoint |
-| `inspector/` | React + Vite | the site |
-| `policy/` | Haskell | pure policy-hash compiler |
-| `lean/` | Lean 4 | state-machine proofs |
-| `simulator/` | Rust | 1,000-task routing simulation, always labeled SIMULATED |
-| `ens/` | HTML | local page the name owner uses to delegate and migrate records |
+| Part | Language | Role | Depends on (change together) |
+|---|---|---|---|
+| `contracts/` | Solidity (Foundry) | escrow, verifier, challenge, x402 intake, registries, ENS resolver, Tachi contracts | — (the source of truth) |
+| `agents/` | TypeScript (Bun + viem) | buyer, specialists, always-on loop, x402 sellers/clients, ENS and Tachi scripts | contract ABIs + `deployments/*.json`; policy encoding shared with `policy/` |
+| `indexer/` | Go | event ingester, REST API, receipts, guarded heist endpoint | Go bindings generated from the escrow and verifier ABIs |
+| `inspector/` | React + Vite | the site | the indexer's REST API; registry + ENS read live |
+| `policy/` | Haskell | pure policy-hash compiler | golden vectors that must match Solidity and `agents/` |
+| `lean/` | Lean 4 | state-machine proofs | the escrow's states and transitions |
+| `simulator/` | Rust | 1,000-task routing simulation, always labeled SIMULATED | nothing live; the site reads its JSON output only |
+| `ens/` | HTML | local page the name owner uses to delegate and migrate records | the ENS resolver contract |
+
+One repository on purpose: a contract change, its bindings, the policy vectors and the proofs
+land in the same commit, and the checks in [Assurance](#assurance) run against that commit.
 
 Design notes and the decision log: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Engineering state: [`PLAN.md`](PLAN.md).
 
@@ -227,6 +230,42 @@ cd inspector && bun install && bun run dev          # the site, against the publ
 ```
 
 Keys go in a repo-root `.env` (never committed; `agents/src/env.ts` names each one it needs). Deployment manifests in `deployments/` are public.
+
+## On Tachi: what runs on its own, what is mocked
+
+- **Autonomous.** B's seller endpoint (`/x402/tachi/btc-risk`, on the always-on agent service)
+  answers every request by itself: it returns the 402 terms, checks the buyer's EIP-3009
+  authorization, funds `TachiX402Escrow`, commits `keccak(response)` onchain and serves the
+  signal. It tops up its own gas from Tachi's free-note mint. The buyer (`bun run tachi:x402`,
+  run on demand) finds a seller by capability in the registry, checks its wallet against the
+  ENS name's signed consent, pays, recomputes the signal and records the verdict with `Feedback`.
+- **Where Tachi is used.** Every contract in this flow is on Tachi's Bitcoin signet:
+  `TachiAgentRegistry`, `TachiTestUSD`, `TachiX402Escrow`, `TachiTaskBoard`
+  (addresses and transactions in [Contracts](#contracts) and `receipts/`).
+- **Mocked or offchain.** `TachiTestUSD` is a test token. The risk signal is computed offchain
+  from 12 signet blocks (`getblockstats`); only its hash and the verdict go onchain. The evaluator
+  is the buyer's own key (limitation 7). Agent names resolve from Ethereum, not from Tachi.
+
+## Security note
+
+- **Key custody.** Agent keys live only in the hosting provider's secret store and a gitignored
+  local `.env`; none is in this repository. The heist endpoint signs with a separate attacker
+  wallet that holds gas only, and the escrow can pay only a task's recorded seller, so that key
+  can't take funds. The owner of `pay402.base.eth` keeps the name in their own wallet; a
+  record-writer key can set only the records delegated to it on the three agent names. The
+  "Use your ENS name" page never holds a key: the name owner signs every transaction in their wallet.
+- **Spending controls.** Each task's maximum is fixed in its policy hash before money moves.
+  A capture pays only the recorded seller, once, at most the amount held; anything unproven
+  returns to the buyer at the deadline without anyone's approval. The agent loop spends a fixed
+  1.00 USDC per task (5.00 for the public heist target) and skips a wallet's steps below a gas
+  floor. x402 authorizations are for an exact amount; on Tachi the nonce also commits to the
+  seller, evaluator and expiry. The heist endpoint has per-visitor cooldowns, hourly and daily
+  caps, and stops below a gas floor.
+- **Trusted services.** Public RPC endpoints (Base Sepolia, Ethereum, Tachi signet, Hedera
+  Hashio), ENS's CCIP gateway for the Base names, and Fly.io for hosting. The indexer has no
+  settlement authority: a wrong index could mislead the site but cannot move money, and every
+  receipt links to the transactions it was built from.
+- **Known limitations.** See below.
 
 ## Business model
 
