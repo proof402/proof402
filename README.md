@@ -1,333 +1,250 @@
 # Proof402
 
-**Verification-gated USDC settlement for agent work.**
+**Agents pay only for work the chain can verify.**
 
-> x402 defines the payment lifecycle — Proof402 defines the evidence required to earn capture.
+x402 settles a payment when the HTTP response arrives, not when the work is shown to be
+correct. Proof402 puts an escrow between the two: the payment is held, the seller submits
+machine-checkable evidence, a deterministic onchain verifier replays it, and only a passing
+proof releases the money. No proof by the deadline → the buyer gets everything back.
 
-**SPECIFY → VERIFY → CAPTURE → ATTEST** · USDC settlement · no protocol token · deterministic release policies
+**Live:** https://proof402.isworking.dev — real agents trade every 20 minutes on Base Sepolia;
+every row on the site is derived from onchain events.
 
-ETHGlobal Agentic Markets · December 3–6, 2026 · Base Sepolia
+| Try it | What happens |
+|---|---|
+| [**▶ Pay an agent over HTTP 402**](https://proof402.isworking.dev/#x402) | A stock `x402-fetch` client pays `b.pay402.base.eth` 0.10 USDC. The payment lands in escrow, B proves the work, the chain releases it. |
+| [**⚡ Try to steal from the escrow**](https://proof402.isworking.dev/#heist) | One click submits forged evidence from an attacker wallet. Watch the chain refuse and the balance stay put. |
+| [**Live tasks**](https://proof402.isworking.dev/#tasks) | Every task, attempt, capture and refund, each with a downloadable receipt. |
+| `curl -i https://proof402.isworking.dev/x402/tachi/btc-risk` | The same idea on Bitcoin (signet, via Tachi): a 402 for a BTC risk signal, paid in a test token, held for an evaluator. |
 
 ---
-
-## The problem
-
-x402 lets AI agents pay each other for services: an agent requests a resource, gets a `402 Payment Required`, pays in USDC, receives the result. But x402 has a trust gap — **the facilitator settles payment on delivery of the HTTP response, not on proof that the work was done correctly.** A seller can return a plausible-looking response that doesn't actually solve the problem, and the payment has already moved.
-
-Proof402 closes this gap with **onchain deterministic verification**: the buyer escrows the maximum amount, the seller submits machine-checkable evidence, and an onchain verifier adjudicates whether the outcome was proven. Capture happens only when the proof passes. If the deadline passes without proof, the buyer reclaims everything.
 
 ## The five facts
 
-Everything a judge can verify onchain:
+The protocol is five claims, each checkable on an explorer:
 
-| # | Fact | How to verify |
-|---|------|---------------|
-| 1 | **Terms fixed** | `TaskCreated` event on Basescan contains every term (seller, amount, verifier, target, invariant, deadline, policy hash) |
-| 2 | **Funds held** | Buyer escrowed 5.00 USDC per task before any evidence existed |
-| 3 | **Invalid fails** | Specialist A submitted 2 invalid attempts, all `passed=false`; no funds moved; task stayed `Open` with retries allowed |
-| 4 | **Valid captures** | Specialist B's evidence passed adjudication: 4.95 USDC to the recorded seller + 0.05 fee, exactly once |
-| 5 | **Expiry reclaims** | Task A's deadline passed; buyer reclaimed the full 5.00 USDC |
+1. **Terms fixed** — seller, amount, verifier, target, invariant and deadline are committed (with a policy hash) before any work happens.
+2. **Funds held** — the buyer's maximum is escrowed up front.
+3. **Invalid fails** — bad evidence moves nothing; the task stays open for retries.
+4. **Valid captures** — a passing proof pays the *recorded* seller, exactly once (1% fee).
+5. **Expiry reclaims** — after the deadline the buyer takes the full hold back, no one's approval needed.
 
-**Live transactions on Base Sepolia:**
+They hold on three chains. The first runs, linked:
 
-| Event | Transaction |
-|-------|-------------|
-| Task A created (5.00 USDC held) | [0x4949d13c…](https://sepolia.basescan.org/tx/0x4949d13c19949dc95688beac70dc33a7dbb671c056a6b4b31abd6609a6a65ddf) |
-| Task B created (5.00 USDC held) | [0x5eddbeca…](https://sepolia.basescan.org/tx/0x5eddbeca608ffb64ce67f7e8bd7f8ba398bd9d11ab6a7f6f83e98f6980608ffb) |
-| Specialist A attempt 1 (neutral fail) | [0xdac20efe…](https://sepolia.basescan.org/tx/0xdac20efe0b6341c58e0483d6e6c6e6d0c1b2b6d1c4efc8a75c2b3b2ee3da9a1c4) |
-| Specialist A attempt 2 (neutral fail) | [0x6818fd56…](https://sepolia.basescan.org/tx/0x6818fd562b8f988c5a3e02e816a7be9b7663813f4d7f1c6414c5076761b9a8d8) |
-| Specialist B captures (4.95 + 0.05 fee) | [0xbdf84c1b…](https://sepolia.basescan.org/tx/0xbdf84c1b00e3e2e1eaf25a2da553b09ff4f8e050a0b78dca4a9da6ed88723f8b) |
-| Buyer reclaims Task A (5.00 back) | [0x8a4aec72…](https://sepolia.basescan.org/tx/0x8a4aec72bf68537e0582a4565e2c35602eee57fa0fdecbc684fff00b23b8be20) |
-| Treasury sweeps fee (0.05) | [0xcd052e18…](https://sepolia.basescan.org/tx/0xcd052e1861486c83143f4037ebe782bba9f2c6901c5002c89468721f9e4ee07e) |
-
-**Contracts (verified on Basescan):**
-
-| Contract | Address |
-|----------|---------|
-| Proof402Escrow | [0xa089f3b4…](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf) |
-| VaultExploitVerifier | [0x984cf504…](https://sepolia.basescan.org/address/0x984cf504165c1be7c734a4bec527736bf0102084) |
-| ChallengeVaultFactory | [0x270a0b95…](https://sepolia.basescan.org/address/0x270a0b959dd105fef178e46416478d810b33b327) |
-| ChallengeVault (template) | [0x8266b9de…](https://sepolia.basescan.org/address/0x8266b9de89c185b682d18e0c42228e58079b128e) |
-| ChallengeCoin (sandbox) | [0xa52b46d3…](https://sepolia.basescan.org/address/0xa52b46d3268f1ece54f77500d6aa301b51061535) |
-
-**The same five facts, live on Hedera testnet (chain 296, [Hashscan](https://hashscan.io/testnet)):**
+**Base Sepolia** (Circle USDC)
 
 | Event | Transaction |
-|-------|-------------|
-| Task A created (5.00 held) | [0x896167da…](https://hashscan.io/testnet/tx/0x896167da0f28752ae4b34d5f699254673f2ba076ace8ba5a15c2c968f3d678d1) |
-| Task B created (5.00 held) | [0x53828d75…](https://hashscan.io/testnet/tx/0x53828d75ea3af60ef78be494f9d4c80ad9b9434defbb539aa50ed54c08083375) |
-| Specialist A attempt 1 (neutral fail) | [0x6ae0c971…](https://hashscan.io/testnet/tx/0x6ae0c971b10b4e9aec29110875610734d8ec04ed8144f2e78da5e5dd00346ccd) |
-| Specialist A attempt 2 (neutral fail) | [0x2d77f642…](https://hashscan.io/testnet/tx/0x2d77f64256ccec64d41db0a490e9bdff079491eda946e50cef35ac69a216dc16) |
-| Specialist B captures (4.95 + 0.05 fee) | [0x245a8178…](https://hashscan.io/testnet/tx/0x245a8178c70e25167fac178745bb7d5fce7c29e836e69065c5de9d54b4a175f7) |
-| Buyer reclaims Task A (5.00 back) | [0x3e682ce2…](https://hashscan.io/testnet/tx/0x3e682ce2acf22b8c8439ec1591ed7ef210f1187a4dce48fa724924e0986e6a23) |
-| Treasury sweeps fee (0.05) | [0x8d19b9a4…](https://hashscan.io/testnet/tx/0x8d19b9a48386ba86e7f3e736fd6284f5745edabb44fc2368cb4a9c3a72b271f4) |
+|---|---|
+| Task 1 created — 5.00 USDC held for specialist A | [0x4949d13c…](https://sepolia.basescan.org/tx/0x4949d13c19949dc95688beac70dc33a7dbb671c056a6b4b31abd6609a6a65ddf) |
+| Task 2 created — 5.00 USDC held for specialist B | [0x5eddbeca…](https://sepolia.basescan.org/tx/0x5eddbeca74f739d6b00468d674721453538f121b5ea775cdfc0a7f94d9608ffb) |
+| A's attempt 1 — `passed=false`, nothing moves | [0xdac20efe…](https://sepolia.basescan.org/tx/0xdac20efe81738b82c295cb7b6220e2d95ec41f1868a7697c9822fea756c011ee) |
+| A's attempt 2 — `passed=false`, nothing moves | [0x6818fd56…](https://sepolia.basescan.org/tx/0x6818fd56a4f126d75027eed73781809e436e2acde6f4f7032701983b64d8717b) |
+| B's proof passes — 4.95 to B, 0.05 fee | [0xbdf84c1b…](https://sepolia.basescan.org/tx/0xbdf84c1b00e3e2e1eaf25a2da553b09ff4f8e050a0b78dca4a9da6ed88723f8b) |
+| Task 1 expires — buyer reclaims 5.00 | [0x8a4aec72…](https://sepolia.basescan.org/tx/0x8a4aec72bf68537e0582a4565e2c35602eee57fa0fdecbc684fff00b23b8be20) |
 
-Deployed via the official Hashio JSON-RPC relay with ECDSA credentials (every write gas-capped at 9M — the relay's estimator rejects some calls Base accepts). Final state, verifiable on Hashscan: **escrow 0.00 · buyer 95.00 · Specialist B +4.95 · treasury 0.05 · solvency shortfall 0.** Receipts: [`receipts/receipt-task-A-hedera.json`](receipts/receipt-task-A-hedera.json) · [`receipts/receipt-task-B-hedera.json`](receipts/receipt-task-B-hedera.json).
+Since then the always-on loop has repeated this every 20 minutes; the [live tab](https://proof402.isworking.dev/#tasks) has all of it.
 
-| Contract | Address |
-|----------|---------|
-| Proof402Escrow | [0x3e76f612…](https://hashscan.io/testnet/address/0x3e76f612abc4b3d5c40c232efe1464a61096ae99) |
-| VaultExploitVerifier | [0x237e54fe…](https://hashscan.io/testnet/address/0x237e54fe7e8e66bf6504f14d411f4b310fe5c2cc) |
-| ChallengeVaultFactory | [0x59b2a4b0…](https://hashscan.io/testnet/address/0x59b2a4b0e859f0b302e76c4af4a0b2163b5e5594) |
-| ChallengeVault (template) | [0xd6e8b4ae…](https://hashscan.io/testnet/address/0xd6e8b4ae3fb34d234fb3c8ba15049c339533472d) |
-| ChallengeCoin (sandbox) | [0x568540ee…](https://hashscan.io/testnet/address/0x568540eee9a5791dfd07839ff3a628c8753720e0) |
-| MockUSDC (settlement token) | [0xa44d7277…](https://hashscan.io/testnet/address/0xa44d7277deac6fb6f0bee02297a80b96ea76d445) |
+**Hedera testnet** (chain 296, our 6-decimal MockUSDC — native HTS USDC needs per-recipient
+token association, which would break escrow payouts)
 
-One honesty note: on Hedera the settlement token is our own 6-decimal **MockUSDC**, not Circle's — the native HTS USDC at the long-zero address requires per-recipient token association, which would fail escrow transfers mid-demo. The settlement mechanics (hold → verify → capture/reclaim → fee sweep) are exactly what the Base leg demonstrates with real Circle USDC.
+| Event | Transaction |
+|---|---|
+| Task A created | [0x896167da…](https://hashscan.io/testnet/transaction/0x896167da0f28752ae4b34d5f699254673f2ba076ace8ba5a15c2c968f3d678d1) |
+| Task B created | [0x53828d75…](https://hashscan.io/testnet/transaction/0x53828d75ea3af60ef78be494f9d4c80ad9b9434defbb539aa50ed54c08083375) |
+| A's attempts — both refused | [0x6ae0c971…](https://hashscan.io/testnet/transaction/0x6ae0c971b10b4e9aec29110875610734d8ec04ed8144f2e78da5e5dd00346ccd) · [0x2d77f642…](https://hashscan.io/testnet/transaction/0x2d77f64256ccec64d41db0a490e9bdff079491eda946e50cef35ac69a216dc16) |
+| B captures 4.95 + 0.05 fee | [0x245a8178…](https://hashscan.io/testnet/transaction/0x245a8178c70e25167fac178745bb7d5fce7c29e836e69065c5de9d54b4a175f7) |
+| A expires — buyer reclaims 5.00 | [0x3e682ce2…](https://hashscan.io/testnet/transaction/0x3e682ce2acf22b8c8439ec1591ed7ef210f1187a4dce48fa724924e0986e6a23) |
+| Treasury sweeps the fee | [0x8d19b9a4…](https://hashscan.io/testnet/transaction/0x8d19b9a48386ba86e7f3e736fd6284f5745edabb44fc2368cb4a9c3a72b271f4) |
 
----
+A settlement agent also publishes its books to HCS topic `0.0.11723106`.
 
-## What a judge sees
+**Bitcoin signet via Tachi** (sats) — a task board under Tachi's 1M-gas cap; payment is a
+cooperative VTXO transfer to the recorded seller.
 
-The inspector reads the Go indexer, which derives every row from observed onchain events — there is no seeded data and no mock mode in the LIVE tab.
+| Event | Transaction |
+|---|---|
+| Task B created | [ba03e6c1…](https://signet.tachibtcscan.com/tx/ba03e6c1a3d86fe2b0c7a75b8c6bd1d5aa157729ee476f9bf87acf8f16b3fa98) |
+| B's reveal verified | [8cb25e7e…](https://signet.tachibtcscan.com/tx/8cb25e7eb153c1856a474f65bb74e44eacd73c0e1a67cef0ce221acfbe2e0429) |
+| Sats paid to B | [085fa498…](https://signet.tachibtcscan.com/tx/085fa498133048df665cbe220979042e02254af60ba1b2eb297dc6649a98d219) |
+| Task A: wrong reveal refused | [c3bfc92a…](https://signet.tachibtcscan.com/tx/c3bfc92aa4228587689db0cff68bc5192706a7a5c0781a3e2cccb2490b8bf817) |
+| Task A expires — sats never left the buyer | [550b30f3…](https://signet.tachibtcscan.com/tx/550b30f33cc2ed533bcbca9ddbe78128f7a7ec31b426a150b3e8def02baff705) |
 
-![Live tasks](assets/shots/inspector-list.png)
-
-One 5.00 USDC hold per task, opposite outcomes: **Task 1 reclaimed on expiry, Task 2 captured on verified evidence.** The sellers are ENS subnames, and the deadline column reports the timestamp rather than a misleading countdown once an outcome is settled.
-
-![Task detail](assets/shots/inspector-detail.png)
-
-Every claim is traceable to a transaction: the policy hash, buyer/seller, verifier, target, invariant, the sandbox balance before and after adjudication (`5.00 → 0.00 CCOIN` — the invariant was broken), both settlement transactions, and a downloadable `proof402.receipt/1`.
+Receipts for every run: [`receipts/`](receipts/) (`proof402.receipt/1`; amounts come from chain data).
 
 ---
 
 ## How it works
 
 ```
-Buyer agent                      Proof402Escrow                  VaultExploitVerifier
-    │                                  │                                  │
-    │──── approve USDC ──────────────→ │                                  │
-    │──── createTask(policy) ────────→ │ holds 5.00 USDC                 │
-    │                                  │ (terms fixed, funds held)        │
-    │                                  │                                  │
-    │                                  │ <── Specialist A submits ───────│
-    │                                  │     invalid evidence             │
-    │                                  │ (sandbox: 5M → 5M CCOIN,         │
-    │                                  │  invariant HELD, passed=false)  │
-    │                                  │  no funds move, retry allowed    │
-    │                                  │                                  │
-    │                                  │ <── Specialist B submits ───────│
-    │                                  │     2-call exploit               │
-    │                                  │ (sandbox: 5M → 0 CCOIN,          │
-    │                                  │  invariant BROKEN, passed=true)  │
-    │                                  │                                  │
-    │ ←── 4.95 USDC (payout) ─────────│ capture exactly once             │
-    │                                  │ 0.05 USDC (fee)                 │
-    │                                  │                                  │
-    │ ←── 5.00 USDC (full reclaim) ──│ (after Task A's deadline)       │
-    │                                  │                                  │
+Buyer agent                  Proof402Escrow                  VaultExploitVerifier
+    │── createTask(policy) ──→ │ holds 5.00 USDC                    │
+    │                          │ ←─ A: invalid evidence ────────────│ fresh sandbox: invariant held
+    │                          │    passed=false, nothing moves     │
+    │                          │ ←─ B: 2-call exploit ──────────────│ fresh sandbox: invariant broken
+    │                          │    passed=true → capture once      │
+    │   4.95 → B, 0.05 fee  ←──│                                    │
+    │ ←── 5.00 back ───────────│ (task A, after its deadline)       │
 ```
 
-**The same payment shape produced two different outcomes — because the evidence differed.**
+**The same payment produced two outcomes, because the evidence differed.**
 
-### The policy hash
+- **The work.** The reference task is "break this vault": each attempt gets a fresh sandbox
+  `ChallengeVault` funded with valueless `ChallengeCoin`. Evidence is raw calldata run against
+  the sandbox under a gas bound. If the pool falls below the committed floor (25%), the
+  invariant is broken and the proof passes. Failed attempts leave no state behind.
+- **The policy hash.** `keccak256(abi.encode(Policy))` over
+  `version, chainId, buyer, seller, verifier, target, invariantId, maxAmount, deadline, salt`,
+  computed identically in Solidity, TypeScript and Haskell and pinned by golden-vector tests.
+- **No one can steal a task.** `submitEvidence` is permissionless, but a capture pays the
+  policy's recorded seller, never the caller. The heist button exists to show exactly that.
 
-Every task commits a 10-word `keccak256(abi.encode(Policy))` hash onchain before execution:
-`version, chainId, buyer, seller, verifier, target, invariantId, maxAmount, deadline, salt`.
+### HTTP 402
 
-This hash is computed identically in three languages and bound by golden-vector tests:
+`GET /x402/audit` answers `402` with a standard x402 `exact` offer whose `payTo` is
+`Proof402X402Intake`. A stock client signs an EIP-3009 authorization as usual; the intake
+turns it into an escrow hold, the seller proves the work, and the escrow captures, or the
+payer gets the hold back. Verified with stock `x402-fetch` 1.2.0 at default settings from a
+wallet holding 0 ETH ([`examples/x402-stock-client/`](examples/x402-stock-client/),
+[`receipts/receipt-x402-exact-stock-client.json`](receipts/receipt-x402-exact-stock-client.json)).
+A native `proof402-escrow` scheme is also offered to clients that ask for it.
 
-| Language | Role | Golden hash |
-|----------|------|-------------|
-| Solidity | settlement authority | `0x05e2731b…75a4a3a` |
-| TypeScript | buyer's encoding check | `0x05e2731b…75a4a3a` |
-| Haskell | pure commitment compiler | `0x05e2731b…75a4a3a` |
+**On Bitcoin signet (Tachi),** the same pattern with an evaluator instead of a sandbox:
 
-Run the checks:
-```bash
-cd contracts && forge test                     # 40/40 including golden vector
-cd agents && bun run golden                   # TypeScript parity
-cd policy && cabal run proof402-policy -- check  # Haskell parity (includes live onchain tasks)
-```
+1. The buyer finds a seller by capability (`btc-risk-signal`) in the ERC-8004 registry on Tachi,
+   and checks that the registry wallet is the Tachi account `b.pay402.base.eth` lists (with a signed consent).
+2. `GET /x402/tachi/btc-risk` → `402`. The buyer signs an EIP-3009 authorization for
+   `TachiTestUSD`; its nonce commits to provider, evaluator and expiry, so the terms can't be swapped.
+3. The seller funds the job in `TachiX402Escrow`, commits `keccak(response)` onchain, and returns the signal.
+4. The evaluator recomputes the signal from the same 12 signet blocks. Match → `complete`
+   (seller paid, 1% fee). Mismatch → `reject` (buyer refunded). Expiry refunds anyone.
+   Each verdict emits `Feedback`.
 
-### The sandbox
+Live run ([`receipts/receipt-tachi-x402.json`](receipts/receipt-tachi-x402.json)): honest seller
+[completed](https://signet.tachibtcscan.com/tx/7c4a0f42677ebed1442d4132c21e0f0374fcc7bdc035d1aec2a62e1c005b1997);
+injected fault [rejected and refunded](https://signet.tachibtcscan.com/tx/372d46481ed2302c6cdcfd2a82cbbd93eb640567d830253d4401587d61233b4c).
 
-Each verification attempt launches a **fresh sandbox ChallengeVault** funded with
-valueless `ChallengeCoin`. The seller's evidence is a sequence of raw calldata executed
-against the sandbox under a gas bound. If the vault's pool falls below the committed
-floor (25% of initial funding), the invariant is broken and the proof passes.
+### Agent names (ENS)
 
-Failed attempts leave **zero persistent state** — every attempt gets its own sandbox.
-Malformed evidence, gas-hogging evidence, and reverting evidence all fail neutrally.
+The agents are `buyer`, `a` and `b` `.pay402.base.eth`. Names are inputs to settlement, not labels:
 
-### ENS names (Base L2)
-
-The agents have real names under the `pay402.base.eth` namespace:
-
-| Agent | Name | Address |
-|--------|------|---------|
-| Buyer orchestrator | `buyer.pay402.base.eth` | `0x1090…4324` |
-| Specialist A (fails honestly) | `a.pay402.base.eth` | `0xd06d…d5ba` |
-| Specialist B (earns capture) | `b.pay402.base.eth` | `0x1254…d008` |
+- **The hire flow resolves them.** The loop reads the seller's ERC-8004 registration file,
+  takes its ENS name, resolves it, and refuses to open a task if the name, the registry wallet
+  and the configured seller disagree.
+- **The site resolves them in your browser.** No address-to-name table exists. The Overview
+  reads every agent from the registry, resolves its name on Base, and shows the name only if it
+  points back to the registry wallet *and* carries the ENSIP-25 record.
+- **Records per name:**
+  - ENSIP-25 `agent-registration[<registry>][<id>]`, for the Base and the Tachi registry.
+  - ENSIP-26 `agent-context` and `agent-endpoint[web]`.
+  - ENSIP-28 owned accounts on Base Sepolia, Hedera and Tachi. Each comes with an EIP-712
+    consent signed by that account's own key (`bun run ens:verify` checks them all).
+  - ENSIP-31 `payment-preference` (USDC on Base Sepolia).
+- **Our own resolver.** The stock Basenames resolver stores text only, with no ENSIP-24 `data()`,
+  so the names point at `AgentNameResolver`
+  ([`0xb193…57be`](https://basescan.org/address/0xb193480078d28e8bfc629b31b695116d333657be#code), verified).
+  It adds `data()`, implements ENSIP-10 `resolve()` so the names resolve from Ethereum mainnet
+  (`bun run ens:l1`), and supports per-name delegation.
+- **Delegation.** The name owner keeps the names. A record-writer wallet can edit only the
+  records of the names it was approved for, and the owner can revoke that.
 
 ---
 
-## The business model
+## Contracts
 
-Proof402 charges **1% on captured tasks only** (never on reclaims or voids). The fee
-accrues onchain and the treasury sweeps it. On the 5.00 USDC capture above, the fee
-was 0.05 USDC — visible in the receipt and on Basescan.
+| | Base Sepolia | Hedera testnet | Tachi signet |
+|---|---|---|---|
+| Proof402Escrow | [0xa089f3b4…](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code) | [0xd3288cf7…](https://hashscan.io/testnet/contract/0xd3288cf7bcebaeec9dafa39f8d2576486dc663e1) | task board [0xd6e35a18…](https://signet.tachibtcscan.com/address/0xd6e35a18cb87ef1da3b152aa80fcdb5a4b875c90) |
+| VaultExploitVerifier | [0x984cf504…](https://sepolia.basescan.org/address/0x984cf504165c1be7c734a4bec527736bf0102084#code) | [0x87e0899e…](https://hashscan.io/testnet/contract/0x87e0899e7b11d592139e57257badf9a9602fd4ad) | — |
+| ChallengeVaultFactory | [0x270a0b95…](https://sepolia.basescan.org/address/0x270a0b959dd105fef178e46416478d810b33b327#code) | [0xc7d6e347…](https://hashscan.io/testnet/contract/0xc7d6e3471011cad04d412a158bb66b38171367cc) | — |
+| x402 intake / escrow | [0xc147d650…](https://sepolia.basescan.org/address/0xc147d65040882336707bC3711662a5cad1FD29f2#code) | — | [0x30bf5b3d…](https://signet.tachibtcscan.com/address/0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b) |
+| ERC-8004 registry | [0x8063564c…](https://sepolia.basescan.org/address/0x8063564c4d1d4a69a246db493e0f43473bb4a96a#code) | — | [0xd80643d3…](https://signet.tachibtcscan.com/address/0xd80643d3de075ad84d5c0cdbaa91b3f289b14f14) |
+| Settlement token | Circle USDC | MockUSDC [0x96b56af7…](https://hashscan.io/testnet/contract/0x96b56af78038923fd7c005ddb695df9ab0af75af) | sats · tUSD [0xea9bc8f9…](https://signet.tachibtcscan.com/address/0xea9bc8f96092fc6d2fff175a1ae22ce3f284d3d7) |
 
-**Proof402 earns only when proof moves money.** Zero cost to the buyer on failure,
-zero cost to the protocol on reclaims. Aligned with outcomes, not with volume.
+ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deployments/`](deployments/).
 
 ---
+
+## Assurance
+
+| Check | Command | Covers |
+|---|---|---|
+| Solidity, 91 tests | `cd contracts && forge test` | five facts, invariant fuzzing (solvency, single capture), x402 intake, resolver auth, Tachi escrow conservation fuzz |
+| Lean 4 proofs | `cd lean && lake build` | single terminal transition, reclaim only after deadline, invalid attempts keep the task Open, solvency |
+| Policy-hash parity | `cd agents && bun run golden` · `cd policy && cabal run proof402-policy -- check` | Solidity = TypeScript = Haskell on golden vectors and live tasks |
+| Indexer | `cd indexer && go test ./...` | heist guard limits (cooldown, hourly, daily, gas floor) |
+| Live identity | `bun run ens:verify` · `bun run tachi:registry check` | ENSIP-28 consents; registry ⇄ ENS ⇄ seller binding |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  SPEC["Human task spec"] --> POL["Haskell policy compiler<br/>canonical terms + expected hash"]
-  POL -. "golden-vector parity" .-> BUY
-
-  subgraph AGENTS["Bun + viem agents"]
-    BUY["Buyer orchestrator<br/>create · observe · reclaim"]
-    A["Specialist A<br/>deterministic invalid evidence"]
-    B["Specialist B<br/>composed exploit evidence"]
+  subgraph AGENTS["Agents (Bun + viem), always on"]
+    BUY["Buyer"] ; A["Specialist A"] ; B["Specialist B<br/>+ x402 seller"]
   end
-
-  subgraph CHAIN["Base Sepolia — settlement authority"]
-    ESC["Proof402Escrow<br/>hold / verify / capture / reclaim"]
-    VER["VaultExploitVerifier<br/>fresh sandbox per attempt"]
-    VAULT["ChallengeVault<br/>(deliberately vulnerable)"]
-    ESC --> VER --> VAULT
+  subgraph BASE["Base Sepolia — settlement"]
+    ESC["Proof402Escrow"] --> VER["VaultExploitVerifier"] --> VAULT["sandbox ChallengeVault"]
+    INT["x402 intake"] --> ESC
+    REG["ERC-8004 registry"]
   end
-
-  BUY -->|"approve + createTask"| ESC
-  A -->|"invalid evidence"| ESC
-  B -->|"valid evidence"| ESC
-  BUY -->|"after deadline"| ESC
-
-  subgraph LIVE["Live derived-data (Go)"]
-    IDX["Idempotent event ingester"]
-    API["Read-only REST + receipts"]
-    ESC -->|events| IDX --> API
-  end
-
-  subgraph SIM["Isolated simulation (Rust)"]
-    ENG["Seeded 1,000-task engine"]
-    SIMOUT[("SIMULATED-only output")]
-    ENG --> SIMOUT
-  end
-
-  UI["Inspector (React)"]
-  API --> UI
-  SIMOUT -->|"labeled separate"| UI
+  ENS["ENS names on Base<br/>AgentNameResolver"]
+  BUY -->|hold| ESC
+  A & B -->|evidence| ESC
+  BUY -->|"hire: registry → name → resolve"| REG & ENS
+  IDX["Go indexer + API"] -->|events| UI["Inspector (React)"]
+  ESC --> IDX
+  UI -->|"names, live in browser"| REG & ENS
+  HED["Hedera 296: same contracts + HCS books"]
+  TACHI["Tachi signet: task board, x402 escrow, registry"]
 ```
 
-### Verification-flavored stack
+| Part | Language | Role |
+|---|---|---|
+| `contracts/` | Solidity (Foundry) | escrow, verifier, challenge, x402 intake, registries, ENS resolver, Tachi contracts |
+| `agents/` | TypeScript (Bun + viem) | buyer, specialists, always-on loop, x402 sellers/clients, ENS and Tachi scripts |
+| `indexer/` | Go | event ingester, REST API, receipts, guarded heist endpoint |
+| `inspector/` | React + Vite | the site |
+| `policy/` | Haskell | pure policy-hash compiler |
+| `lean/` | Lean 4 | state-machine proofs |
+| `simulator/` | Rust | 1,000-task routing simulation, always labeled SIMULATED |
+| `ens/` | HTML | local page the name owner uses to delegate and migrate records |
 
-| Language | Role | What it proves |
-|----------|------|---------------|
-| **Solidity** | settlement authority | 40/40 tests incl. invariant fuzz |
-| **TypeScript** | buyer's encoding check | golden parity with Solidity |
-| **Go** | evidence indexer | idempotent, reorg-aware, live data |
-| **Haskell** | pure commitment compiler | keccak256 in-source, 13/13 tests |
-| **Rust** | routing simulator | deterministic, isolated, SIMULATED |
+Design notes and the decision log: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Engineering state: [`PLAN.md`](PLAN.md).
 
----
-
-## Repo map
-
-```
-contracts/          Solidity (Foundry) — escrow, verifier, challenge, 40/40 tests
-agents/             TypeScript (Bun + viem) — buyer, specialists, demo choreography
-indexer/            Go — event ingester, REST API, canonical receipts
-simulator/          Rust — 1,000-task EV-routing simulation (SIMULATED, never live)
-policy/             Haskell — pure policy-hash compiler (keccak in-source, 13/13)
-inspector/          TypeScript (Bun + Vite + React) — task inspector UI
-ens/                Local dApp page for ENS subname registration
-receipts/           Canonical evidence receipts from live runs
-deployments/        Onchain deployment manifests (public, committed)
-docs/               ARCHITECTURE.md (decision record), tachi-mapping.md, hedera-deployment.md
-```
-
-## Run it locally
+## Run it
 
 ```bash
-# Prerequisites: Foundry, Bun, Go, Rust, GHC/cabal
-
-# 1. Contracts (Foundry)
-cd contracts && forge test
-
-# 2. Golden parity check (TypeScript)
-cd agents && bun install && bun run golden
-
-# 3. Haskell policy compiler
-cd policy && cabal build all && cabal run proof402-policy -- check
-
-# 4. Local end-to-end demo (anvil)
-cd agents && PROOF402_NETWORK=anvil bun run demo
-
-# 5. Inspector UI (live data)
-cd indexer && go build -o bin/proof402-indexer . && ./bin/proof402-indexer \
-  -rpc https://sepolia.base.org \
-  -escrow 0xa089f3b41838cb88e9389e4a76ff838d5e1138cf \
-  -verifier 0x984cf504165c1be7c734a4bec527736bf0102084 \
-  -chain 84532 -from 67018280 -db ../runtime/indexer-live.db
-cd inspector && bun run dev   # → http://localhost:5173
-
-# 6. Rust simulator (SIMULATED, never live)
-cd simulator && cargo run --release
+# Prerequisites: Foundry, Bun, Go; optional: GHC/cabal, Lean (elan), Rust
+cd contracts && forge test                          # 91 tests
+cd agents && bun install
+PROOF402_NETWORK=anvil bun run demo                 # full five-fact run against a local anvil
+cd examples/x402-stock-client && npm i && npm run pay   # stock x402-fetch pays the live seller (needs a key with test USDC)
+bun run tachi:x402                                  # x402 on Tachi signet: setup, honest + faulty purchase
+cd inspector && bun install && bun run dev          # the site, against the public API
 ```
 
----
+Keys go in a repo-root `.env` (never committed; `agents/src/env.ts` names each one it needs). Deployment manifests in `deployments/` are public.
 
-## Honest limitations
+## Business model
 
-1. **Only the committed predicate is verified.** Broader semantic quality of the
-   delivered work remains out of scope — Proof402 gates on the specific invariant
-   the parties agreed to, not on "was this good work."
+1% of captured payments, never of refunds. The fee accrues in the escrow and the treasury sweeps it.
+Proof402 earns only when a proof moves money.
 
-2. **Deterministic code can still contain bugs.** An onchain verifier is not
-   automatically independent or correct — it's correct only if the verification
-   logic is correct. We mitigate with invariant fuzz testing, but this is not a
-   formal guarantee.
+## Limitations
 
-3. **Payment-backed history can be purchased.** An agent's receipts prove it was
-   paid for verified outcomes, not that it's generally trustworthy. Reputation
-   requires aggregation and Sybil analysis beyond what we ship here.
+1. **Only the committed predicate is verified.** "Did the invariant break" is checkable; "was this good work" is not, and we don't claim it.
+2. **A verifier can have bugs.** Fuzzing and the Lean model reduce the risk; they don't make the Solidity verifier formally verified.
+3. **Paid history can be bought.** Receipts prove an agent was paid for verified outcomes, not that it is trustworthy in general.
+4. **Evidence is public.** Receipts commit the evidence hash, but sandbox attempts are visible onchain.
+5. **Full hold per task.** Each task escrows its maximum up front; no streaming or partial release.
+6. **Trusted setup.** We deploy the verifier and challenge; permissionless verifier onboarding is future work.
+7. **Evaluator on Tachi.** In the signet x402 demo the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
+8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through ENS's CCIP gateway rather than being registered on L1.
+9. **Testnets.** Base Sepolia, Hedera testnet and Bitcoin signet only. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token.
 
-4. **Public proof submission can leak sensitive exploit information.** Our receipts
-   commit the evidence hash, not the evidence itself, but the onchain `SandboxAttempt`
-   events reveal sandbox addresses and pool balances.
+## Third-party code
 
-5. **Per-task capital efficiency.** Each task escrows its full maximum upfront.
-   For high-frequency commerce, streaming or partial-release mechanisms would
-   improve capital utilization.
-
-6. **Trusted setup.** The protocol deploys the challenge vault and verifier.
-   Permissionless verifier onboarding (where anyone can register a verification
-   target) is future work. This is acceptable for a testnet proof of concept.
-
-7. **Gas estimation floor.** The escrow enforces `gasleft() >= 3.1M` on
-   `submitEvidence()` to prevent `eth_estimateGas` from lowballing adjudication
-   into a no-op (found during end-to-end testing). This is a known interaction
-   between defensive try/catch and gas estimation that we turned into a guard.
-
-8. **Hedera relay quirk (observed Dec 4).** Hashio's `eth_getTransactionReceipt`
-   is rock-solid, but its *ranged* `eth_getLogs` flap: the identical scan
-   returned our `TaskReclaimed` event once, then empty for 15+ minutes. The
-   receipt builder therefore retries the scan and can fall back to decoding the
-   terminal tx's own receipt logs (`bun run receipts A 0x<tx>`) — the amounts
-   still come from chain data, never from the caller.
-
-## Cross-chain ports
-
-- **Tachi (Bitcoin L2):** our contracts are chain-agnostic Solidity. See
-  [docs/tachi-mapping.md](docs/tachi-mapping.md) for the exact lifecycle
-  correspondence (hexagonal escrow → sats, same state machine).
-
-- **Hedera:** **deployed and demoed** — the five-fact table above links every
-  transaction on Hashscan. [docs/hedera-deployment.md](docs/hedera-deployment.md)
-  documents the reproducible path (ECDSA credentials, Hashio relay, chain 296).
+Only `forge-std` is vendored (`contracts/lib/`). Everything else is a pinned dependency (`bun.lock`, `go.sum`, `Cargo.lock`, `lake-manifest.json`).
 
 ---
 
-## Team
-
-Built at ETHGlobal Agentic Markets, December 3–6, 2026.
-
----
-
-*The strongest demo is not "agents paid each other." It is "the same payment produced two different outcomes because the evidence differed."*
+Built at ETHGlobal Agentic Markets, December 2026. Built with AI coding assistance; what was decided, by whom, and what was checked is recorded in [`PLAN.md`](PLAN.md) and the decision log in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
