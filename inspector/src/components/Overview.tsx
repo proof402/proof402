@@ -212,8 +212,8 @@ const LEGS = [
     asset: "sats via Tachi",
     status: "five facts ✓",
     tone: "amber",
-    detail: "A task board and an ERC-8004 registry under Tachi's 1M-gas cap; the buyer checks the seller against the registry and its ENS name, then pays by cooperative VTXO transfer.",
-    link: { label: "payment on Tachi scan", href: "https://signet.tachibtcscan.com/tx/085fa498133048df665cbe220979042e02254af60ba1b2eb297dc6649a98d219" },
+    detail: "Under Tachi's 1M-gas cap: an ERC-8004 registry, x402 paid in a test ERC-20 and held for an evaluator who recomputes the work, and sats tasks settled by cooperative VTXO transfer.",
+    link: { label: "x402 verdict on Tachi scan", href: "https://signet.tachibtcscan.com/tx/7c4a0f42677ebed1442d4132c21e0f0374fcc7bdc035d1aec2a62e1c005b1997" },
   },
 ] as const;
 
