@@ -62,7 +62,7 @@ describe("arguments", () => {
 });
 
 // A local stand-in for the API, serving the captured answers (or altered ones).
-type Mode = "honest" | "tampered" | "unsigned" | "other-task" | "foreign-proofs";
+type Mode = "honest" | "tampered" | "unsigned" | "other-task" | "foreign-proofs" | "hostile";
 let mode: Mode = "honest";
 let server: ReturnType<typeof Bun.serve>;
 let api = "";
@@ -78,6 +78,7 @@ beforeAll(() => {
       let body = raw(`${pick}.json`);
       if (mode === "tampered" && pick === "task") body = tamper(body);
       if (mode === "other-task" && pick === "task") body = new TextEncoder().encode(new TextDecoder().decode(body).replace('"task_id":116', '"task_id":117'));
+      if (mode === "hostile" && pick === "task") body = new TextEncoder().encode(new TextDecoder().decode(body).replace('"state":"Captured"', '"state":"\\u001b]0;pwned\\u0007\\u001b[2J"'));
       if (mode === "foreign-proofs" && pick === "attempts") body = new TextEncoder().encode(new TextDecoder().decode(body).replace('"task_id":116', '"task_id":115'));
       const headers: Record<string, string> = { "content-type": "application/json" };
       if (mode !== "unsigned") headers["proof402-signature"] = text(`${pick}.sig`);
@@ -118,6 +119,21 @@ describe("fetching a task", () => {
   test("proofs belonging to another task are refused", async () => {
     mode = "foreign-proofs";
     await expect(fetchTask(116, 84532, api)).rejects.toThrow("another task's proofs");
+  });
+
+  test("terminal escapes in an answer are not printed", async () => {
+    mode = "hostile";
+    const out: string[] = [];
+    const log = console.log;
+    console.log = (...a: unknown[]) => void out.push(a.join(" "));
+    try {
+      await main(["116", "--api", api, "--rpc", "http://127.0.0.1:9"]);
+    } finally {
+      console.log = log;
+    }
+    const text = out.join("\n");
+    expect(text).toContain("pwned");
+    expect(text).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
   });
 
   test("a missing task is a usage error, exit 2", async () => {

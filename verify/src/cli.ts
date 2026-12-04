@@ -107,9 +107,9 @@ export async function main(argv: string[]): Promise<number> {
   if (args.json) {
     console.log(JSON.stringify({ ok, task: args.taskId, chainId: CHAIN_ID, state: task.body.state, api: args.api, signatures: sigs, checks, rpcCalls: calls }, null, 2));
   } else {
-    console.log(`Proof402 task ${args.taskId} on Base Sepolia: ${task.body.state}, as reported by ${args.api}`);
+    console.log(`Proof402 task ${args.taskId} on Base Sepolia: ${clean(String(task.body.state))}, as reported by ${args.api}`);
     const sigLine = (name: string, s: (typeof sigs)[number]) =>
-      s.error ? `${MARK.fail} ${name}: ${clean(s.error)}` : `${s.secp256k1 && s.mldsa65 ? MARK.ok : MARK.fail} ${name} signed by key ${s.keyid}: secp256k1 ${s.secp256k1 ? "valid" : "INVALID"}, ML-DSA-65 ${s.mldsa65 ? "valid" : "INVALID"}`;
+      s.error ? `${MARK.fail} ${name}: ${clean(s.error)}` : `${s.secp256k1 && s.mldsa65 ? MARK.ok : MARK.fail} ${name} signed by key ${clean(String(s.keyid ?? "?"))}: secp256k1 ${s.secp256k1 ? "valid" : "INVALID"}, ML-DSA-65 ${s.mldsa65 ? "valid" : "INVALID"}`;
     console.log(sigLine("Task answer", task.signature));
     console.log(sigLine("Proofs answer", attempts.signature));
     for (const c of checks) console.log(`${MARK[c.status]} ${c.label}${c.detail ? `\n    ${clean(c.detail)}` : ""}`);
