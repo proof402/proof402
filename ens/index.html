@@ -28,7 +28,7 @@ const PARENT = "pay402.base.eth";
 // anything; you keep pay402.base.eth and every subname, and can revoke at any time.
 // Proof402's own resolver (verified on Basescan): text + addr + ENSIP-24 data records,
 // so ENSIP-28 owned accounts and ENSIP-31 payment preferences can be stored.
-const AGENT_RESOLVER = "0xa665f45104353cf74a5d30b8bd06856cb5dae2ae";
+const AGENT_RESOLVER = "0xb193480078d28e8bfc629b31b695116d333657be"; // v2: + ENSIP-10 resolve(); honors approvals on the stock resolver
 const RECORD_WRITER = "0x965328924A9f37d8e166e9E4c7dc9ee9B5B62B47";
 const GAS_TOPUP = 300000000000000n; // 0.0003 ETH — dozens of record writes on Base
 
@@ -209,7 +209,9 @@ async function moveStatus() {
   let approved = true, filled = true, switched = true;
   for (const { label } of SUBNAMES) {
     const node = namehash(`${label}.${PARENT}`);
-    const ok = await pc.readContract({ address: AGENT_RESOLVER, abi: [ABI.isApprovedFor], functionName: "isApprovedFor", args: [owner, node, RECORD_WRITER] });
+    // v2 also honors the writer approval granted on the stock Basenames resolver
+    const ok = (await pc.readContract({ address: AGENT_RESOLVER, abi: [ABI.isApprovedFor], functionName: "isApprovedFor", args: [owner, node, RECORD_WRITER] }))
+      || (await pc.readContract({ address: RESOLVER, abi: [ABI.isApprovedFor], functionName: "isApprovedFor", args: [owner, node, RECORD_WRITER] }));
     const ctx = await pc.readContract({ address: AGENT_RESOLVER, abi: [ABI.text], functionName: "text", args: [node, "agent-context"] });
     const a1 = await pc.readContract({ address: AGENT_RESOLVER, abi: [ABI.addr], functionName: "addr", args: [node] });
     const a0 = await pc.readContract({ address: RESOLVER, abi: [ABI.addr], functionName: "addr", args: [node] });
@@ -314,7 +316,7 @@ moveStatus().catch(() => {});
 </div>
 <div class="card">
   <div style="font-weight:600; margin-bottom:.4rem">Move the agents to Proof402's resolver (adds ENSIP-28 + ENSIP-31)</div>
-  <div class="sub" style="margin-bottom:.5rem">resolver → 0xa665f45104353cf74a5d30b8bd06856cb5dae2ae (verified on Basescan)</div>
+  <div class="sub" style="margin-bottom:.5rem">resolver → 0xb193480078d28e8bfc629b31b695116d333657be (v2, verified on Basescan)</div>
   <div style="font-size:.85rem; color:#a1a1aa; margin-bottom:.6rem">
     The stock Basenames resolver only stores text, so owned accounts (ENSIP-28) and payment preferences (ENSIP-31)
     can't be written there. This resolver adds ENSIP-24 data records. Same rule: it checks the registry live, so only

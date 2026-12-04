@@ -5,6 +5,10 @@ interface IENSRegistry {
     function owner(bytes32 node) external view returns (address);
 }
 
+interface IDelegationSource {
+    function isApprovedFor(address owner, bytes32 node, address delegate) external view returns (bool);
+}
+
 /**
  * @title AgentNameResolver — ENS resolver for agent names
  * @notice Profiles: addr (ENSIP-1), multichain addr (ENSIP-9/11), text (ENSIP-5),
@@ -16,10 +20,16 @@ interface IENSRegistry {
  * node may write it, and may delegate writing on that node only
  * (`approve(node, delegate, true)`). A delegate can never change ownership, and
  * an approval is keyed to the owner who granted it, so it lapses if the name moves.
+ * Approvals the owner already granted on `delegationSource` (the stock Basenames
+ * resolver) count too, so revoking there revokes here.
+ *
+ * ENSIP-10 `resolve(bytes,bytes)` is implemented: the Basenames CCIP gateway reads
+ * L2 records through it, so without it L1 resolution of the name fails.
  * Versioned records: `clearRecords(node)` drops everything for a node at once.
  */
 contract AgentNameResolver {
     IENSRegistry public immutable registry;
+    IDelegationSource public immutable delegationSource;
     uint256 private constant COIN_ETH = 60;
 
     mapping(bytes32 => uint64) public recordVersions;
@@ -37,15 +47,21 @@ contract AgentNameResolver {
 
     error Unauthorised(bytes32 node, address caller);
 
-    constructor(IENSRegistry registry_) {
+    error ResolveFailed(bytes4 selector);
+
+    constructor(IENSRegistry registry_, IDelegationSource delegationSource_) {
         registry = registry_;
+        delegationSource = delegationSource_;
     }
 
     // ------------------------------------------------------------ authorisation
 
     function isAuthorised(bytes32 node) public view returns (bool) {
         address o = registry.owner(node);
-        return o == msg.sender || (o != address(0) && _tokenApprovals[o][node][msg.sender]);
+        if (o == msg.sender) return true;
+        if (o == address(0)) return false;
+        if (_tokenApprovals[o][node][msg.sender]) return true;
+        return address(delegationSource) != address(0) && delegationSource.isApprovedFor(o, node, msg.sender);
     }
 
     modifier authorised(bytes32 node) {
@@ -116,6 +132,16 @@ contract AgentNameResolver {
         return _data[recordVersions[node]][node][key];
     }
 
+    // ------------------------------------------------------------ ENSIP-10
+
+    /// @notice Extended resolution: answer any record call above for `name`'s node.
+    /// The call's own node argument is used (as the stock Basenames resolver does).
+    function resolve(bytes calldata, bytes calldata call) external view returns (bytes memory) {
+        (bool ok, bytes memory ret) = address(this).staticcall(call);
+        if (!ok) revert ResolveFailed(bytes4(call));
+        return ret;
+    }
+
     // ------------------------------------------------------------ batching
 
     /// @notice Batch writes in one tx. delegatecall keeps msg.sender, so each call is authorised as usual.
@@ -140,6 +166,7 @@ contract AgentNameResolver {
             || id == 0xf1cb7e06 // addr(bytes32,uint256)
             || id == 0x59d1d43c // text(bytes32,string)
             || id == 0xecbfada3 // data(bytes32,string) — ENSIP-24
+            || id == 0x9061b923 // resolve(bytes,bytes) — ENSIP-10
             || id == 0xd700ff33; // recordVersions(bytes32)
     }
 }

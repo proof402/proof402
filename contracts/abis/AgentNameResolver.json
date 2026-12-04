@@ -6,6 +6,11 @@
         "name": "registry_",
         "type": "address",
         "internalType": "contract IENSRegistry"
+      },
+      {
+        "name": "delegationSource_",
+        "type": "address",
+        "internalType": "contract IDelegationSource"
       }
     ],
     "stateMutability": "nonpayable"
@@ -115,6 +120,19 @@
   },
   {
     "type": "function",
+    "name": "delegationSource",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IDelegationSource"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "isApprovedFor",
     "inputs": [
       {
@@ -208,6 +226,30 @@
         "name": "",
         "type": "address",
         "internalType": "contract IENSRegistry"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "resolve",
+    "inputs": [
+      {
+        "name": "",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "call",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes",
+        "internalType": "bytes"
       }
     ],
     "stateMutability": "view"
@@ -497,6 +539,17 @@
       }
     ],
     "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "ResolveFailed",
+    "inputs": [
+      {
+        "name": "selector",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      }
+    ]
   },
   {
     "type": "error",

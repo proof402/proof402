@@ -2,14 +2,20 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {AgentNameResolver, IENSRegistry} from "../src/AgentNameResolver.sol";
+import {AgentNameResolver, IENSRegistry, IDelegationSource} from "../src/AgentNameResolver.sol";
 
 contract MockRegistry is IENSRegistry {
     mapping(bytes32 => address) public owner;
     function setOwner(bytes32 node, address o) external { owner[node] = o; }
 }
 
+contract MockSource is IDelegationSource {
+    mapping(address => mapping(bytes32 => mapping(address => bool))) public isApprovedFor;
+    function set(address o, bytes32 n, address d, bool v) external { isApprovedFor[o][n][d] = v; }
+}
+
 contract AgentNameResolverTest is Test {
+    MockSource src;
     MockRegistry reg;
     AgentNameResolver r;
     address owner = address(0xA11CE);
@@ -20,7 +26,8 @@ contract AgentNameResolverTest is Test {
 
     function setUp() public {
         reg = new MockRegistry();
-        r = new AgentNameResolver(reg);
+        src = new MockSource();
+        r = new AgentNameResolver(reg, src);
         reg.setOwner(B, owner);
         reg.setOwner(A, owner);
     }
@@ -103,7 +110,38 @@ contract AgentNameResolverTest is Test {
         assertEq(r.text(B, "k"), "");
     }
 
+    function test_delegationFromSource() public {
+        src.set(owner, B, writer, true); // approved on the stock resolver
+        vm.prank(writer);
+        r.setText(B, "k", "v");
+        assertEq(r.text(B, "k"), "v");
+        src.set(owner, B, writer, false); // revoked there → revoked here
+        vm.prank(writer);
+        vm.expectRevert();
+        r.setText(B, "k", "w");
+        reg.setOwner(B, stranger); // source grant is keyed to the old owner
+        src.set(owner, B, writer, true);
+        vm.prank(writer);
+        vm.expectRevert();
+        r.setText(B, "k", "w");
+    }
+
+    function test_ensip10Resolve() public {
+        vm.startPrank(owner);
+        r.setAddr(B, address(0x1254));
+        r.setText(B, "agent-endpoint[web]", "https://x");
+        r.setData(B, "payment-preference", hex"0102");
+        vm.stopPrank();
+        bytes memory dns = hex"0162067061793430320462617365036574680000";
+        assertEq(abi.decode(r.resolve(dns, abi.encodeWithSignature("addr(bytes32)", B)), (address)), address(0x1254));
+        assertEq(abi.decode(r.resolve(dns, abi.encodeWithSignature("text(bytes32,string)", B, "agent-endpoint[web]")), (string)), "https://x");
+        assertEq(abi.decode(r.resolve(dns, abi.encodeWithSignature("data(bytes32,string)", B, "payment-preference")), (bytes)), hex"0102");
+        vm.expectRevert(abi.encodeWithSelector(AgentNameResolver.ResolveFailed.selector, bytes4(keccak256("nope(bytes32)"))));
+        r.resolve(dns, abi.encodeWithSignature("nope(bytes32)", B));
+    }
+
     function test_interfaces() public view {
+        assertTrue(r.supportsInterface(0x9061b923));
         assertTrue(r.supportsInterface(0x3b3b57de));
         assertTrue(r.supportsInterface(0xf1cb7e06));
         assertTrue(r.supportsInterface(0x59d1d43c));

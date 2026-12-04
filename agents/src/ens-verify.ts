@@ -6,7 +6,10 @@
 import { createPublicClient, http, namehash, decodeAbiParameters, verifyTypedData, parseAbi, size, type Hex } from "viem";
 import { base } from "viem/chains";
 const pc = createPublicClient({ chain: base, transport: http("https://mainnet.base.org") });
-const R = "0xa665f45104353cf74a5d30b8bd06856cb5dae2ae";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+const R = (JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "deployments", "ens-resolver-base.json"), "utf8")) as { address: Hex }).address;
+console.log(`   AgentNameResolver ${R}`);
 const abi = parseAbi(["function data(bytes32,string) view returns (bytes)", "function addr(bytes32) view returns (address)"]);
 const types = { Consent: [{ name: "node", type: "bytes32" }, { name: "accountChainId", type: "uint256" }, { name: "account", type: "address" }, { name: "expiresAt", type: "uint256" }] } as const;
 const data = (node: Hex, k: string) => pc.readContract({ address: R, abi, functionName: "data", args: [node, k] });

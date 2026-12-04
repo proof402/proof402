@@ -1,9 +1,17 @@
 {
   "network": "base",
   "chainId": 8453,
-  "address": "0xa665f45104353cf74a5d30b8bd06856cb5dae2ae",
+  "address": "0xb193480078d28e8bfc629b31b695116d333657be",
   "registry": "0xb94704422c2a1e396835a571837aa5ae53285a95",
+  "delegationSource": "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD",
+  "previous": [
+    {
+      "address": "0xa665f45104353cf74a5d30b8bd06856cb5dae2ae",
+      "deployTx": "0xcdf5d2368e93d5bdd55d4f123e1c975dd114950fba2b761869a4700526c17d30",
+      "note": "v1 without ENSIP-10 resolve(); the Basenames gateway could not read it"
+    }
+  ],
   "deployer": "0x965328924A9f37d8e166e9E4c7dc9ee9B5B62B47",
-  "deployTx": "0xcdf5d2368e93d5bdd55d4f123e1c975dd114950fba2b761869a4700526c17d30",
-  "deployedAt": "2026-12-04T06:28:48.459Z"
+  "deployTx": "0xc551e78f92a1e99cc92c3446f4aaa5fb021a4689133f4b41b5111d20c11a67ee",
+  "deployedAt": "2026-12-04T06:39:55.401Z"
 }
