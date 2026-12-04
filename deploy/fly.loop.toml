@@ -5,6 +5,9 @@ primary_region = "sin"
 [env]
   PROOF402_NETWORK = "basesepolia"
   PROOF402_LOOP_INTERVAL_S = "1200"
+  # x402 seller, reachable only over the private network (proof402-loop.internal)
+  PROOF402_X402_LISTEN = "[::]:8402"
+  PROOF402_X402_PUBLIC_URL = "https://proof402.isworking.dev/x402/audit"
 
 [[restart]]
   policy = "always"
