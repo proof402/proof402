@@ -66,7 +66,9 @@ were redeployed (`agents/src/escrow-upgrade.ts`). The new escrow numbers tasks f
 (a constructor argument), so a task id names one escrow on the chain. The old escrow is
 listed under `previousEscrows` in `deployments/basesepolia.json`. The indexer keeps reading
 it (`-previous-escrow`), so tasks 1 to 134 stay on the site and pass every check, and the
-agent loop still reclaims its expired holds there. Verified live: the public heist's failing
+agent loop still reclaims its expired holds there. The same escrow code is deployed on Base mainnet,
+settling in Circle USDC (`deployments/escrow-basemainnet.json`, source verified on Basescan).
+Verified live: the public heist's failing
 proof on task 1001 counts against the attacker (`attemptsBy = 1`), and the seller's count
 stays 0.
 

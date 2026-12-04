@@ -39,7 +39,9 @@ the deadline), `Voided` (buyer cancelled before any proof). Onchain enum: 0 None
   `createTask`, `refund`, `reclaim`. Reading is always fine.
 - **Never send a private key anywhere.** Keys stay in a local file the user created
   (`chmod 600`) and are passed by path. Never print one, never put one in a URL or a request.
-- **Testnets only.** Never point any of this at a mainnet or real funds.
+- **Testnets only.** The service, sellers and verifiers run on testnets. An escrow exists on
+  Base mainnet (`deployments/escrow-basemainnet.json`) with no verifier or seller behind it:
+  never send real funds through this skill.
 - **Don't trust the API when it matters.** Before telling the user money moved, check it on
   the chain (procedure 3). The API is a convenient index, not the source of truth.
 

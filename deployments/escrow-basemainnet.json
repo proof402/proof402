@@ -1,0 +1,21 @@
+{
+  "network": "basemainnet",
+  "chainId": 8453,
+  "rpc": "https://mainnet.base.org",
+  "explorer": "https://basescan.org",
+  "deployedAt": "2026-12-04T23:41:26.321Z",
+  "deployer": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "treasury": "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37",
+  "token": {
+    "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "isMock": false,
+    "label": "Native USDC (Circle, Base mainnet)"
+  },
+  "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+  "escrowBlock": 66186549,
+  "escrowFirstTaskId": 1,
+  "transactions": {
+    "Proof402Escrow": "0x865c8fc67c5b8d06b710788ff52275926a8566f6a5b35caad46920ee152d46b0"
+  },
+  "note": "Escrow only. No verifier or x402 intake is deployed on mainnet; tasks name their own verifier."
+}

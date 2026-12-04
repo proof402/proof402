@@ -171,7 +171,14 @@ names on Sepolia. The agent's registration file says which network its name live
 Base Sepolia tasks 1 to 134 live in the escrow this one replaced,
 [0xa089f3b4…](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code)
 (with its intake 0xc147…29f2); the indexer still reads it, so those tasks stay on the site and
-checkable. Tasks from 1001 on are in the current escrow. ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deployments/`](deployments/).
+checkable. Tasks from 1001 on are in the current escrow.
+
+On Base mainnet, the escrow is deployed alone, settling in Circle USDC:
+[0xa089f3b4…](https://basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code)
+([`deployments/escrow-basemainnet.json`](deployments/escrow-basemainnet.json)). It runs the
+current code, with the cap per submitter. Its address matches the replaced Base Sepolia
+escrow only because both were the deployer's first transaction on their chain; the two
+contracts' code differs. ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deployments/`](deployments/).
 
 ---
 
@@ -309,7 +316,7 @@ Proof402 earns only when a proof moves money.
 6. **Trusted setup.** We deploy the verifier and challenge; permissionless verifier onboarding is future work.
 7. **Evaluator on Tachi.** In the signet x402 flow the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
 8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through ENS's CCIP gateway rather than being registered on L1.
-9. **Testnets.** Base Sepolia, Hedera testnet and Bitcoin signet only. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token.
+9. **Mostly testnets.** The live service, the agents and every verifier run on Base Sepolia, Hedera testnet and Bitcoin signet. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token. On Base mainnet the escrow alone is deployed, settling in Circle USDC; no verifier, intake or agent uses it yet, and it has had this project's review, not an external audit.
 10. **Proof attempts are capped per submitter.** Anyone may submit a proof (relayers included), and each address gets 1,000 per task, so no one else's failures count against the seller. The escrow this one replaced (tasks 1 to 134) counted every submitter against one shared cap; its open tasks keep that weakness until their deadlines return the holds ([security review](docs/security-review.md#1-anyone-could-use-up-a-tasks-proof-attempts)).
 
 ## Third-party code
