@@ -1,0 +1,58 @@
+{
+  "schema": "proof402.receipt/1",
+  "network": {
+    "chain_id": 296,
+    "name": "hedera",
+    "explorer": "https://hashscan.io/testnet"
+  },
+  "task": {
+    "id": 2,
+    "policy_hash": "0xc7f85506e54118b59744e50f7d65e015687038a6c150cc7830aa2e9981da2f36",
+    "terms": {
+      "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+      "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "verifier": "0x87e0899e7b11d592139e57257badf9a9602fd4ad",
+      "target": "0xc7d6e3471011cad04d412a158bb66b38171367cc",
+      "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+      "max_amount": "5000000",
+      "max_amount_human": "5.00 USDC",
+      "deadline": 1796348349,
+      "deadline_human": "2026-12-04T01:39:09.000Z"
+    }
+  },
+  "evidence": {
+    "hash": "0xf120f9989a6a6f22763feddc80c93f5f4630f28412c9b5a7af3a1e73b87e3cd3",
+    "attempts": [
+      {
+        "attempt": 1,
+        "hash": "0xf120f9989a6a6f22763feddc80c93f5f4630f28412c9b5a7af3a1e73b87e3cd3",
+        "passed": true,
+        "tx": "0x245a8178c70e25167fac178745bb7d5fce7c29e836e69065c5de9d54b4a175f7"
+      }
+    ],
+    "verifier_version": "vault-exploit-v1"
+  },
+  "outcome": {
+    "event": "TaskCaptured",
+    "tx": "0x245a8178c70e25167fac178745bb7d5fce7c29e836e69065c5de9d54b4a175f7",
+    "block": 43900212,
+    "timestamp": 1796346582,
+    "payout": "4950000",
+    "payout_human": "4.95 USDC",
+    "fee": "50000",
+    "fee_human": "0.05 USDC",
+    "refunded": null,
+    "refunded_human": null
+  },
+  "participants": {
+    "buyer": {
+      "address": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "ens": "buyer.pay402.base.eth"
+    },
+    "seller": {
+      "address": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+      "ens": "b.pay402.base.eth"
+    }
+  },
+  "generated_at": "2026-12-04T01:20:43.968Z"
+}

@@ -50,45 +50,62 @@ export function SimPanel() {
       {err && <p className="mt-4 text-sm text-zinc-500">{err}</p>}
 
       {run && (
-        <>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="tasks" value={run.tasks.toLocaleString()} />
-            <Stat label="seed" value={String(run.seed)} />
-            <Stat label="attempts → A" value={run.raw_signals.attempts_a.toLocaleString()} />
-            <Stat label="attempts → B" value={run.raw_signals.attempts_b.toLocaleString()} />
-            <Stat label="captures (B)" value={run.raw_signals.captures_b.toLocaleString()} />
-            <Stat label="expired (A)" value={run.raw_signals.expired_a.toLocaleString()} />
-          </div>
-
-          <div className="mt-5">
-            <p className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">
-              buyer routing — expected value, raw counts
-            </p>
-            <div className="mt-2 flex h-8 w-full overflow-hidden rounded-lg ring-1 ring-fuchsia-500/20">
-              <div
-                className="flex items-center justify-center bg-fuchsia-500/30 text-[11px] font-semibold text-fuchsia-200"
-                style={{ width: "35%" }}
-                title="share of tasks routed to Specialist A"
-              >
-                A · 35%
-              </div>
-              <div
-                className="flex items-center justify-center bg-cyan-500/30 text-[11px] font-semibold text-cyan-200"
-                style={{ width: "65%" }}
-                title="share of tasks routed to Specialist B (observed win-rate favors B)"
-              >
-                B · 65%
-              </div>
-            </div>
-            <p className="mt-2 font-mono text-xs text-zinc-500">
-              B's observed capture rate: {run.raw_signals.captures_b}/{run.raw_signals.attempts_b} ·
-              A's expired (refund) rate: {run.raw_signals.expired_a}/{run.raw_signals.attempts_a} ·
-              buyer EV per routed task: {run.raw_signals.ev_b} raw units
-            </p>
-          </div>
-        </>
+        <SimBody run={run} />
       )}
     </div>
+  );
+}
+
+function SimBody({ run }: { run: SimRun }) {
+  // Routing split comes from the simulator's own task counts. Older sim/1 files
+  // predate those fields, so fall back to the attempt counts (A always attempts
+  // twice) rather than inventing a share.
+  const aTasks = run.raw_signals.tasks_a ?? Math.round(run.raw_signals.attempts_a / 2);
+  const bTasks = run.raw_signals.tasks_b ?? run.raw_signals.attempts_b;
+  const routed = aTasks + bTasks;
+  const aPct = routed > 0 ? (aTasks / routed) * 100 : 0;
+  const bPct = 100 - aPct;
+  const bCaptureRate = bTasks > 0 ? (run.raw_signals.captures_b / bTasks) * 100 : 0;
+  const aExpireRate = aTasks > 0 ? (run.raw_signals.expired_a / aTasks) * 100 : 0;
+
+  return (
+    <>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label="tasks" value={run.tasks.toLocaleString()} />
+        <Stat label="seed" value={String(run.seed)} />
+        <Stat label="routed → A" value={aTasks.toLocaleString()} />
+        <Stat label="routed → B" value={bTasks.toLocaleString()} />
+        <Stat label="captures (B)" value={run.raw_signals.captures_b.toLocaleString()} />
+        <Stat label="expired (A)" value={run.raw_signals.expired_a.toLocaleString()} />
+      </div>
+
+      <div className="mt-5">
+        <p className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">
+          buyer routing split — tasks routed by observed EV
+        </p>
+        <div className="mt-2 flex h-8 w-full overflow-hidden rounded-lg ring-1 ring-fuchsia-500/20">
+          <div
+            className="flex items-center justify-center bg-fuchsia-500/30 text-[11px] font-semibold text-fuchsia-200"
+            style={{ width: `${aPct}%` }}
+            title={`${aTasks} tasks routed to Specialist A`}
+          >
+            {aPct >= 8 && `A · ${aPct.toFixed(1)}%`}
+          </div>
+          <div
+            className="flex items-center justify-center bg-cyan-500/30 text-[11px] font-semibold text-cyan-200"
+            style={{ width: `${bPct}%` }}
+            title={`${bTasks} tasks routed to Specialist B (observed win-rate favors B)`}
+          >
+            {bPct >= 8 && `B · ${bPct.toFixed(1)}%`}
+          </div>
+        </div>
+        <p className="mt-2 font-mono text-xs text-zinc-500">
+          A · {run.raw_signals.expired_a}/{aTasks} routed tasks expired ({aExpireRate.toFixed(1)}%) ·
+          B · {run.raw_signals.captures_b}/{bTasks} captured ({bCaptureRate.toFixed(1)}%) ·
+          buyer EV per routed task: {run.raw_signals.ev_b.toLocaleString()} raw units
+        </p>
+      </div>
+    </>
   );
 }
 

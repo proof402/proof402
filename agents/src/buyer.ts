@@ -9,7 +9,7 @@
  */
 import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { addressOf, env, keyOf } from "./env";
-import { chainFor, publicClient, resolveNetwork, walletClient } from "./chain";
+import { chainFor, gasCeiling, publicClient, resolveNetwork, walletClient } from "./chain";
 import { loadDeployment } from "./deployment";
 import { buildPolicy, policyHash } from "./policy";
 import {
@@ -53,6 +53,7 @@ async function ensureAllowance(net: ReturnType<typeof resolveNetwork>): Promise<
     abi: erc20Abi,
     functionName: "approve",
     args: [dep.escrow, AMOUNT * 10n],
+    ...gasCeiling(net),
   });
   await pc.waitForTransactionReceipt({ hash: tx });
   console.log(`  ✓ approved escrow as spender (tx ${shortHash(tx)})`);
@@ -99,6 +100,7 @@ export async function createTasks(): Promise<Manifest> {
       address: dep.escrow,
       abi: escrowAbi,
       functionName: "createTask",
+      ...gasCeiling(net),
       args: [[
         policy.version,
         BigInt(policy.chainId),
@@ -182,9 +184,12 @@ export async function reclaimTask(task: ManifestTaskJson): Promise<string> {
     abi: escrowAbi,
     functionName: "reclaim",
     args: [BigInt(task.taskId)],
+    ...gasCeiling(net),
   });
   await pc.waitForTransactionReceipt({ hash: tx });
-  console.log(`  ✓ Task ${task.kind} reclaimed — full hold back to buyer (tx ${shortHash(tx)})`);
+  console.log(`  ✓ Task ${task.kind} reclaimed — full hold back to buyer`);
+  console.log(`    tx ${tx}`);
+  console.log(`    (if the receipt later reads Open on Hedera, refresh it: bun run receipts A ${tx})`);
   return tx;
 }
 
@@ -251,6 +256,7 @@ export async function sweepFees(): Promise<void> {
     address: dep.escrow,
     abi: escrowAbi,
     functionName: "withdrawFees",
+    ...gasCeiling(net),
   });
   await pc.waitForTransactionReceipt({ hash: tx });
   console.log(`  ✓ treasury swept ${fmt6(accrued)} in capture fees (tx ${shortHash(tx)})`);

@@ -10,13 +10,45 @@ import { SimPanel } from "./components/SimPanel";
 type Tab = "live" | "sim";
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("live");
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && window.location.hash === "#sim" ? "sim" : "live",
+  );
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [compare, setCompare] = useState(false);
+
+  // Deep links: #task-2 opens that task, so a judge can be handed one URL.
+  useEffect(() => {
+    const fromHash = () => {
+      const m = window.location.hash.match(/^#task-(\d+)$/);
+      return m ? Number(m[1]) : null;
+    };
+    const initial = fromHash();
+    if (initial !== null) setOpenId(initial);
+    const onHash = () => {
+      if (window.location.hash === "#sim") {
+        setTab("sim");
+        setOpenId(null);
+        return;
+      }
+      setTab("live");
+      setOpenId(fromHash());
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const open = (id: number | null) => {
+    setOpenId(id);
+    if (id === null) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    } else {
+      history.replaceState(null, "", `#task-${id}`);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -60,7 +92,10 @@ export function App() {
           lifecycle — Proof402 defines the evidence required to earn capture.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-          {health && (
+          {/* Chain status belongs to the LIVE tab only. Showing a stale-head
+              badge while the reader is in SIMULATED conflates two separate
+              data sources. */}
+          {tab === "live" && health && (
             <>
               <LiveBadge stale={health.stale} />
               <span className="font-mono">chain {health.chain_id}</span>
@@ -68,14 +103,32 @@ export function App() {
               <span className="font-mono">verifier {health.verifier_version}</span>
             </>
           )}
+          {tab === "sim" && (
+            <span className="font-mono text-fuchsia-300/70">
+              isolated simulator output — no chain data on this tab
+            </span>
+          )}
         </div>
       </header>
 
       <nav className="mb-5 flex gap-1 rounded-xl bg-zinc-900/70 p-1 ring-1 ring-zinc-800">
-        <TabButton active={tab === "live"} onClick={() => setTab("live")}>
+        <TabButton
+          active={tab === "live"}
+          onClick={() => {
+            setTab("live");
+            history.replaceState(null, "", window.location.pathname);
+          }}
+        >
           LIVE tasks
         </TabButton>
-        <TabButton active={tab === "sim"} onClick={() => setTab("sim")}>
+        <TabButton
+          active={tab === "sim"}
+          onClick={() => {
+            setTab("sim");
+            setOpenId(null);
+            history.replaceState(null, "", "#sim");
+          }}
+        >
           SIMULATED run
         </TabButton>
       </nav>
@@ -108,7 +161,7 @@ export function App() {
 
           {openTask ? (
             <div className="mt-4 space-y-4">
-              <BackButton onClick={() => setOpenId(null)} />
+              <BackButton onClick={() => open(null)} />
               <TaskDetail chainId={chainId} task={openTask} explorer={explorer} />
             </div>
           ) : compare && pair.length === 2 ? (
@@ -127,7 +180,7 @@ export function App() {
               ) : tasks.length === 0 ? (
                 <p className="text-sm text-zinc-500">no tasks observed yet — run the demo</p>
               ) : (
-                tasks.map((t) => <TaskCard key={t.task_id} task={t} onOpen={setOpenId} />)
+                tasks.map((t) => <TaskCard key={t.task_id} task={t} onOpen={open} />)
               )}
             </div>
           )}

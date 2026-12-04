@@ -6,6 +6,7 @@ import (
 	"log"
 	"math/big"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/ethereum/go-ethereum"
@@ -31,8 +32,43 @@ type Ingestor struct {
 	esc *escbind.Proof402EscrowFilterer
 	ver *verbind.VaultExploitVerifierFilterer
 
-	Latest uint64 // chain head
-	Cursor uint64 // last processed
+	// mu guards the observed chain state. A poll publishes head AND cursor
+	// together, only once it has finished: publishing the head at the start of a
+	// poll made a perfectly healthy indexer report itself as "blocks behind"
+	// while a slow eth_getLogs was still in flight.
+	mu         sync.RWMutex
+	head       uint64
+	cursor     uint64
+	advancedAt time.Time // when the cursor last moved
+	polledAt   time.Time // when a poll last completed (any outcome)
+}
+
+// IngestorState is a consistent snapshot of what the indexer has observed.
+type IngestorState struct {
+	Head       uint64
+	Cursor     uint64
+	AdvancedAt time.Time
+	PolledAt   time.Time
+}
+
+// Snapshot returns the last completed poll's view, so readers can never see a
+// head that the cursor has not had a chance to reach yet.
+func (ing *Ingestor) Snapshot() IngestorState {
+	ing.mu.RLock()
+	defer ing.mu.RUnlock()
+	return IngestorState{Head: ing.head, Cursor: ing.cursor, AdvancedAt: ing.advancedAt, PolledAt: ing.polledAt}
+}
+
+// publish records the outcome of a completed poll.
+func (ing *Ingestor) publish(head, cursor uint64, advanced bool) {
+	ing.mu.Lock()
+	defer ing.mu.Unlock()
+	ing.head = head
+	ing.cursor = cursor
+	ing.polledAt = time.Now()
+	if advanced {
+		ing.advancedAt = ing.polledAt
+	}
 }
 
 func NewIngestor(client *ethclient.Client, store *Store, escrow, verifier common.Address, chainID int64, from uint64, chunk uint64, poll time.Duration) (*Ingestor, error) {
@@ -80,7 +116,6 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ing.Latest = head
 
 	cursor, curHash, err := ing.Store.Cursor(ing.ChainID, ing.Escrow.Hex())
 	if err != nil {
@@ -121,7 +156,11 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 		from = ing.From
 	}
 	if head < from {
-		ing.Cursor = uint64(cursor)
+		curU := uint64(0)
+		if cursor > 0 {
+			curU = uint64(cursor)
+		}
+		ing.publish(head, curU, false)
 		return nil
 	}
 	to := from + ing.Chunk - 1
@@ -252,7 +291,7 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 	if err := dbtx.Commit(); err != nil {
 		return err
 	}
-	ing.Cursor = to
+	ing.publish(head, to, true)
 	return nil
 }
 

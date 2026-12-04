@@ -13,7 +13,7 @@
 
 import { formatEther, parseEther } from "viem";
 import { addressOf } from "./env";
-import { keyOf } from "./env";
+import { env, keyOf } from "./env";
 import { publicClient, rpcUrl, walletClient } from "./chain";
 
 /** Enough for hundreds of transactions at Hedera's sub-cent gas prices. */
@@ -21,6 +21,11 @@ const FUND_EACH = parseEther("200");
 const MIN_ACCEPTABLE = parseEther("50");
 
 async function main() {
+  // This script is Hedera-only by name. Force the network rather than trusting
+  // the caller to remember the env prefix — without it, addressOf()/keyOf()
+  // silently fall back to the Base deployer and the run fails on a 0-HBAR
+  // wallet with a misleading error (observed Dec 4).
+  env.PROOF402_NETWORK = "hedera";
   const net = "hedera" as const;
   const pc = publicClient(net);
   const deployer = addressOf("DEPLOYER");

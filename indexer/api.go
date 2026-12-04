@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type APIServer struct {
@@ -50,23 +51,43 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 }
 
 func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
-	cursor, cursorHash, _ := a.Store.Cursor(a.ChainID, a.EscrowHex)
+	st := a.Ingestor.Snapshot()
+	_, cursorHash, _ := a.Store.Cursor(a.ChainID, a.EscrowHex)
+
 	behind := int64(0)
-	if a.Ingestor.Latest >= uint64(cursor) && cursor >= 0 {
-		behind = int64(a.Ingestor.Latest) - cursor
-	} else if cursor < 0 {
-		behind = int64(a.Ingestor.Latest)
+	if st.Head >= st.Cursor {
+		behind = int64(st.Head - st.Cursor)
 	}
+
+	now := time.Now()
+	var pollAgeMS, cursorAgeMS int64 = -1, -1
+	if !st.PolledAt.IsZero() {
+		pollAgeMS = now.Sub(st.PolledAt).Milliseconds()
+	}
+	if !st.AdvancedAt.IsZero() {
+		cursorAgeMS = now.Sub(st.AdvancedAt).Milliseconds()
+	}
+
+	// "Stale" must mean something actionable: the view is old, or the cursor is
+	// wedged. Being a few blocks behind right after a poll is normal — Base
+	// produces a block every 2s and this polls every 4s. Chasing a large gap is
+	// also fine as long as the cursor keeps moving (the range fetch is chunked).
+	caughtUp := behind <= 3
+	makingProgress := cursorAgeMS >= 0 && cursorAgeMS < 60_000
+	stale := pollAgeMS < 0 || pollAgeMS > 30_000 || (!caughtUp && !makingProgress)
+
 	writeJSON(w, 200, map[string]any{
-		"ok":           true,
-		"chain_id":     a.ChainID,
-		"escrow":       a.EscrowHex,
-		"latest_block": a.Ingestor.Latest,
-		"cursor_block": cursor,
-		"cursor_hash":  cursorHash,
-		"blocks_behind": behind,
-		"stale":        behind > 3,
-		"verifier_version": a.VerifierVersion,
+		"ok":                true,
+		"chain_id":          a.ChainID,
+		"escrow":            a.EscrowHex,
+		"latest_block":      st.Head,
+		"cursor_block":      st.Cursor,
+		"cursor_hash":       cursorHash,
+		"blocks_behind":     behind,
+		"stale":             stale,
+		"last_poll_age_ms":  pollAgeMS,
+		"cursor_age_ms":     cursorAgeMS,
+		"verifier_version":  a.VerifierVersion,
 	})
 }
 

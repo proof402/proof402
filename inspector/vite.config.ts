@@ -20,7 +20,10 @@ export default defineConfig({
     {
       name: "proof402-sim-static",
       configureServer(server: any) {
-        server.middlewares.use("/sim/", (req: any, res: any, next: any) => {
+        // Mounted WITHOUT a path prefix on purpose: a prefix here would be
+        // stripped from req.url before the handler runs, so the "/sim/" test
+        // below would never match and every request would fall through to 404.
+        server.middlewares.use((req: any, res: any, next: any) => {
           if (!req.url || !req.url.startsWith("/sim/")) return next();
           const rel = normalize(decodeURIComponent(req.url.slice("/sim/".length))).replace(/^(\.\.[/\\])+/, "");
           const file = join(SIM_OUT, rel);
@@ -36,7 +39,13 @@ export default defineConfig({
     },
   ],
   server: {
+    // Pinned so README instructions, screenshots and the proxy target all agree
+    // on one address; without this Vite may bind IPv6 ::1 only, and 127.0.0.1
+    // silently times out. strictPort makes a taken port fail loudly instead of
+    // drifting to 5174 and quietly breaking every documented URL.
+    host: "127.0.0.1",
     port: 5173,
+    strictPort: true,
     proxy: {
       "/v1": INDEXER,
       "/health": INDEXER,

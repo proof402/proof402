@@ -1,6 +1,14 @@
 {
   "name": "proof402-inspector",
   "private": true,
+  "version": "0.1.0",
+  "description": "Proof402 task inspector — LIVE chain evidence vs SIMULATED routing, receipts, and explorer links (React + Vite).",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/proof402/proof402.git",
+    "directory": "inspector"
+  },
+  "bugs": "https://github.com/proof402/proof402/issues",
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite",

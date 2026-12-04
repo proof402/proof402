@@ -7006,6 +7006,8 @@
     }
   ],
   "raw_signals": {
+    "tasks_a": 10,
+    "tasks_b": 990,
     "attempts_a": 20,
     "attempts_b": 990,
     "captures_b": 972,

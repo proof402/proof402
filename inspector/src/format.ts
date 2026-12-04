@@ -35,6 +35,20 @@ export function explorerTx(base: string, hash: string | null | undefined): strin
   return `${base}/tx/${hash}`;
 }
 
+/**
+ * Deadline cell text. A settled task is not "expired" — the deadline merely
+ * passed after the outcome was already decided — so terminal states show the
+ * timestamp, and only an Open task gets a live countdown.
+ */
+export function deadlineLabel(deadline: number, state: string): { text: string; muted: boolean } {
+  if (state !== "Open") {
+    const iso = new Date(deadline * 1000).toISOString().slice(0, 16).replace("T", " ");
+    return { text: `${iso}Z`, muted: true };
+  }
+  const dl = timeLeft(deadline);
+  return { text: dl.text, muted: dl.expired };
+}
+
 export function timeLeft(deadline: number): { text: string; expired: boolean } {
   const now = Math.floor(Date.now() / 1000);
   const d = deadline - now;

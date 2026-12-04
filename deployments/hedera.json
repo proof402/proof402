@@ -1,0 +1,35 @@
+{
+  "network": "hedera",
+  "chainId": 296,
+  "rpc": "https://testnet.hashio.io/api",
+  "explorer": "https://hashscan.io/testnet",
+  "deployedAt": "2026-12-04T01:09:08.478Z",
+  "deployer": "0x1fc4e03ab1e959eb6b243656366e80cc2502899d",
+  "treasury": "0x1fc4e03ab1e959eb6b243656366e80cc2502899d",
+  "token": {
+    "address": "0x96b56af78038923fd7c005ddb695df9ab0af75af",
+    "isMock": true,
+    "label": "MockUSDC (demo fallback, NOT Circle USDC)"
+  },
+  "escrow": "0xd3288cf7bcebaeec9dafa39f8d2576486dc663e1",
+  "verifier": {
+    "address": "0x87e0899e7b11d592139e57257badf9a9602fd4ad",
+    "version": "vault-exploit-v1",
+    "sandboxFunding": "5000000",
+    "floorBps": "2500",
+    "invariantId": "0xbeef00000000000000000000000000000000000000000000000000000000beef"
+  },
+  "factory": "0xc7d6e3471011cad04d412a158bb66b38171367cc",
+  "template": "0x1e7fc090bb47506445d941a69b0c56082ee251c0",
+  "coin": "0xadfb2f47f0af29bacd997052e10dbf902f440039",
+  "transactions": {
+    "MockUSDC": "0xf6ac7922ef88d10dc924f027bb06801f9bd193e9422ec7a38b4e0ecbe4a5f695",
+    "MockUSDC_faucetMint_buyer": "0xfc2ba25f122ec46eea2a9e46a2e9f356c4518d62d9efd3617155eba45463515d",
+    "Proof402Escrow": "0x71db1a7f79e7ec08b0792a196d02b692b8abc55b0027586ae6fef55ac2e1465e",
+    "ChallengeCoin": "0xb614de4a3bc377dc4b1da76a5e9e0985350bb7f289b3c87d56281da5f452e395",
+    "ChallengeVault": "0x053b75158dd96afc5378ec63ad59cc74f698fc6b37f593de0ab206e227005f23",
+    "ChallengeVaultFactory": "0x2553e81795185fd4b079d34b814ea405de55464f03d40d58c8e0f3be8efd9489",
+    "VaultExploitVerifier": "0xbc4f01cda6122d91620f3dbe14ef562c93918634910fdd12e5929224cdec4ddb",
+    "ChallengeCoin_mint_verifier": "0xf4ef7732c89c46434002b9823bce88e072bfd22c07fadf964394fba161e6ec7a"
+  }
+}

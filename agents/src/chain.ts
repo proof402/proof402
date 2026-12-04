@@ -35,8 +35,19 @@ export function chainFor(net: Network) {
 
 export function rpcUrl(net: Network): string {
   if (net === "anvil") return env.PROOF402_RPC_URL || "http://127.0.0.1:8545";
-  if (net === "hedera") return env.PROOF402_HEDERA_RPC_URL || "https://testnet.hashio.io";
+  // The relay's JSON-RPC endpoint is /api — the bare host 302s to a landing page.
+  if (net === "hedera") return env.PROOF402_HEDERA_RPC_URL || "https://testnet.hashio.io/api";
   return env.PROOF402_RPC_URL || "https://sepolia.base.org";
+}
+
+/**
+ * Hedera's relay rejects some eth_estimateGas results that Base accepts, so
+ * every contract write there supplies an explicit ceiling (see deploy.ts, which
+ * learned this the hard way). 9M is under Hedera's per-transaction gas limit
+ * and comfortably above anything the escrow path needs.
+ */
+export function gasCeiling(net: Network): { gas: bigint } | Record<string, never> {
+  return net === "hedera" ? { gas: 9_000_000n } : {};
 }
 
 export function publicClient(net: Network) {

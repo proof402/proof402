@@ -1,0 +1,64 @@
+{
+  "schema": "proof402.receipt/1",
+  "network": {
+    "chain_id": 296,
+    "name": "hedera",
+    "explorer": "https://hashscan.io/testnet"
+  },
+  "task": {
+    "id": 1,
+    "policy_hash": "0x3aa6714c79db99d62196faafdab821cd20911594e7a7d79dce2889d916a3b6f1",
+    "terms": {
+      "seller": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+      "buyer": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "verifier": "0x87e0899e7b11d592139e57257badf9a9602fd4ad",
+      "target": "0xc7d6e3471011cad04d412a158bb66b38171367cc",
+      "invariant_id": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
+      "max_amount": "5000000",
+      "max_amount_human": "5.00 USDC",
+      "deadline": 1796347149,
+      "deadline_human": "2026-12-04T01:19:09.000Z"
+    }
+  },
+  "evidence": {
+    "hash": "0xfc74a3d7f775fd0263a24571262234abd2038a7b98df60a0a8c5261dcfc2a0c8",
+    "attempts": [
+      {
+        "attempt": 1,
+        "hash": "0x644e22421a95b27c762dcc0596c2b2fd8f23e6ead1d3c46df7b851d3ec0f4f86",
+        "passed": false,
+        "tx": "0x6ae0c971b10b4e9aec29110875610734d8ec04ed8144f2e78da5e5dd00346ccd"
+      },
+      {
+        "attempt": 2,
+        "hash": "0xfc74a3d7f775fd0263a24571262234abd2038a7b98df60a0a8c5261dcfc2a0c8",
+        "passed": false,
+        "tx": "0x2d77f64256ccec64d41db0a490e9bdff079491eda946e50cef35ac69a216dc16"
+      }
+    ],
+    "verifier_version": "vault-exploit-v1"
+  },
+  "outcome": {
+    "event": "TaskReclaimed",
+    "tx": "0x3e682ce2acf22b8c8439ec1591ed7ef210f1187a4dce48fa724924e0986e6a23",
+    "block": 43900503,
+    "timestamp": 1796347176,
+    "payout": null,
+    "payout_human": null,
+    "fee": null,
+    "fee_human": null,
+    "refunded": "5000000",
+    "refunded_human": "5.00 USDC"
+  },
+  "participants": {
+    "buyer": {
+      "address": "0x1090551dc7c65d06E2119d2d20993D2fd0934324",
+      "ens": "buyer.pay402.base.eth"
+    },
+    "seller": {
+      "address": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+      "ens": "a.pay402.base.eth"
+    }
+  },
+  "generated_at": "2026-12-04T01:25:26.764Z"
+}

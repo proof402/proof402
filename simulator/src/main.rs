@@ -46,6 +46,11 @@ struct TaskRun {
 
 #[derive(Serialize)]
 struct RawSignals {
+    // Tasks actually routed to each specialist. The inspector renders the
+    // routing split from these rather than deriving it, so the bar and the
+    // attempt counts beside it can never disagree.
+    tasks_a: usize,
+    tasks_b: usize,
     attempts_a: usize,
     attempts_b: usize,
     captures_b: usize,
@@ -69,12 +74,11 @@ fn main() {
     let b_win_rate = 0.98; // B almost always captures (sandbox funding is fixed)
 
     let mut runs = Vec::with_capacity(total_tasks);
-    let mut ev_a: f64 = 0.0; // expected value of routing to A
-    let mut ev_b: f64 = 0.0; // expected value of routing to B
     let mut b_wins = 0usize;
     let mut b_total = 0usize;
     let mut a_expires = 0usize;
     let mut a_total = 0usize;
+    let mut a_attempts = 0usize;
 
     // Price per task: 5.00 USDC = 5_000_000 atomic units (6 dp)
     let task_price: u64 = 5_000_000;
@@ -89,8 +93,8 @@ fn main() {
             task_id % 2 == 0
         } else {
             let b_rate = b_wins as f64 / b_total as f64;
-            ev_a = 0.0; // A always fails → buyer reclaims (EV = 0 after gas)
-            ev_b = b_rate * (task_price - (task_price * fee_bps / 10_000)) as f64;
+            let ev_a = 0.0; // A always fails → buyer reclaims (EV = 0 after gas)
+            let ev_b = b_rate * (task_price - (task_price * fee_bps / 10_000)) as f64;
             rng.next_f64() > epsilon || ev_b > ev_a
         };
 
@@ -110,6 +114,9 @@ fn main() {
         };
 
         let attempts = if passed { 1 } else if specialist == "A" { 2 } else { 1 };
+        if specialist == "A" {
+            a_attempts += attempts;
+        }
 
         let routed_by = if task_id <= 10 {
             "exploration (ε=0.15)".to_string()
@@ -142,7 +149,9 @@ fn main() {
         tasks: total_tasks,
         runs,
         raw_signals: RawSignals {
-            attempts_a: a_total * 2, // A always attempts twice
+            tasks_a: a_total,
+            tasks_b: b_total,
+            attempts_a: a_attempts,
             attempts_b: b_total,
             captures_b: b_wins,
             expired_a: a_expires,

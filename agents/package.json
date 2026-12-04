@@ -1,6 +1,14 @@
 {
   "name": "proof402-agents",
   "private": true,
+  "version": "0.1.0",
+  "description": "Proof402 agent runtime — buyer, specialists A/B, deployer, and the five-fact demo choreography (Bun + viem).",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/proof402/proof402.git",
+    "directory": "agents"
+  },
+  "bugs": "https://github.com/proof402/proof402/issues",
   "type": "module",
   "scripts": {
     "deploy": "bun run src/deploy.ts",
@@ -9,6 +17,7 @@
     "a": "bun run src/specialist-a.ts",
     "b": "bun run src/specialist-b.ts",
     "demo": "bun run src/demo.ts",
+    "receipts": "bun run src/receipts.ts",
     "hedera:fund": "bun run src/hedera-fund.ts"
   },
   "dependencies": {

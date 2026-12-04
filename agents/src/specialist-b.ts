@@ -14,7 +14,7 @@
 import verifierAbi from "../../contracts/abis/VaultExploitVerifier.json";
 import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { keyOf } from "./env";
-import { publicClient, resolveNetwork, walletClient } from "./chain";
+import { gasCeiling, publicClient, resolveNetwork, walletClient } from "./chain";
 import { loadDeployment } from "./deployment";
 import { loadManifest, taskByKind, toPolicy } from "./manifest";
 import { exploitEvidence } from "./evidence";
@@ -60,6 +60,7 @@ export async function attemptExploit(): Promise<void> {
     abi: escrowAbi,
     functionName: "submitEvidence",
     args: [BigInt(task.taskId), evidence],
+    ...gasCeiling(net),
   });
   const receipt = await pc.waitForTransactionReceipt({ hash: tx });
 

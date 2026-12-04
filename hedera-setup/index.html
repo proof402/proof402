@@ -71,7 +71,7 @@
     </div>
     <div class="field">
       <label for="rpcUrl">JSON-RPC Relay</label>
-      <input type="url" id="rpcUrl" value="https://testnet.hashio.io" spellcheck="false" />
+      <input type="url" id="rpcUrl" value="https://testnet.hashio.io/api" spellcheck="false" />
       <div class="hint">Leave as-is unless you run your own relay.</div>
     </div>
     <button type="submit" id="btn">Verify and save</button>
@@ -96,7 +96,7 @@ async function save(e) {
   e.preventDefault();
   const accountId = document.getElementById("accountId").value.trim();
   const privateKey = document.getElementById("privateKey").value.trim();
-  const rpcUrl = document.getElementById("rpcUrl").value.trim() || "https://testnet.hashio.io";
+  const rpcUrl = document.getElementById("rpcUrl").value.trim() || "https://testnet.hashio.io/api";
   const btn = document.getElementById("btn");
   const status = document.getElementById("status");
 

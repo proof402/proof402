@@ -123,6 +123,9 @@ export interface SimRun {
     routed_by: string;
   }>;
   raw_signals: {
+    /** Tasks routed to each specialist. Optional for older sim/1 files. */
+    tasks_a?: number;
+    tasks_b?: number;
     attempts_a: number;
     attempts_b: number;
     captures_b: number;

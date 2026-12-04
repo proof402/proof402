@@ -23,9 +23,16 @@ import { privateKeyToAccount } from "viem/accounts";
 const ROOT = join(import.meta.dir, "..");
 const ENV_PATH = join(ROOT, ".env");
 const PORT = 4310;
-const HASHIO = "https://testnet.hashio.io";
-const MIRROR = "https://testnet.mirror-node.hedera.com";
-const ALLOWED_RPC = new Set([HASHIO, "https://testnet.hashio.io/api"]);
+// The relay endpoint is https://testnet.hashio.io/api — the bare host now 302s
+// to a marketing page (hashgraph.com/hashio), which would make every JSON-RPC
+// call fail. Accept the bare form too (older docs use it) and normalize.
+const HASHIO = "https://testnet.hashio.io/api";
+// Hedera's public mirror-node hostnames have no hyphen: <net>.mirrornode.hedera.com
+// (mainnet-public / testnet / preview). An earlier typo here made every lookup
+// fail, which the UI then reported as "account not found" — a false negative,
+// not a bad account ID.
+const MIRROR = "https://testnet.mirrornode.hedera.com";
+const ALLOWED_RPC = new Set([HASHIO, "https://testnet.hashio.io"]);
 
 type SaveBody = { accountId?: string; privateKey?: string; rpcUrl?: string };
 
@@ -67,15 +74,30 @@ type MirrorAccount = {
   key?: { _type?: string; key?: string };
 };
 
-async function lookupAccount(accountId: string): Promise<MirrorAccount | null> {
+/**
+ * A transient lookup failure must never be reported as "this account does not
+ * exist" — that sends the user chasing a valid account ID.
+ */
+type Lookup =
+  | { kind: "found"; account: MirrorAccount }
+  | { kind: "missing" }
+  | { kind: "error"; detail: string };
+
+async function lookupAccount(accountId: string): Promise<Lookup> {
+  let res: Response;
   try {
-    const res = await fetch(`${MIRROR}/api/v1/accounts/${encodeURIComponent(accountId)}`, {
+    res = await fetch(`${MIRROR}/api/v1/accounts/${encodeURIComponent(accountId)}`, {
       signal: AbortSignal.timeout(12_000),
     });
-    if (!res.ok) return null;
-    return (await res.json()) as MirrorAccount;
+  } catch (e) {
+    return { kind: "error", detail: e instanceof Error ? e.message : String(e) };
+  }
+  if (res.status === 404) return { kind: "missing" };
+  if (!res.ok) return { kind: "error", detail: `mirror node returned HTTP ${res.status}` };
+  try {
+    return { kind: "found", account: (await res.json()) as MirrorAccount };
   } catch {
-    return null;
+    return { kind: "error", detail: "mirror node returned a non-JSON body" };
   }
 }
 
@@ -141,7 +163,12 @@ const server = Bun.serve({
       }
 
       const accountId = (body.accountId ?? "").trim();
-      const rpcUrl = (body.rpcUrl ?? "").trim() || HASHIO;
+      // Normalize: older docs list the bare host, but the JSON-RPC endpoint is
+      // /api. Saving the bare form would 302 every viem call to a landing page.
+      const rpcUrl =
+        ((body.rpcUrl ?? "").trim() || HASHIO).replace(/\/$/, "") === "https://testnet.hashio.io"
+          ? HASHIO
+          : (body.rpcUrl ?? "").trim() || HASHIO;
 
       if (!/^0\.0\.\d{1,10}$/.test(accountId)) {
         return json({ ok: false, error: "Account ID must look like 0.0.12345." }, 400);
@@ -162,8 +189,17 @@ const server = Bun.serve({
       }
 
       // Ask Hedera which address this account owns — the real check.
-      const acct = await lookupAccount(accountId);
-      if (!acct) {
+      const lookup = await lookupAccount(accountId);
+      if (lookup.kind === "error") {
+        return json(
+          {
+            ok: false,
+            error: `Could not reach Hedera's mirror node to verify this account, so nothing was saved. Try again in a moment. (${lookup.detail})`,
+          },
+          502,
+        );
+      }
+      if (lookup.kind === "missing") {
         return json(
           {
             ok: false,
@@ -172,6 +208,7 @@ const server = Bun.serve({
           400,
         );
       }
+      const acct = lookup.account;
       if (acct.deleted) {
         return json({ ok: false, error: `Account ${accountId} has been deleted on testnet.` }, 400);
       }

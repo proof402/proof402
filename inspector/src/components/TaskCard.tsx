@@ -1,9 +1,10 @@
 import type { Task } from "../types";
-import { fmt6, short, shortHash, timeLeft } from "../format";
+import { deadlineLabel, ensName, fmt6, short, shortHash } from "../format";
 import { StateBadge } from "./Badges";
 
 export function TaskCard({ task, onOpen }: { task: Task; onOpen: (id: number) => void }) {
-  const dl = timeLeft(task.deadline);
+  const dl = deadlineLabel(task.deadline, task.state);
+  const seller = ensName(task.seller);
   return (
     <button
       onClick={() => onOpen(task.task_id)}
@@ -17,7 +18,9 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: (id: number) =>
         <span className="text-zinc-500">hold</span>
         <span className="font-medium text-zinc-100">{fmt6(task.max_amount)}</span>
         <span className="text-zinc-500">seller</span>
-        <span className="font-mono text-xs text-zinc-300">{short(task.seller, 6)}</span>
+        <span className="font-mono text-xs text-zinc-300" title={task.seller}>
+          {seller ?? short(task.seller, 6)}
+        </span>
         <span className="text-zinc-500">policy</span>
         <span className="font-mono text-xs text-cyan-300/90">{shortHash(task.policy_hash)}</span>
         <span className="text-zinc-500">attempts</span>
@@ -26,7 +29,7 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: (id: number) =>
           {task.attempts > 0 && <span className="text-zinc-500">(all recorded onchain)</span>}
         </span>
         <span className="text-zinc-500">deadline</span>
-        <span className={dl.expired ? "text-zinc-500" : "text-zinc-300"}>{dl.text}</span>
+        <span className={dl.muted ? "text-zinc-500" : "text-zinc-300"}>{dl.text}</span>
       </div>
       <div className="mt-3 text-[11px] text-zinc-600 group-hover:text-cyan-400/70">
         click for terms, attempt timeline, receipt →

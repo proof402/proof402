@@ -50,6 +50,45 @@ Everything a judge can verify onchain:
 | ChallengeVault (template) | [0x8266b9de…](https://sepolia.basescan.org/address/0x8266b9de89c185b682d18e0c42228e58079b128e) |
 | ChallengeCoin (sandbox) | [0xa52b46d3…](https://sepolia.basescan.org/address/0xa52b46d3268f1ece54f77500d6aa301b51061535) |
 
+**The same five facts, live on Hedera testnet (chain 296, [Hashscan](https://hashscan.io/testnet)):**
+
+| Event | Transaction |
+|-------|-------------|
+| Task A created (5.00 held) | [0x896167da…](https://hashscan.io/testnet/tx/0x896167da0f28752ae4b34d5f699254673f2ba076ace8ba5a15c2c968f3d678d1) |
+| Task B created (5.00 held) | [0x53828d75…](https://hashscan.io/testnet/tx/0x53828d75ea3af60ef78be494f9d4c80ad9b9434defbb539aa50ed54c08083375) |
+| Specialist A attempt 1 (neutral fail) | [0x6ae0c971…](https://hashscan.io/testnet/tx/0x6ae0c971b10b4e9aec29110875610734d8ec04ed8144f2e78da5e5dd00346ccd) |
+| Specialist A attempt 2 (neutral fail) | [0x2d77f642…](https://hashscan.io/testnet/tx/0x2d77f64256ccec64d41db0a490e9bdff079491eda946e50cef35ac69a216dc16) |
+| Specialist B captures (4.95 + 0.05 fee) | [0x245a8178…](https://hashscan.io/testnet/tx/0x245a8178c70e25167fac178745bb7d5fce7c29e836e69065c5de9d54b4a175f7) |
+| Buyer reclaims Task A (5.00 back) | [0x3e682ce2…](https://hashscan.io/testnet/tx/0x3e682ce2acf22b8c8439ec1591ed7ef210f1187a4dce48fa724924e0986e6a23) |
+| Treasury sweeps fee (0.05) | [0x8d19b9a4…](https://hashscan.io/testnet/tx/0x8d19b9a48386ba86e7f3e736fd6284f5745edabb44fc2368cb4a9c3a72b271f4) |
+
+Deployed via the official Hashio JSON-RPC relay with ECDSA credentials (every write gas-capped at 9M — the relay's estimator rejects some calls Base accepts). Final state, verifiable on Hashscan: **escrow 0.00 · buyer 95.00 · Specialist B +4.95 · treasury 0.05 · solvency shortfall 0.** Receipts: [`receipts/receipt-task-A-hedera.json`](receipts/receipt-task-A-hedera.json) · [`receipts/receipt-task-B-hedera.json`](receipts/receipt-task-B-hedera.json).
+
+| Contract | Address |
+|----------|---------|
+| Proof402Escrow | [0x3e76f612…](https://hashscan.io/testnet/address/0x3e76f612abc4b3d5c40c232efe1464a61096ae99) |
+| VaultExploitVerifier | [0x237e54fe…](https://hashscan.io/testnet/address/0x237e54fe7e8e66bf6504f14d411f4b310fe5c2cc) |
+| ChallengeVaultFactory | [0x59b2a4b0…](https://hashscan.io/testnet/address/0x59b2a4b0e859f0b302e76c4af4a0b2163b5e5594) |
+| ChallengeVault (template) | [0xd6e8b4ae…](https://hashscan.io/testnet/address/0xd6e8b4ae3fb34d234fb3c8ba15049c339533472d) |
+| ChallengeCoin (sandbox) | [0x568540ee…](https://hashscan.io/testnet/address/0x568540eee9a5791dfd07839ff3a628c8753720e0) |
+| MockUSDC (settlement token) | [0xa44d7277…](https://hashscan.io/testnet/address/0xa44d7277deac6fb6f0bee02297a80b96ea76d445) |
+
+One honesty note: on Hedera the settlement token is our own 6-decimal **MockUSDC**, not Circle's — the native HTS USDC at the long-zero address requires per-recipient token association, which would fail escrow transfers mid-demo. The settlement mechanics (hold → verify → capture/reclaim → fee sweep) are exactly what the Base leg demonstrates with real Circle USDC.
+
+---
+
+## What a judge sees
+
+The inspector reads the Go indexer, which derives every row from observed onchain events — there is no seeded data and no mock mode in the LIVE tab.
+
+![Live tasks](assets/shots/inspector-list.png)
+
+One 5.00 USDC hold per task, opposite outcomes: **Task 1 reclaimed on expiry, Task 2 captured on verified evidence.** The sellers are ENS subnames, and the deadline column reports the timestamp rather than a misleading countdown once an outcome is settled.
+
+![Task detail](assets/shots/inspector-detail.png)
+
+Every claim is traceable to a transaction: the policy hash, buyer/seller, verifier, target, invariant, the sandbox balance before and after adjudication (`5.00 → 0.00 CCOIN` — the invariant was broken), both settlement transactions, and a downloadable `proof402.receipt/1`.
+
 ---
 
 ## How it works
@@ -266,15 +305,22 @@ cd simulator && cargo run --release
    into a no-op (found during end-to-end testing). This is a known interaction
    between defensive try/catch and gas estimation that we turned into a guard.
 
+8. **Hedera relay quirk (observed Dec 4).** Hashio's `eth_getTransactionReceipt`
+   is rock-solid, but its *ranged* `eth_getLogs` flap: the identical scan
+   returned our `TaskReclaimed` event once, then empty for 15+ minutes. The
+   receipt builder therefore retries the scan and can fall back to decoding the
+   terminal tx's own receipt logs (`bun run receipts A 0x<tx>`) — the amounts
+   still come from chain data, never from the caller.
+
 ## Cross-chain ports
 
 - **Tachi (Bitcoin L2):** our contracts are chain-agnostic Solidity. See
   [docs/tachi-mapping.md](docs/tachi-mapping.md) for the exact lifecycle
   correspondence (hexagonal escrow → sats, same state machine).
 
-- **Hedera:** EVM-compatible via the JSON-RPC Relay. See
-  [docs/hedera-deployment.md](docs/hedera-deployment.md) for the sub-second
-  finality port (same contracts, chain_id=296).
+- **Hedera:** **deployed and demoed** — the five-fact table above links every
+  transaction on Hashscan. [docs/hedera-deployment.md](docs/hedera-deployment.md)
+  documents the reproducible path (ECDSA credentials, Hashio relay, chain 296).
 
 ---
 

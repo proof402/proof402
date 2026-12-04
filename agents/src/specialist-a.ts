@@ -11,7 +11,7 @@
 import verifierAbi from "../../contracts/abis/VaultExploitVerifier.json";
 import escrowAbi from "../../contracts/abis/Proof402Escrow.json";
 import { addressOf, keyOf } from "./env";
-import { publicClient, resolveNetwork, walletClient } from "./chain";
+import { gasCeiling, publicClient, resolveNetwork, walletClient } from "./chain";
 import { loadDeployment } from "./deployment";
 import { loadManifest, taskByKind } from "./manifest";
 import { invalidCreditWrongParty, invalidWithdrawOnly } from "./evidence";
@@ -45,6 +45,7 @@ export async function attemptInvalid(which: 1 | 2): Promise<void> {
     abi: escrowAbi,
     functionName: "submitEvidence",
     args: [BigInt(task.taskId), evidence],
+    ...gasCeiling(net),
   });
   const receipt = await pc.waitForTransactionReceipt({ hash: tx });
 

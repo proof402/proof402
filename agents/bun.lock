@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "veri402-agents",
+      "name": "proof402-agents",
       "dependencies": {
         "viem": "^2.58.8",
       },
