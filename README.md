@@ -180,7 +180,7 @@ ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deplo
 | Lean 4 proofs | `cd lean && lake build` | single terminal transition, reclaim only after deadline, invalid attempts keep the task Open, solvency |
 | Policy-hash parity | `cd agents && bun run golden` · `cd policy && cabal run proof402-policy -- check` | Solidity = TypeScript = Haskell on golden vectors and live tasks |
 | Indexer | `cd indexer && go test -race ./...` | reorg rollback, CSP and Trusted Types, per-IP limits, live-push backpressure, caching, heist guard |
-| Anyone, any task | the site's "Check against the chain", or [`docs/verify.md`](docs/verify.md) | terms, hash, proofs and the token transfer, read from the chain without this project's server |
+| Anyone, any task | the site's "Check against the chain", `npx proof402-verify <id>`, or [`docs/verify.md`](docs/verify.md) | terms, hash, proofs and the token transfer, read from the chain without this project's server |
 | Live identity | `bun run ens:verify` · `bun run tachi:registry check` | ENSIP-28 consents; registry ⇄ ENS ⇄ seller binding |
 
 ## Architecture
@@ -212,6 +212,7 @@ flowchart LR
 | `agents/` | TypeScript (Bun + viem) | buyer, specialists, always-on loop, x402 sellers/clients, ENS and Tachi scripts | contract ABIs + `deployments/*.json`; policy encoding shared with `policy/` |
 | `indexer/` | Go | event ingester, REST API, receipts, guarded heist endpoint | Go bindings generated from the escrow and verifier ABIs |
 | `inspector/` | React + Vite | the site | the indexer's REST API; registry + ENS read live |
+| `verify/` | TypeScript (npm package) | `proof402-verify`: the site's chain checks as a command line and library | bundles `inspector/src/verify.ts`; reads the API and Base Sepolia's public RPC |
 | `policy/` | Haskell | pure policy-hash compiler | golden vectors that must match Solidity and `agents/` |
 | `lean/` | Lean 4 | state-machine proofs | the escrow's states and transitions |
 | `simulator/` | Rust | 1,000-task routing simulation, always labeled SIMULATED | nothing live; the site reads its JSON output only |

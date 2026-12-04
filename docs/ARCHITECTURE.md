@@ -480,7 +480,7 @@ The same checks can be run by hand: [`verify.md`](verify.md).
 | Token conservation (Tachi escrow, intake) | conservation fuzz tests |
 | API edge behaviour | `indexer/edge_test.go`, `stream_test.go`, run with `-race` |
 
-Counts: 91 Foundry tests, 7 Lean theorems, 13 Haskell tests, 40 Go tests, 26 Bun tests
+Counts: 91 Foundry tests, 7 Lean theorems, 13 Haskell tests, 40 Go tests, 47 Bun tests
 (inspector and agents), the C suite and the Rust simulator's tests. `scripts/test-all.sh`
 runs every suite whose tool is installed and fails if any fails.
 

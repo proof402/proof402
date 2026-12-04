@@ -1,7 +1,7 @@
 # Verify it yourself
 
 Nothing Proof402's server says needs to be trusted. Each claim on the site and in the
-receipts can be checked against the chain with public tools. This page shows how, three
+receipts can be checked against the chain with public tools. This page shows how, four
 ways, from easiest to most independent.
 
 All examples use Base Sepolia (chain `84532`), the escrow
@@ -18,7 +18,20 @@ every proof's verdict, and the settlement event plus the token's own `Transfer`.
 summary says how many reads it made; none go to Proof402's server. The code is
 `inspector/src/verify.ts`.
 
-## 2. With Foundry's `cast`
+## 2. From the command line
+
+The same eight checks, packaged as [`proof402-verify`](../verify/README.md):
+
+```bash
+npx proof402-verify 76            # or --json for one JSON object
+```
+
+It reads the task and its proofs from the API, checks both answers' signatures
+(secp256k1 and ML-DSA-65), then runs the eight checks against Base Sepolia's public RPC
+(`--rpc` to use your own node). Exit status 0 means every check passed. From a clone
+without npm: `cd verify && bun install && bun run build && node dist/bin.js 76`.
+
+## 3. With Foundry's `cast`
 
 ```bash
 R=https://sepolia.base.org
@@ -77,7 +90,7 @@ those are worthless sandbox tokens, which is why the filter above keeps only USD
 **Who was paid?** The recipient must equal the `seller` in the terms. A capture can pay no
 one else: the escrow reads the payee from the stored policy, never from the caller.
 
-## 3. From a receipt
+## 4. From a receipt
 
 Each receipt (`receipts/*.json`, or `GET /v1/tasks/{chain}/{id}/receipt`) names the
 transactions it was built from: `outcome.tx` and `evidence.attempts[].tx`. Open them on

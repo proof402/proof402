@@ -117,6 +117,12 @@ Easiest: open `https://proof402.isworking.dev/tasks/<id>` and press **Check agai
 chain**. The browser runs eight checks against Base Sepolia's public RPC, not Proof402's
 server.
 
+From a shell, the same eight checks plus the API's signatures:
+
+```bash
+npx proof402-verify <id> --json   # exit 0: every check passed
+```
+
 Independently, with Foundry's `cast`:
 
 ```bash

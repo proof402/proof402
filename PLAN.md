@@ -76,7 +76,7 @@ records who made each call.
 | Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
 | Signed answers, MCP | every API answer signed with secp256k1 and ML-DSA-65; the MCP tools return the same bytes as the routes | `indexer/parity_test.go`, `/.well-known/proof402-keys.json` |
 | Native hashing | C11 keccak-256 and policy hash, equal to go-ethereum on 511 vectors; sanitizers and libFuzzer | `native/`, `indexer/native_test.go` |
-| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 40 Go and 26 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
+| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 40 Go and 47 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
 
 ## 5. Open questions
 
@@ -167,10 +167,12 @@ recorded in every receipt. What is missing is discovery and a review process.
 *Options.* (a) Publish the same checks as a package plus a CLI
 (`proof402-verify <task>`). (b) Expose them as an MCP tool. (c) Both, sharing one module.
 
-*Where it stands.* (b) is live: `check_task_onchain` on the MCP server (and
+*Where it stands.* Both. (b): `check_task_onchain` on the MCP server (and
 `GET /v1/tasks/{chain}/{id}/check`) runs seven checks, reading through the server's own RPC
-connection. (a) is not built; it is the only option in
-which the agent asks the chain's public RPC itself.
+connection. (a): `proof402-verify` (`verify/`) runs the site's eight checks against the
+chain's public RPC and also verifies the API's signatures; it bundles
+`inspector/src/verify.ts` at build time, so the browser and the command line share one
+module.
 
 ### 5.7 What is an agent's identity when it has no name?
 
