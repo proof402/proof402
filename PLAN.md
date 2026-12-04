@@ -251,4 +251,4 @@ HEIST (gas)   0x3E2DF86Daf10821B0D6ce9135f29A7275Fa360B3
 - [x] No secrets in the repository or its history (gitleaks + key-derivation sweep)
 - [x] Every task on the site re-checks against the chain from a clean browser
 - [x] CI runs every suite, with coverage and the regression job, on each push
-- [ ] All public links checked from a clean browser once the repository is public
+- [x] All public links checked from a clean browser once the repository is public
