@@ -27,6 +27,7 @@ import registryAbi from "../../contracts/abis/AgentRegistry.json";
 import { REPO_ROOT, addressOf, env, keyOf } from "./env";
 import { explorerBase, gasCeiling, publicClient, resolveNetwork, walletClient, type Network } from "./chain";
 import { AGENT_NAMES, resolveAgents, resolveForSettlement } from "./identity";
+import { ensRefFromServices, type EnsChainId } from "./ens-resolve";
 
 const BIN = (name: string): Hex =>
   readFileSync(join(REPO_ROOT, "contracts", "bytecode", `${name}.bin`), "utf8").trim() as Hex;
@@ -62,7 +63,7 @@ export type RegistrationFile = {
   type: string;
   name: string;
   description: string;
-  services: Array<{ name: string; endpoint: string; version?: string }>;
+  services: Array<{ name: string; endpoint: string; version?: string; chainId?: number }>;
   x402Support: boolean;
   active: boolean;
   registrations: Array<{ agentId: number; agentRegistry: string }>;
@@ -242,6 +243,7 @@ export async function resolveSpecialistForHire(
 ): Promise<HireIdentity> {
   const expected = addressOf(who);
   let name: string = AGENT_NAMES[who]; // used only where no registry is deployed on this chain
+  let ensChain: EnsChainId = 1;
   const out: HireIdentity = { address: expected, ensName: name, ensResolved: null, ensBlock: "0" };
 
   if (existsSync(DEPLOYMENT_PATH(net))) {
@@ -269,9 +271,10 @@ export async function resolveSpecialistForHire(
       const file = uri.startsWith("data:application/json;base64,")
         ? (JSON.parse(Buffer.from(uri.slice(29), "base64").toString("utf8")) as RegistrationFile)
         : null;
-      const listed = file?.services.find((s) => s.name === "ENS")?.endpoint;
+      const listed = ensRefFromServices(file?.services);
       if (!listed) throw new Error(`ERC-8004 agent #${id} lists no ENS service in its registration file — refusing to hire`);
-      name = listed;
+      name = listed.name;
+      ensChain = listed.chainId;
       out.ensName = name;
       out.registry = { address: dep.address, agentId: id, agentWallet: wallet };
     } else {
@@ -281,7 +284,7 @@ export async function resolveSpecialistForHire(
     out.note = `no ERC-8004 registry on ${net} — identity via ENS only`;
   }
 
-  const res = await resolveForSettlement(name, expected);
+  const res = await resolveForSettlement(name, expected, ensChain);
   out.ensResolved = res.proof.address;
   out.ensBlock = res.proof.resolvedAtBlock.toString();
   if ("error" in res) {

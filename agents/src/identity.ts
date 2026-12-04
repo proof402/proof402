@@ -1,5 +1,5 @@
 /**
- * Proof402 — ENS identity resolution on Base mainnet.
+ * Proof402 — ENS identity resolution (any ENS name, via the Universal Resolver).
  *
  * The deep-integration gate this module exists to pass: if ENS is removed, the
  * hire flow itself must break, not just the display layer. So the buyer agent
@@ -13,7 +13,8 @@
  *   names     buyer/a/b .pay402.base.eth
  */
 
-import { createPublicClient, defineChain, http, keccak256, toBytes, concat, type Hex } from "viem";
+import { defineChain, keccak256, toBytes, concat, type Hex } from "viem";
+import { ENS_CHAINS, resolveEns, type EnsChainId } from "./ens-resolve";
 import { env } from "./env";
 import { REPO_ROOT } from "./env";
 import { readFileSync } from "node:fs";
@@ -63,54 +64,36 @@ export function namehash(name: string): Hex {
 
 // ------------------------------------------------------------------ resolution --
 
-let client: ReturnType<typeof createPublicClient> | null = null;
-function mainnetClient() {
-  if (!client) {
-    client = createPublicClient({ chain: BASE_MAINNET, transport: http() });
-  }
-  return client;
-}
-
 export type EnsProof = {
   name: string;
   node: Hex;
   address: string | null;
   resolvedAtBlock: bigint;
   rpc: string;
+  /** Network the name was resolved on (1 = Ethereum mainnet incl. L2 names via CCIP, 11155111 = Sepolia/ENSv2). */
+  chainId: EnsChainId;
+  resolver: string | null;
   error?: string;
 };
 
 /**
- * Resolve one name onchain. Never throws — a resolution failure is reported
- * honestly in the proof object so the caller can fall back and the receipt can
- * say what actually happened.
+ * Resolve one name through the ENS Universal Resolver (ens-resolve.ts), so any
+ * ENS name works: ENSv1 .eth, Basenames via CCIP-Read, ENSv2 on Sepolia. Never
+ * throws — a failure is reported in the proof so the caller can fall back and
+ * the receipt says what actually happened.
  */
-export async function resolveName(name: string): Promise<EnsProof> {
-  const node = namehash(name);
-  try {
-    const pc = mainnetClient();
-    // follow the registry: a name may point at a resolver other than the stock one
-    const resolvedAtBlock = await pc.getBlockNumber();
-    const set = await pc.readContract({ address: ENS_REGISTRY, abi: RESOLVER_ABI, functionName: "resolver", args: [node], blockNumber: resolvedAtBlock });
-    const resolver = set === "0x0000000000000000000000000000000000000000" ? ENS_RESOLVER : set;
-    const address = await pc.readContract({ address: resolver, abi: ADDR_ABI, functionName: "addr", args: [node], blockNumber: resolvedAtBlock });
-    return {
-      name,
-      node,
-      address: address === "0x0000000000000000000000000000000000000000" ? null : address,
-      resolvedAtBlock,
-      rpc: BASE_MAINNET.rpcUrls.default.http[0],
-    };
-  } catch (e) {
-    return {
-      name,
-      node,
-      address: null,
-      resolvedAtBlock: 0n,
-      rpc: BASE_MAINNET.rpcUrls.default.http[0],
-      error: e instanceof Error ? e.message : String(e),
-    };
-  }
+export async function resolveName(name: string, chainId: EnsChainId = 1): Promise<EnsProof> {
+  const r = await resolveEns({ name, chainId });
+  return {
+    name: r.name,
+    node: r.node,
+    address: r.address,
+    resolvedAtBlock: r.block,
+    rpc: ENS_CHAINS[chainId].rpc,
+    chainId,
+    resolver: r.resolver,
+    ...(r.error ? { error: r.error } : {}),
+  };
 }
 
 /**
@@ -136,8 +119,9 @@ export async function resolveAgents(): Promise<Record<keyof typeof AGENT_NAMES, 
 export async function resolveForSettlement(
   name: string,
   expected: `0x${string}`,
+  chainId: EnsChainId = 1,
 ): Promise<{ address: `0x${string}`; proof: EnsProof } | { error: string; proof: EnsProof }> {
-  const proof = await resolveName(name);
+  const proof = await resolveName(name, chainId);
   if (!proof.address) {
     return { error: `ENS resolution unavailable for ${name} (${proof.error ?? "no record"})`, proof };
   }

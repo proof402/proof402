@@ -233,7 +233,7 @@ function Agents() {
           <a className="underline decoration-zinc-700 hover:text-zinc-300" href={`https://sepolia.basescan.org/address/${reg}#readContract`} target="_blank" rel="noreferrer">
             ERC-8004 registry
           </a>{" "}
-          → registration file → ENS name → resolver (Base mainnet)
+          → registration file → ENS name → Universal Resolver (any ENS name: v1, L2 via CCIP, ENSv2)
         </p>
       </div>
       {status === "loading" && <p className="mt-3 text-xs text-zinc-500">resolving…</p>}
@@ -245,6 +245,7 @@ function Agents() {
               <tr>
                 <th className="py-1 pr-3 font-medium">agent</th>
                 <th className="py-1 pr-3 font-medium">ENS name</th>
+                <th className="py-1 pr-3 font-medium">resolved on</th>
                 <th className="py-1 pr-3 font-medium">registry wallet</th>
                 <th className="py-1 pr-3 font-medium" title="the name's addr record equals the registry wallet">name → wallet</th>
                 <th className="py-1 pr-3 font-medium" title="ENSIP-25: agent-registration[registry][id] = 1 on the name">ENSIP-25</th>
@@ -259,6 +260,7 @@ function Agents() {
                       {a.name || "—"}
                     </a>
                   </td>
+                  <td className="py-1.5 pr-3 font-sans text-zinc-500">{a.network}</td>
                   <td className="py-1.5 pr-3" title={a.wallet}>{`${a.wallet.slice(0, 8)}…${a.wallet.slice(-6)}`}</td>
                   <td className="py-1.5 pr-3">{ok(!!a.resolved && a.resolved.toLowerCase() === a.wallet.toLowerCase())}</td>
                   <td className="py-1.5 pr-3">{ok(a.ensip25)}</td>

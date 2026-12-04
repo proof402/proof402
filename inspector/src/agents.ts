@@ -2,29 +2,30 @@
  * Agent names, discovered live — nothing about names is hard-coded here.
  *
  *   1. ERC-8004 registry (Base Sepolia): every agentId → agentWallet + registration
- *      file (tokenURI); the file's ENS service names the agent.
- *   2. ENS (Base mainnet, via the registry-set resolver): the name must resolve to that
- *      agentWallet AND carry the ENSIP-25 record agent-registration[<registry>][<id>] = "1".
+ *      file (tokenURI); the file's ENS service names the agent and its network
+ *      (`chainId`: 1 = Ethereum mainnet, the default; 11155111 = Sepolia, ENSv2).
+ *   2. ENS Universal Resolver on that network (CCIP-Read included), so any ENS name
+ *      works: ENSv1 .eth, L2 names like Basenames, ENSv2 names. The name must resolve
+ *      to that agentWallet AND carry ENSIP-25 agent-registration[<registry>][<id>] = "1".
  *
  * A name is shown only when both directions agree; anything else shows the address.
  */
 import { useSyncExternalStore } from "react";
-import { createPublicClient, http, namehash, parseAbi, type Hex } from "viem";
-import { base, baseSepolia } from "viem/chains";
+import { createPublicClient, http, parseAbi, type Hex } from "viem";
+import { baseSepolia, mainnet, sepolia } from "viem/chains";
+import { normalize } from "viem/ens";
 
 const AGENT_REGISTRY = { chainId: 84532, address: "0x8063564c4d1d4a69a246db493e0f43473bb4a96a" as Hex };
-const ENS_REGISTRY = "0xb94704422c2a1e396835a571837aa5ae53285a95" as Hex; // Basenames registry
-const ZERO = "0x0000000000000000000000000000000000000000";
+const ENS_NETWORKS = {
+  1: { label: "Ethereum", chain: mainnet, rpc: "https://ethereum-rpc.publicnode.com" },
+  11155111: { label: "Sepolia · ENSv2", chain: sepolia, rpc: "https://ethereum-sepolia-rpc.publicnode.com" },
+} as const;
+type EnsNet = keyof typeof ENS_NETWORKS;
 
 const regAbi = parseAbi([
   "function nextAgentId() view returns (uint256)",
   "function tokenURI(uint256) view returns (string)",
   "function getAgentWallet(uint256) view returns (address)",
-]);
-const ensAbi = parseAbi([
-  "function resolver(bytes32) view returns (address)",
-  "function addr(bytes32) view returns (address)",
-  "function text(bytes32,string) view returns (string)",
 ]);
 
 /** ERC-7930 interoperable address (EVM form) — the registry key ENSIP-25 uses. */
@@ -38,6 +39,7 @@ export type AgentIdentity = {
   agentId: number;
   wallet: string;
   name: string;
+  network: string;
   resolved: string | null;
   ensip25: boolean;
   verified: boolean;
@@ -51,7 +53,8 @@ const set = (s: State) => {
   listeners.forEach((l) => l());
 };
 
-function decodeDataUri(uri: string): { name?: string; services?: { name: string; endpoint: string }[] } | null {
+type RegFile = { name?: string; services?: { name: string; endpoint: string; chainId?: number }[] };
+function decodeDataUri(uri: string): RegFile | null {
   try {
     if (uri.startsWith("data:application/json;base64,")) return JSON.parse(atob(uri.slice(29)));
     if (uri.startsWith("data:application/json,")) return JSON.parse(decodeURIComponent(uri.slice(22)));
@@ -61,34 +64,36 @@ function decodeDataUri(uri: string): { name?: string; services?: { name: string;
   return null;
 }
 
+const ensClients = new Map<number, ReturnType<typeof createPublicClient>>();
+function ensClient(id: EnsNet) {
+  if (!ensClients.has(id)) ensClients.set(id, createPublicClient({ chain: ENS_NETWORKS[id].chain, transport: http(ENS_NETWORKS[id].rpc) }));
+  return ensClients.get(id)!;
+}
+
 async function discover(): Promise<AgentIdentity[]> {
-  const sepolia = createPublicClient({ chain: baseSepolia, transport: http(), batch: { multicall: true } });
-  const mainnet = createPublicClient({ chain: base, transport: http(), batch: { multicall: true } });
+  const sepoliaBase = createPublicClient({ chain: baseSepolia, transport: http(), batch: { multicall: true } });
   const reg = { address: AGENT_REGISTRY.address, abi: regAbi } as const;
-  const next = Number(await sepolia.readContract({ ...reg, functionName: "nextAgentId" }));
+  const next = Number(await sepoliaBase.readContract({ ...reg, functionName: "nextAgentId" }));
   const ids = Array.from({ length: Math.max(0, next - 1) }, (_, i) => i + 1);
-  const regKey = erc7930(AGENT_REGISTRY.chainId, AGENT_REGISTRY.address);
 
   return Promise.all(
     ids.map(async (agentId) => {
       const [uri, wallet] = await Promise.all([
-        sepolia.readContract({ ...reg, functionName: "tokenURI", args: [BigInt(agentId)] }),
-        sepolia.readContract({ ...reg, functionName: "getAgentWallet", args: [BigInt(agentId)] }),
+        sepoliaBase.readContract({ ...reg, functionName: "tokenURI", args: [BigInt(agentId)] }),
+        sepoliaBase.readContract({ ...reg, functionName: "getAgentWallet", args: [BigInt(agentId)] }),
       ]);
-      const file = decodeDataUri(uri);
-      const name = file?.services?.find((s) => s.name === "ENS")?.endpoint ?? file?.name ?? "";
-      const out: AgentIdentity = { agentId, wallet, name, resolved: null, ensip25: false, verified: false };
-      if (!name) return out;
-      const node = namehash(name);
-      const resolver = await mainnet.readContract({ address: ENS_REGISTRY, abi: ensAbi, functionName: "resolver", args: [node] });
-      if (resolver === ZERO) return out;
+      const svc = decodeDataUri(uri)?.services?.find((s) => s.name === "ENS");
+      const net = (svc?.chainId ?? 1) as EnsNet;
+      const out: AgentIdentity = { agentId, wallet, name: svc?.endpoint ?? "", network: ENS_NETWORKS[net]?.label ?? `chain ${net}`, resolved: null, ensip25: false, verified: false };
+      if (!svc?.endpoint || !(net in ENS_NETWORKS)) return out;
+      const name = normalize(svc.endpoint);
+      const c = ensClient(net);
+      const key = `agent-registration[${erc7930(AGENT_REGISTRY.chainId, AGENT_REGISTRY.address)}][${agentId}]`;
       const [addr, rec] = await Promise.all([
-        mainnet.readContract({ address: resolver, abi: ensAbi, functionName: "addr", args: [node] }).catch(() => ZERO),
-        mainnet
-          .readContract({ address: resolver, abi: ensAbi, functionName: "text", args: [node, `agent-registration[${regKey}][${agentId}]`] })
-          .catch(() => ""),
+        c.getEnsAddress({ name }).catch(() => null),
+        c.getEnsText({ name, key }).catch(() => null),
       ]);
-      out.resolved = addr === ZERO ? null : addr;
+      out.resolved = addr ?? null;
       out.ensip25 = rec === "1";
       out.verified = !!out.resolved && out.resolved.toLowerCase() === wallet.toLowerCase() && out.ensip25;
       return out;
@@ -131,4 +136,4 @@ export function verifiedName(address: string): string | null {
   return state.agents.find((x) => x.verified && x.wallet.toLowerCase() === a)?.name ?? null;
 }
 
-export const AGENT_SOURCES = { registry: AGENT_REGISTRY, ensRegistry: ENS_REGISTRY };
+export const AGENT_SOURCES = { registry: AGENT_REGISTRY };

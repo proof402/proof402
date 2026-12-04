@@ -33,7 +33,8 @@
     "ens:verify": "bun run src/ens-verify.ts",
     "ens:l1": "bun run src/ens-l1-check.ts",
     "tachi:registry": "bun run src/tachi/registry.ts",
-    "tachi:x402": "bun run src/tachi/x402.ts"
+    "tachi:x402": "bun run src/tachi/x402.ts",
+    "ens:check": "bun run src/ens-check.ts"
   },
   "dependencies": {
     "@hashgraph/sdk": "^2.81.0",
