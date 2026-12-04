@@ -34,3 +34,9 @@ runtime/
 
 # --- graphify generated artifacts ---
 graphify-out/
+
+# Haskell build output (was committed by mistake in 0f484da)
+policy/dist-newstyle/
+
+# private notes (strategy, schedule) — never committed
+.local/
