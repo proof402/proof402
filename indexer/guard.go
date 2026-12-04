@@ -20,9 +20,7 @@ import (
 	"context"
 	"fmt"
 	"math/big"
-	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 )
@@ -50,21 +48,6 @@ func NewHeistGuard(cooldown time.Duration, perIPHour, dailyCap int, gasFloor *bi
 
 // clientIP prefers the edge-provided address (Fly / Cloudflare), then the
 // first X-Forwarded-For hop, then the socket peer.
-func clientIP(r *http.Request) string {
-	for _, h := range []string{"Fly-Client-IP", "CF-Connecting-IP"} {
-		if v := strings.TrimSpace(r.Header.Get(h)); v != "" {
-			return v
-		}
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.TrimSpace(strings.Split(xff, ",")[0])
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
 
 type guardRefusal struct {
 	Verdict    string `json:"verdict"` // "rate_limited" | "daily_cap" | "out_of_gas"

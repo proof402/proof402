@@ -32,6 +32,7 @@ func (a *APIServer) Handler() http.Handler {
 	mux.HandleFunc("/v1/tasks", a.handleTasks)
 	mux.HandleFunc("/v1/tasks/", a.handleTaskSubroutes)
 	mux.HandleFunc("/v1/stats", a.handleStats)
+	mux.HandleFunc("/v1/csp-report", handleCSPReport)
 	if a.Heist != nil {
 		if a.Guard != nil {
 			mux.HandleFunc("/v1/heist", guardedHeist(a.Heist, a.Guard))
@@ -55,21 +56,7 @@ func (a *APIServer) Handler() http.Handler {
 	if a.StaticDir != "" {
 		mux.Handle("/", spa(a.StaticDir))
 	}
-	return cors(mux)
-}
-
-func cors(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-PAYMENT")
-		w.Header().Set("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	return NewEdge(a.StaticDir).Wrap(mux)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -213,7 +200,9 @@ func orEmpty(m map[string]int64) map[string]int64 {
 
 func serve(addr string, handler http.Handler) {
 	log.Printf("[api] listening on %s", addr)
-	_ = http.ListenAndServe(addr, handler)
+	if err := newServer(addr, handler).ListenAndServe(); err != nil {
+		log.Printf("[api] server stopped: %v", err)
+	}
 }
 
 // spa serves the built inspector; unknown paths fall back to index.html so
