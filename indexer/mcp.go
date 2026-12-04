@@ -622,7 +622,7 @@ func (a *APIServer) checkOnchain(ctx context.Context, t *Task) (map[string]any, 
 		return nil, fmt.Errorf("this server has no chain connection")
 	}
 	client := a.Ingestor.Client
-	escrow := common.HexToAddress(a.EscrowHex)
+	escrow := common.HexToAddress(t.Escrow)
 	caller, err := escbind.NewProof402EscrowCaller(escrow, client)
 	if err != nil {
 		return nil, err
@@ -736,7 +736,7 @@ func checkReport(a *APIServer, t *Task, checks []check) map[string]any {
 		}
 	}
 	return map[string]any{
-		"task_id": t.TaskID, "chain_id": a.ChainID, "escrow": a.EscrowHex,
+		"task_id": t.TaskID, "chain_id": a.ChainID, "escrow": t.Escrow,
 		"passed": pass, "failed": fail, "all_passed": fail == 0, "checks": checks,
 		"note": "Read through this server's RPC connection. To check without relying on Proof402 at all, run the cast commands in read_doc \"verify\", or press \"Check against the chain\" on https://proof402.isworking.dev/tasks/" + fmt.Sprint(t.TaskID) + ".",
 	}

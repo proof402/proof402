@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +45,33 @@ func TestRollbackRewindsCursorAtomically(t *testing.T) {
 	tasks, _ := s.ListTasks(chain)
 	if len(tasks) != 1 || tasks[0].TaskID != 1 {
 		t.Fatalf("tasks after rollback = %+v; want only task 1", tasks)
+	}
+}
+
+// After an escrow is replaced, the earlier escrow's tasks stay readable: a task id is
+// looked up in the current escrow first, then in each previous one, with its own proofs.
+func TestTasksOfPreviousEscrowStayReadable(t *testing.T) {
+	const next = "0x00000000000000000000000000000000000E5C02"
+	_, h := testAPI(t, func(a *APIServer) {
+		a.EscrowHex = next
+		a.PreviousEscrows = []string{testEscrow}
+	})
+	rr := getReq(t, h, "/v1/tasks/84532/2")
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"escrow":"`+testEscrow+`"`) {
+		t.Fatalf("task 2 of the previous escrow: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := getReq(t, h, "/v1/tasks/84532/2/attempts"); !strings.Contains(rr.Body.String(), `"count":2`) {
+		t.Fatalf("its proofs: %s", rr.Body.String())
+	}
+	if rr := getReq(t, h, "/v1/tasks/84532/99"); rr.Code != 404 {
+		t.Fatalf("unknown task: %d", rr.Code)
+	}
+	if rr := getReq(t, h, "/health"); !strings.Contains(rr.Body.String(), `"previous_escrows":["`+testEscrow+`"]`) {
+		t.Fatalf("health lists the previous escrow: %s", rr.Body.String())
+	}
+	// Without the previous escrow configured, its tasks are not served as the current one's.
+	_, h2 := testAPI(t, func(a *APIServer) { a.EscrowHex = next })
+	if rr := getReq(t, h2, "/v1/tasks/84532/2"); rr.Code != 404 {
+		t.Fatalf("task of an unlisted escrow: %d", rr.Code)
 	}
 }

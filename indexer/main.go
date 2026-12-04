@@ -20,6 +20,8 @@ import (
 	"math/big"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -53,6 +55,8 @@ func main() {
 		ethRPC   = flag.String("eth-rpc", "https://ethereum-rpc.publicnode.com", "Ethereum mainnet RPC for ENS names (empty = off)")
 		sepRPC   = flag.String("sepolia-rpc", "https://ethereum-sepolia-rpc.publicnode.com", "Sepolia RPC for ENS names on Sepolia (empty = off)")
 	)
+	var previous previousFlag
+	flag.Var(&previous, "previous-escrow", "an earlier escrow on this chain and its deployment block, as 0x…@block; repeatable. Its tasks stay indexed and readable")
 	flag.Parse()
 
 	if *escrow == "" || *verifier == "" {
@@ -78,6 +82,16 @@ func main() {
 	ing, err := NewIngestor(client, store, escAddr, verAddr, *chain, *from, *chunk, *poll)
 	if err != nil {
 		log.Fatalf("ingestor: %v", err)
+	}
+
+	// Earlier escrows: still indexed (open tasks there can still settle), polled less often.
+	var olds []*Ingestor
+	for _, p := range previous {
+		o, err := NewIngestor(client, store, p.addr, verAddr, *chain, p.from, *chunk, max(5*(*poll), 20*time.Second))
+		if err != nil {
+			log.Fatalf("ingestor for previous escrow %s: %v", p.addr.Hex(), err)
+		}
+		olds = append(olds, o)
 	}
 
 	// verifier version read from the chain (display metadata only)
@@ -111,6 +125,7 @@ func main() {
 		Ingestor:        ing,
 		ChainID:         *chain,
 		EscrowHex:       escAddr.Hex(),
+		PreviousEscrows: previous.hexes(),
 		VerifierVersion: verVersion,
 		Explorer:        *explorer,
 		Heist:           heist,
@@ -168,10 +183,47 @@ func main() {
 	// Live push: every completed poll is published to /v1/stream subscribers.
 	api.Hub = NewHub()
 	ing.OnPublish = func(changed bool) { api.Hub.Publish(api.healthPayload(), changed) }
+	for _, o := range olds {
+		go func() {
+			if err := o.Run(ctx); err != nil {
+				log.Printf("[ingest] previous escrow %s: %v", o.Escrow.Hex(), err)
+			}
+		}()
+	}
 	go func() {
 		if err := ing.Run(ctx); err != nil {
 			log.Printf("[ingest] stopped: %v", err)
 		}
 	}()
 	serve(*listen, api.Handler())
+}
+
+// previousFlag collects -previous-escrow 0x…@block values.
+type previousEscrow struct {
+	addr common.Address
+	from uint64
+}
+type previousFlag []previousEscrow
+
+func (f *previousFlag) String() string { return strings.Join(f.hexes(), ",") }
+
+func (f *previousFlag) Set(v string) error {
+	a, b, ok := strings.Cut(v, "@")
+	if !ok || !common.IsHexAddress(a) {
+		return fmt.Errorf("want 0x<address>@<block>, got %q", v)
+	}
+	from, err := strconv.ParseUint(b, 10, 64)
+	if err != nil {
+		return fmt.Errorf("bad block in %q: %v", v, err)
+	}
+	*f = append(*f, previousEscrow{common.HexToAddress(a), from})
+	return nil
+}
+
+func (f previousFlag) hexes() []string {
+	out := make([]string, len(f))
+	for i, p := range f {
+		out[i] = p.addr.Hex()
+	}
+	return out
 }

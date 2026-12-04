@@ -16,6 +16,7 @@ type APIServer struct {
 	Ingestor        *Ingestor
 	ChainID         int64
 	EscrowHex       string
+	PreviousEscrows []string // earlier escrows on this chain, still indexed: their tasks stay readable
 	VerifierVersion string
 	Explorer        string
 	Heist           *HeistServer
@@ -112,6 +113,25 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
+// findTask looks a task id up in the current escrow, then in each earlier one. A successor
+// escrow numbers its tasks after its predecessor's, so an id belongs to one escrow.
+func (a *APIServer) findTask(chainID, taskID int64) (*Task, error) {
+	for _, esc := range append([]string{a.EscrowHex}, a.PreviousEscrows...) {
+		t, err := a.Store.GetTask(chainID, esc, taskID)
+		if err != nil || t != nil {
+			return t, err
+		}
+	}
+	return nil, nil
+}
+
+func (a *APIServer) previousEscrows() []string {
+	if a.PreviousEscrows == nil {
+		return []string{}
+	}
+	return a.PreviousEscrows
+}
+
 func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSONCached(w, r, a.healthPayload())
 }
@@ -147,6 +167,7 @@ func (a *APIServer) healthPayload() map[string]any {
 		"ok":               true,
 		"chain_id":         a.ChainID,
 		"escrow":           a.EscrowHex,
+		"previous_escrows": a.previousEscrows(),
 		"latest_block":     st.Head,
 		"cursor_block":     st.Cursor,
 		"cursor_hash":      cursorHash,
@@ -261,13 +282,13 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, 400, "bad taskId")
 		return
 	}
-	task, err := a.Store.GetTask(chainID, a.EscrowHex, taskID)
+	task, err := a.findTask(chainID, taskID)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
 	if task == nil {
-		writeErr(w, 404, fmt.Sprintf("task %d not found on chain %d escrow %s", taskID, chainID, a.EscrowHex))
+		writeErr(w, 404, fmt.Sprintf("task %d not found on chain %d", taskID, chainID))
 		return
 	}
 	sub := ""
@@ -278,7 +299,7 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 	case "":
 		writeJSONCached(w, r, task)
 	case "attempts":
-		attempts, err := a.Store.ListAttempts(chainID, a.EscrowHex, taskID)
+		attempts, err := a.Store.ListAttempts(chainID, task.Escrow, taskID)
 		if err != nil {
 			writeErr(w, 500, err.Error())
 			return
@@ -288,7 +309,7 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 		}
 		writeJSONCached(w, r, map[string]any{"task_id": taskID, "attempts": attempts, "count": len(attempts)})
 	case "receipt":
-		attempts, err := a.Store.ListAttempts(chainID, a.EscrowHex, taskID)
+		attempts, err := a.Store.ListAttempts(chainID, task.Escrow, taskID)
 		if err != nil {
 			writeErr(w, 500, err.Error())
 			return
