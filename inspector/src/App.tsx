@@ -7,14 +7,14 @@ import { TaskDetail } from "./components/TaskDetail";
 import { StatsBar } from "./components/StatsBar";
 import { SimPanel } from "./components/SimPanel";
 import { HeistPanel } from "./components/HeistPanel";
+import { X402Panel } from "./components/X402Panel";
 
-type Tab = "live" | "sim" | "heist";
+type Tab = "live" | "sim" | "heist" | "x402";
+const HASH_TABS: Record<string, Tab> = { "#sim": "sim", "#heist": "heist", "#x402": "x402" };
 
 export function App() {
   const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && (window.location.hash === "#sim" || window.location.hash === "#heist")
-      ? (window.location.hash === "#heist" ? "heist" : "sim")
-      : "live",
+    (typeof window !== "undefined" && HASH_TABS[window.location.hash]) || "live",
   );
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -32,13 +32,9 @@ export function App() {
     const initial = fromHash();
     if (initial !== null) setOpenId(initial);
     const onHash = () => {
-      if (window.location.hash === "#sim") {
-        setTab("sim");
-        setOpenId(null);
-        return;
-      }
-      if (window.location.hash === "#heist") {
-        setTab("heist");
+      const t = HASH_TABS[window.location.hash];
+      if (t) {
+        setTab(t);
         setOpenId(null);
         return;
       }
@@ -149,6 +145,16 @@ export function App() {
         >
           ⚡ try to steal
         </TabButton>
+        <TabButton
+          active={tab === "x402"}
+          onClick={() => {
+            setTab("x402");
+            setOpenId(null);
+            history.replaceState(null, "", "#x402");
+          }}
+        >
+          HTTP 402
+        </TabButton>
       </nav>
 
       {error && (
@@ -161,6 +167,8 @@ export function App() {
         <SimPanel />
       ) : tab === "heist" ? (
         <HeistPanel tasks={tasks} chainId={chainId} />
+      ) : tab === "x402" ? (
+        <X402Panel />
       ) : (
         <>
           {stats && <StatsBar stats={stats} />}

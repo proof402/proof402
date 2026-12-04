@@ -49,6 +49,8 @@ export default defineConfig({
     proxy: {
       "/v1": INDEXER,
       "/health": INDEXER,
+      // x402 seller (agents loop with PROOF402_X402_LISTEN=127.0.0.1:8402)
+      "/x402": process.env.PROOF402_X402_URL || "http://127.0.0.1:8402",
     },
   },
 });
