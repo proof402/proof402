@@ -256,6 +256,17 @@ function serve(net: Network) {
       try {
         if (url.pathname === "/x402/audit") return await handleX402(net, req, X402_PUBLIC);
         if (url.pathname === "/x402/health") return json(200, { ok: true });
+        if (url.pathname === "/x402/tachi/btc-risk") {
+          // x402 on Tachi (Bitcoin Signet): tUSD payment held for a designated evaluator
+          if (!env.PROOF402_TACHI_B_KEY) return json(503, { error: "Tachi seller not configured" });
+          const { handleTachiX402 } = await import("./tachi/x402");
+          const resource = X402_PUBLIC.replace(/\/x402\/audit$/, "/x402/tachi/btc-risk");
+          try {
+            return await withSigner("tachi-B", () => handleTachiX402(req, resource));
+          } catch (e) {
+            return json(402, { x402Version: 1, error: `payment refused: ${e instanceof Error ? e.message.slice(0, 200) : e}` });
+          }
+        }
         if (url.pathname === "/x402/demo" && req.method === "GET")
           return json(200, { busy: demo.busy, cooldownSec: demo.cooldownMs / 1000, dailyLeft: demo.dailyCap - (demo.day === new Date().toISOString().slice(0, 10) ? demo.n : 0) });
         if (url.pathname === "/x402/demo" && req.method === "POST") {

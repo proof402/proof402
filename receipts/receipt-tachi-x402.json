@@ -1,0 +1,211 @@
+{
+  "schema": "proof402.receipt/1",
+  "network": {
+    "name": "tachi",
+    "chain_id": "0x54434849",
+    "explorer": "https://signet.tachibtcscan.com"
+  },
+  "x402": {
+    "scheme": "exact",
+    "network": "tachi-signet",
+    "asset": "0xea9bc8f96092fc6d2fff175a1ae22ce3f284d3d7",
+    "escrow": "0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b",
+    "price": "100000",
+    "deployTxs": {
+      "token": "c970087d599d8b8b75ee3b64b5a656a37371373f8c24525308511cfc552fcc27",
+      "escrow": "62b9157b4d70af9b9dd20ee118365f68615ecef78f94063dc7af8f23f7b1fbd5",
+      "mint": "032ff1156829616187d8a54890b0f86db674e2f142f7f5d256ffe0e86b03cfb6"
+    }
+  },
+  "seller": {
+    "agentId": 2,
+    "wallet": "0xA0E7F26219eAeC2385CC8F869a28C3EAc4CDc69F",
+    "name": "b.pay402.base.eth",
+    "endpoint": "https://proof402.isworking.dev/x402/tachi/btc-risk"
+  },
+  "runs": [
+    {
+      "injectedFault": false,
+      "outcome": "completed — provider paid",
+      "jobId": "1",
+      "signal": {
+        "service": "btc-risk-signal/v1",
+        "network": "bitcoin-signet",
+        "height": 333690,
+        "window": 12,
+        "fullness": 0.1187,
+        "avgFeeRate": 39.08,
+        "intervalStdS": 638.1,
+        "score": 44,
+        "level": "elevated"
+      },
+      "steps": [
+        {
+          "step": "request",
+          "detail": "GET → 402",
+          "status": 402,
+          "data": {
+            "scheme": "exact",
+            "network": "tachi-signet",
+            "maxAmountRequired": "100000",
+            "resource": "https://proof402.isworking.dev/x402/tachi/btc-risk",
+            "description": "BTC network risk signal (Bitcoin Signet), recomputable from the pinned block window",
+            "mimeType": "application/json",
+            "payTo": "0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b",
+            "maxTimeoutSeconds": 900,
+            "asset": "0xea9bc8f96092fc6d2fff175a1ae22ce3f284d3d7",
+            "extra": {
+              "name": "Tachi Test USD",
+              "version": "1",
+              "chainId": 1413695561,
+              "proof402": {
+                "escrow": "0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b",
+                "provider": "0xa0e7f26219eaec2385cc8f869a28c3eac4cdc69f",
+                "evaluator": "client-designated (any address but the provider)",
+                "nonce": "keccak256(abi.encode(escrow, provider, evaluator, expiry, salt))",
+                "expiryMaxSeconds": 900,
+                "settlement": "evaluator completes → provider paid (1% fee); rejects or expiry → payer refunded"
+              }
+            }
+          },
+          "ms": 2
+        },
+        {
+          "step": "pay",
+          "detail": "X-PAYMENT → 200 · job #1 funded",
+          "status": 200,
+          "tx": "fbbafcf230e36dfe058cf6862f8e9d347ef5ea425bd68309c3b5cc99afbb23cc",
+          "link": "https://signet.tachibtcscan.com/tx/fbbafcf230e36dfe058cf6862f8e9d347ef5ea425bd68309c3b5cc99afbb23cc",
+          "ms": 13512
+        },
+        {
+          "step": "deliver",
+          "detail": "provider committed keccak(body) 0xe6881976c1…",
+          "tx": "00481e8f31eebf4ec2415a1f7692ae1ead8a49e08f1e5a6479b4c0b788d0c0ba",
+          "link": "https://signet.tachibtcscan.com/tx/00481e8f31eebf4ec2415a1f7692ae1ead8a49e08f1e5a6479b4c0b788d0c0ba",
+          "data": {
+            "service": "btc-risk-signal/v1",
+            "network": "bitcoin-signet",
+            "height": 333690,
+            "window": 12,
+            "fullness": 0.1187,
+            "avgFeeRate": 39.08,
+            "intervalStdS": 638.1,
+            "score": 44,
+            "level": "elevated"
+          },
+          "ms": 13512
+        },
+        {
+          "step": "complete",
+          "detail": "evaluator recomputed the signal at height 333690: match → provider paid 0.099 tUSD",
+          "tx": "7c4a0f42677ebed1442d4132c21e0f0374fcc7bdc035d1aec2a62e1c005b1997",
+          "link": "https://signet.tachibtcscan.com/tx/7c4a0f42677ebed1442d4132c21e0f0374fcc7bdc035d1aec2a62e1c005b1997",
+          "ms": 22874
+        }
+      ],
+      "balances": {
+        "before": {
+          "buyer": 10,
+          "seller": 0
+        },
+        "after": {
+          "buyer": 9.901,
+          "seller": 0.099
+        }
+      }
+    },
+    {
+      "injectedFault": true,
+      "outcome": "rejected — buyer refunded",
+      "jobId": "2",
+      "signal": {
+        "service": "btc-risk-signal/v1",
+        "network": "bitcoin-signet",
+        "height": 333690,
+        "window": 12,
+        "fullness": 0.114,
+        "avgFeeRate": 44.33,
+        "intervalStdS": 647.5,
+        "score": 47,
+        "level": "elevated"
+      },
+      "steps": [
+        {
+          "step": "request",
+          "detail": "GET → 402",
+          "status": 402,
+          "data": {
+            "scheme": "exact",
+            "network": "tachi-signet",
+            "maxAmountRequired": "100000",
+            "resource": "https://proof402.isworking.dev/x402/tachi/btc-risk",
+            "description": "BTC network risk signal (Bitcoin Signet), recomputable from the pinned block window",
+            "mimeType": "application/json",
+            "payTo": "0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b",
+            "maxTimeoutSeconds": 900,
+            "asset": "0xea9bc8f96092fc6d2fff175a1ae22ce3f284d3d7",
+            "extra": {
+              "name": "Tachi Test USD",
+              "version": "1",
+              "chainId": 1413695561,
+              "proof402": {
+                "escrow": "0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b",
+                "provider": "0xa0e7f26219eaec2385cc8f869a28c3eac4cdc69f",
+                "evaluator": "client-designated (any address but the provider)",
+                "nonce": "keccak256(abi.encode(escrow, provider, evaluator, expiry, salt))",
+                "expiryMaxSeconds": 900,
+                "settlement": "evaluator completes → provider paid (1% fee); rejects or expiry → payer refunded"
+              }
+            }
+          },
+          "ms": 1
+        },
+        {
+          "step": "pay",
+          "detail": "X-PAYMENT → 200 · job #2 funded",
+          "status": 200,
+          "tx": "1256ad6644cdd9be6d3aa89963a6f9290831ae4e0a3a5492fad2539593149a7d",
+          "link": "https://signet.tachibtcscan.com/tx/1256ad6644cdd9be6d3aa89963a6f9290831ae4e0a3a5492fad2539593149a7d",
+          "ms": 15303
+        },
+        {
+          "step": "deliver",
+          "detail": "provider committed keccak(body) 0xfb654ab4b3…",
+          "tx": "7191596ed4ea39244310748cc7f2020a8533e7ab531c6961def57b9e77768733",
+          "link": "https://signet.tachibtcscan.com/tx/7191596ed4ea39244310748cc7f2020a8533e7ab531c6961def57b9e77768733",
+          "data": {
+            "service": "btc-risk-signal/v1",
+            "network": "bitcoin-signet",
+            "height": 333690,
+            "window": 12,
+            "fullness": 0.114,
+            "avgFeeRate": 44.33,
+            "intervalStdS": 647.5,
+            "score": 47,
+            "level": "elevated"
+          },
+          "ms": 15303
+        },
+        {
+          "step": "reject",
+          "detail": "evaluator recomputed the signal at height 333690: mismatch → buyer refunded 0.1 tUSD",
+          "tx": "372d46481ed2302c6cdcfd2a82cbbd93eb640567d830253d4401587d61233b4c",
+          "link": "https://signet.tachibtcscan.com/tx/372d46481ed2302c6cdcfd2a82cbbd93eb640567d830253d4401587d61233b4c",
+          "ms": 24645
+        }
+      ],
+      "balances": {
+        "before": {
+          "buyer": 9.901,
+          "seller": 0.099
+        },
+        "after": {
+          "buyer": 9.901,
+          "seller": 0.099
+        }
+      }
+    }
+  ],
+  "generated_at": "2026-12-04T09:34:33.055Z"
+}

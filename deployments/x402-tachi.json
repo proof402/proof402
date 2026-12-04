@@ -1,0 +1,14 @@
+{
+  "chainId": 1413695561,
+  "token": "0xea9bc8f96092fc6d2fff175a1ae22ce3f284d3d7",
+  "escrow": "0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b",
+  "treasury": "0xb5acd59d93132d9c088ca555a8dd47053910bbec",
+  "feeBps": 100,
+  "deployer": "0xb5acd59d93132d9c088ca555a8dd47053910bbec",
+  "txs": {
+    "token": "c970087d599d8b8b75ee3b64b5a656a37371373f8c24525308511cfc552fcc27",
+    "escrow": "62b9157b4d70af9b9dd20ee118365f68615ecef78f94063dc7af8f23f7b1fbd5",
+    "mint": "032ff1156829616187d8a54890b0f86db674e2f142f7f5d256ffe0e86b03cfb6"
+  },
+  "deployedAt": "2026-12-04T09:33:41.516Z"
+}
