@@ -1,7 +1,7 @@
 # Proof402 public demo: the evidence indexer (Go) serving its REST API, the
 # guarded heist endpoint, and the built inspector (React) from one origin.
 
-FROM oven/bun:1 AS inspector
+FROM oven/bun:1@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS inspector
 WORKDIR /src/inspector
 COPY inspector/package.json inspector/bun.lock ./
 RUN bun install --frozen-lockfile
@@ -12,14 +12,14 @@ COPY docs/ /src/docs/
 COPY skills/ /src/skills/
 RUN bunx --bun vite build && bun scripts/prerender-docs.tsx
 
-FROM golang:1.27-alpine AS indexer
+FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS indexer
 WORKDIR /src/indexer
 COPY indexer/go.mod indexer/go.sum ./
 RUN go mod download
 COPY indexer/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/proof402-indexer .
 
-FROM alpine:3.22
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 app && mkdir -p /data && chown app /data
 WORKDIR /app
 COPY --from=indexer /out/proof402-indexer /app/proof402-indexer

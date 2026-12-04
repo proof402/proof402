@@ -1,0 +1,12 @@
+# Base images and CI actions are pinned by digest and commit SHA; these updates keep the
+# pins current through reviewed pull requests rather than silent tag moves.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

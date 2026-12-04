@@ -302,12 +302,15 @@ within the declared ranges raised the count, so the lockfile is unchanged. `insp
 - **ENS context records.** The `agent-context` text records of the three agent names on Base
   mainnet were rewritten to name the current escrow, by the delegated record writer, which
   owns no names.
-- **Hosting settings to consider.** None of these is a vulnerability today. Each changes
-  account settings, so each is left to the owner:
-  - a CAA record for `isworking.dev` limiting which CAs may issue for it;
-  - secret scanning and push protection on the repository (free for public repositories);
-  - branch protection on `main`;
-  - base images pinned by digest rather than tag in `deploy/*Dockerfile`.
+- **Hosting settings.** Applied after the review:
+  - CAA on `proof402.isworking.dev`: only Let's Encrypt (Fly's CA) may issue, and no one may
+    issue wildcards. It is set on the subdomain, so the domain's other names keep their own
+    CAs.
+  - Secret scanning and push protection on the repository.
+  - `main` protected against deletion, with signed commits required, administrators
+    included.
+  - Base images pinned by digest in `deploy/*Dockerfile`, with Dependabot proposing updates
+    to the digests and the CI action SHAs.
 
 ## Lint
 
