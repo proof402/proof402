@@ -79,7 +79,7 @@ function bSigner() {
   const B = specialistB();
   return {
     publicKey: Buffer.from(secp256k1.getPublicKey(B.privateKey, true)),
-    sign: (h: Uint8Array) => Buffer.from(secp256k1.sign(h, B.privateKey).toCompactRawBytes()),
+    sign: (h: Uint8Array) => Buffer.from(secp256k1.sign(h, B.privateKey)),
     signSchnorr: (h: Uint8Array) => Buffer.from(schnorr.sign(h, B.privateKey)),
   };
 }
