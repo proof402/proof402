@@ -29,7 +29,8 @@
     "heist:key": "bun run src/heist-key.ts",
     "loop": "bun run src/loop.ts",
     "ens:owner": "bun run src/ens-owner.ts",
-    "ens:records": "bun run src/ens-records.ts"
+    "ens:records": "bun run src/ens-records.ts",
+    "ens:verify": "bun run src/ens-verify.ts"
   },
   "dependencies": {
     "@hashgraph/sdk": "^2.81.0",
