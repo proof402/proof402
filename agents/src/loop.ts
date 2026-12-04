@@ -69,9 +69,9 @@ function ctx(net: Network) {
 }
 type Ctx = ReturnType<typeof ctx>;
 
-async function recentTasks(c: Ctx, escrow: `0x${string}` = c.dep.escrow, first = BigInt(c.dep.escrowFirstTaskId ?? 1)): Promise<TaskRow[]> {
+async function recentTasks(c: Ctx, escrow: `0x${string}` = c.dep.escrow, first = BigInt(c.dep.escrowFirstTaskId ?? 1), all = false): Promise<TaskRow[]> {
   const next = (await c.pc.readContract({ address: escrow, abi: escrowAbi, functionName: "nextTaskId" })) as bigint;
-  const from = next - first > SCAN_BACK ? next - SCAN_BACK : first;
+  const from = !all && next - first > SCAN_BACK ? next - SCAN_BACK : first;
   const rows: TaskRow[] = [];
   for (let id = from; id < next; id++) {
     const t = (await c.pc.readContract({ address: escrow, abi: escrowAbi, functionName: "tasks", args: [id] })) as any;
@@ -158,7 +158,8 @@ export async function cycle(net: Network): Promise<void> {
   // fact 5 — reclaim everything that expired, including the buyer's tasks in escrows this one replaced
   const earlier: TaskRow[] = [];
   for (const p of c.dep.previousEscrows ?? [])
-    earlier.push(...(await recentTasks(c, p.address, 1n)).filter((t) => t.buyer.toLowerCase() === c.addr.buyer.toLowerCase()));
+    // A replaced escrow no longer grows, so read all of it: long holds sit far below its newest ids.
+    earlier.push(...(await recentTasks(c, p.address, 1n, true)).filter((t) => t.buyer.toLowerCase() === c.addr.buyer.toLowerCase()));
   if (await hasGas(c, "buyer")) {
     for (const t of [...earlier, ...tasks].filter((t) => t.state === State.Open && t.deadline < now)) {
       const tx = await withSigner("BUYER", () => c.buyer.writeContract({
