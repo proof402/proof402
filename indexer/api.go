@@ -17,6 +17,7 @@ type APIServer struct {
 	EscrowHex       string
 	VerifierVersion string
 	Explorer        string
+	Heist           *HeistServer
 }
 
 func (a *APIServer) Handler() http.Handler {
@@ -25,13 +26,16 @@ func (a *APIServer) Handler() http.Handler {
 	mux.HandleFunc("/v1/tasks", a.handleTasks)
 	mux.HandleFunc("/v1/tasks/", a.handleTaskSubroutes)
 	mux.HandleFunc("/v1/stats", a.handleStats)
+	if a.Heist != nil {
+		mux.HandleFunc("/v1/heist", a.Heist.handleHeist)
+	}
 	return cors(mux)
 }
 
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

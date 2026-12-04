@@ -16,4 +16,17 @@ export const api = {
     getJson<ReceiptV1>(`/v1/tasks/${chainId}/${taskId}/receipt`, `receipt ${taskId}`),
   stats: (chainId: number) => getJson<Stats>(`/v1/stats?chainId=${chainId}`, "stats"),
   sim: () => getJson<SimRun>("/sim/latest.json", "simulation"),
+  heistStatus: () => getJson<{ escrowBalance: string; attacker: string }>("/v1/heist", "heist status"),
+  heist: (taskId: number) =>
+    postJson<any>("/v1/heist", { taskId }, "heist"),
 };
+
+async function postJson<T>(url: string, body: unknown, label: string): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
+  return (await res.json()) as T;
+}

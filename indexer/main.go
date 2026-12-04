@@ -36,6 +36,7 @@ func main() {
 		chunk    = flag.Uint64("chunk", 200, "max blocks per poll (public RPCs cap eth_getLogs ranges; sepolia.base.org allows 200)")
 		dbPath   = flag.String("db", "runtime/indexer.db", "SQLite path")
 		listen   = flag.String("listen", "127.0.0.1:8787", "HTTP listen address")
+		attacker = flag.String("attacker-key", "", "demo attacker private key for /v1/heist (or PROOF402_INDEXER_ATTACKER_KEY env); empty disables the endpoint")
 		poll     = flag.Duration("poll", 2*time.Second, "poll interval")
 		explorer = flag.String("explorer", "https://sepolia.basescan.org", "explorer base URL for receipts")
 	)
@@ -83,6 +84,21 @@ func main() {
 		}
 	}()
 
+	keyHex := *attacker
+	if keyHex == "" {
+		keyHex = os.Getenv("PROOF402_INDEXER_ATTACKER_KEY")
+	}
+	var heist *HeistServer
+	if keyHex != "" {
+		h, err := NewHeistServer(client, escAddr, *chain, *explorer, keyHex)
+		if err != nil {
+			log.Printf("[heist] disabled: %v", err)
+		} else {
+			heist = h
+			fmt.Printf("proof402-indexer: heist endpoint armed (attacker %s)\n", h.AttackerAddr.Hex())
+		}
+	}
+
 	api := &APIServer{
 		Store:           store,
 		Ingestor:        ing,
@@ -90,6 +106,7 @@ func main() {
 		EscrowHex:       escAddr.Hex(),
 		VerifierVersion: verVersion,
 		Explorer:        *explorer,
+		Heist:           heist,
 	}
 	fmt.Printf("proof402-indexer: chain=%d escrow=%s verifier=%s rpc=%s verifierVersion=%s\n",
 		*chain, escAddr.Hex(), verAddr.Hex(), *rpc, verVersion)

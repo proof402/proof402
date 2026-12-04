@@ -6,12 +6,15 @@ import { TaskCard } from "./components/TaskCard";
 import { TaskDetail } from "./components/TaskDetail";
 import { StatsBar } from "./components/StatsBar";
 import { SimPanel } from "./components/SimPanel";
+import { HeistPanel } from "./components/HeistPanel";
 
-type Tab = "live" | "sim";
+type Tab = "live" | "sim" | "heist";
 
 export function App() {
   const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && window.location.hash === "#sim" ? "sim" : "live",
+    typeof window !== "undefined" && (window.location.hash === "#sim" || window.location.hash === "#heist")
+      ? (window.location.hash === "#heist" ? "heist" : "sim")
+      : "live",
   );
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -31,6 +34,11 @@ export function App() {
     const onHash = () => {
       if (window.location.hash === "#sim") {
         setTab("sim");
+        setOpenId(null);
+        return;
+      }
+      if (window.location.hash === "#heist") {
+        setTab("heist");
         setOpenId(null);
         return;
       }
@@ -131,6 +139,16 @@ export function App() {
         >
           SIMULATED run
         </TabButton>
+        <TabButton
+          active={tab === "heist"}
+          onClick={() => {
+            setTab("heist");
+            setOpenId(null);
+            history.replaceState(null, "", "#heist");
+          }}
+        >
+          ⚡ try to steal
+        </TabButton>
       </nav>
 
       {error && (
@@ -141,6 +159,8 @@ export function App() {
 
       {tab === "sim" ? (
         <SimPanel />
+      ) : tab === "heist" ? (
+        <HeistPanel tasks={tasks} chainId={chainId} />
       ) : (
         <>
           {stats && <StatsBar stats={stats} />}
