@@ -3,3 +3,7 @@ proof402-hash-san
 test-san
 fuzz-policy
 *.dSYM/
+fuzz-corpus/
+crash-*
+leak-*
+timeout-*
