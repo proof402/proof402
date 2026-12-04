@@ -8,14 +8,14 @@ import { StatsBar } from "./components/StatsBar";
 import { SimPanel } from "./components/SimPanel";
 import { HeistPanel } from "./components/HeistPanel";
 import { X402Panel } from "./components/X402Panel";
+import { Overview } from "./components/Overview";
 
-type Tab = "live" | "sim" | "heist" | "x402";
-const HASH_TABS: Record<string, Tab> = { "#sim": "sim", "#heist": "heist", "#x402": "x402" };
+type Tab = "overview" | "live" | "sim" | "heist" | "x402";
+const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#sim": "sim", "#heist": "heist", "#x402": "x402" };
+const tabFromHash = (h: string): Tab => (/^#task-\d+$/.test(h) ? "live" : HASH_TABS[h] || "overview");
 
 export function App() {
-  const [tab, setTab] = useState<Tab>(() =>
-    (typeof window !== "undefined" && HASH_TABS[window.location.hash]) || "live",
-  );
+  const [tab, setTab] = useState<Tab>(() => (typeof window !== "undefined" ? tabFromHash(window.location.hash) : "overview"));
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
@@ -32,23 +32,24 @@ export function App() {
     const initial = fromHash();
     if (initial !== null) setOpenId(initial);
     const onHash = () => {
-      const t = HASH_TABS[window.location.hash];
-      if (t) {
-        setTab(t);
-        setOpenId(null);
-        return;
-      }
-      setTab("live");
+      setTab(tabFromHash(window.location.hash));
       setOpenId(fromHash());
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  const go = (t: Tab) => {
+    setTab(t);
+    setOpenId(null);
+    history.replaceState(null, "", t === "overview" ? window.location.pathname : t === "live" ? "#tasks" : `#${t}`);
+    window.scrollTo({ top: 0 });
+  };
+
   const open = (id: number | null) => {
     setOpenId(id);
     if (id === null) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+      history.replaceState(null, "", "#tasks");
     } else {
       history.replaceState(null, "", `#task-${id}`);
     }
@@ -87,77 +88,32 @@ export function App() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-zinc-50">
-          <img src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9 rounded-lg ring-1 ring-zinc-800" />
-          <span>
-            Proof<span className="text-cyan-400">402</span> <span className="font-normal text-zinc-500">· task inspector</span>
+      <header className="mb-5 flex flex-wrap items-center gap-3">
+        <a href="#" onClick={() => go("overview")} className="flex items-center gap-2.5">
+          <img src="/logo.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-lg ring-1 ring-zinc-800" />
+          <span className="text-xl font-bold tracking-tight text-zinc-50">
+            Proof<span className="text-cyan-400">402</span>
           </span>
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-          Verification-gated USDC settlement for agent work. x402 defines the payment
-          lifecycle — Proof402 defines the evidence required to earn capture.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-          {/* Chain status belongs to the LIVE tab only. Showing a stale-head
-              badge while the reader is in SIMULATED conflates two separate
-              data sources. */}
-          {tab === "live" && health && (
+        </a>
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          {tab !== "sim" && health && (
             <>
               <LiveBadge stale={health.stale} />
-              <span className="font-mono">chain {health.chain_id}</span>
-              <span className="font-mono">head {health.latest_block}</span>
-              <span className="font-mono">verifier {health.verifier_version}</span>
+              <span className="hidden font-mono sm:inline">Base Sepolia · head {health.latest_block}</span>
             </>
           )}
-          {tab === "sim" && (
-            <span className="font-mono text-fuchsia-300/70">
-              isolated simulator output — no chain data on this tab
-            </span>
-          )}
+          {tab === "sim" && <span className="font-mono text-fuchsia-300/70">isolated simulator output — no chain data on this tab</span>}
+          <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="rounded-md px-2 py-1 font-semibold text-zinc-400 ring-1 ring-zinc-800 hover:text-zinc-200">
+            GitHub ↗
+          </a>
         </div>
       </header>
 
-      <nav className="mb-5 flex gap-1 rounded-xl bg-zinc-900/70 p-1 ring-1 ring-zinc-800">
-        <TabButton
-          active={tab === "live"}
-          onClick={() => {
-            setTab("live");
-            history.replaceState(null, "", window.location.pathname);
-          }}
-        >
-          LIVE tasks
-        </TabButton>
-        <TabButton
-          active={tab === "sim"}
-          onClick={() => {
-            setTab("sim");
-            setOpenId(null);
-            history.replaceState(null, "", "#sim");
-          }}
-        >
-          SIMULATED run
-        </TabButton>
-        <TabButton
-          active={tab === "heist"}
-          onClick={() => {
-            setTab("heist");
-            setOpenId(null);
-            history.replaceState(null, "", "#heist");
-          }}
-        >
-          ⚡ try to steal
-        </TabButton>
-        <TabButton
-          active={tab === "x402"}
-          onClick={() => {
-            setTab("x402");
-            setOpenId(null);
-            history.replaceState(null, "", "#x402");
-          }}
-        >
-          HTTP 402
-        </TabButton>
+      <nav className="mb-5 flex gap-1 overflow-x-auto rounded-xl bg-zinc-900/70 p-1 ring-1 ring-zinc-800">
+        <TabButton active={tab === "overview"} onClick={() => go("overview")}>Overview</TabButton>
+        <TabButton active={tab === "x402"} onClick={() => go("x402")}>HTTP 402</TabButton>
+        <TabButton active={tab === "heist"} onClick={() => go("heist")}>⚡ Try to steal</TabButton>
+        <TabButton active={tab === "live"} onClick={() => go("live")}>Live tasks</TabButton>
       </nav>
 
       {error && (
@@ -166,7 +122,9 @@ export function App() {
         </div>
       )}
 
-      {tab === "sim" ? (
+      {tab === "overview" ? (
+        <Overview stats={stats} tasks={tasks} health={health} go={go} />
+      ) : tab === "sim" ? (
         <SimPanel />
       ) : tab === "heist" ? (
         <HeistPanel tasks={tasks} chainId={chainId} />
@@ -220,8 +178,10 @@ export function App() {
 
       <footer className="mt-10 border-t border-zinc-900 pt-4 text-[11px] text-zinc-600">
         Live rows are derived from observed onchain events only (Go indexer, idempotent +
-        reorg-aware). The SIMULATED tab reads the Rust simulator's isolated output —
-        separate stores, persistent labels, never mixed. Receipts: proof402.receipt/1.
+        reorg-aware). Receipts: proof402.receipt/1.{" "}
+        <a href="#sim" className="text-zinc-500 underline decoration-zinc-700 hover:text-zinc-300">
+          Routing simulation (1,000 labeled tasks, SIMULATED — never mixed with live data)
+        </a>
       </footer>
     </div>
   );
