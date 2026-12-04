@@ -1,0 +1,21 @@
+{
+  "kind": "x402 exact payment by a stock client \u2192 Proof402 hold \u2192 verified capture",
+  "network": "base-sepolia",
+  "chainId": 84532,
+  "client": "x402-fetch 1.2.0, default config (maxValue 0.10 USDC)",
+  "payer": "0xf0a1985083FC8B56828f392D7aA9476AB706B9C7",
+  "payerEthBalance": "0 (EIP-3009 authorization only)",
+  "intake": "0xc147d65040882336707bC3711662a5cad1FD29f2",
+  "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+  "taskId": 15,
+  "amount": "100000",
+  "payout": "99000",
+  "fee": "1000",
+  "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+  "holdTx": "0xad08c8d0f156c4355f9342a46bc8b9ccc13d44c679a162f9ddfc025e678bee14",
+  "captureTx": "0x17ae05e6448b79e5a26ba43d74fd756dedef5afa41bbc379bea48370c9037e70",
+  "httpStatus": 200,
+  "elapsedMs": 5065,
+  "observedAt": "2026-12-04T05:51:39Z",
+  "captureBlock": 67208153
+}

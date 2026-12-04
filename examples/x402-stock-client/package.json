@@ -1,0 +1,8 @@
+{
+  "name": "proof402-x402-stock-client",
+  "private": true,
+  "type": "module",
+  "description": "Pays the Proof402 x402 endpoint with Coinbase's stock x402-fetch client (default config).",
+  "scripts": { "pay": "node pay.mjs" },
+  "dependencies": { "viem": "^2.58.8", "x402-fetch": "1.2.0" }
+}
