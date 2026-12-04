@@ -543,7 +543,7 @@ Operating notes: [`operations.md`](operations.md).
 
 ## 15. Decision log
 
-Attribution: **Team** = Team Proof402, the three people building it; **Agent** = the AI coding agent, proposing
+Attribution: **Team** = Team Proof402, the three people building it; **Agent** = the AI coding agents (Claude Code, OpenCode and others, across several models), proposing
 and implementing under review. Superseded entries stay, marked as such.
 
 | # | By | Decision |

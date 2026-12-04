@@ -33,18 +33,19 @@ ship, whatever else it adds.
 
 ## 3. How this is built
 
-Proof402 is built by a team of three (Team Proof402) working with an AI coding agent
-(Claude Code). The split is deliberate, and the decision log in `docs/ARCHITECTURE.md` §15
+Proof402 is built by a team of three (Team Proof402) working with several AI coding agents
+(Claude Code, OpenCode and others) across multiple models and many separate sessions. The
+split is deliberate, and the decision log in `docs/ARCHITECTURE.md` §15
 records who made each call.
 
 - **The team decides.** Problem framing, scope and cut order; the five facts; chains,
   tokens and stack; what may be mocked and what must be real; key custody (`pay402.base.eth`
   stays in a team member's own wallet, which signs every owner transaction); when
   something is good enough to ship.
-- **The agent drafts and explores.** It writes code and docs, lays out options with their
-  trade-offs before a decision, runs the checks, and reports results it observed, not
-  results it expects.
-- **Nothing is accepted on the agent's word.** Every claim must be backed by one of:
+- **The agents draft and explore.** They write code and docs, lay out options with their
+  trade-offs before a decision, run the checks, and report results they observed, not
+  results they expect.
+- **Nothing is accepted on an agent's word.** Every claim must be backed by one of:
   a Foundry test or fuzz invariant, a Lean proof, a cross-language golden vector, an
   onchain transaction, or a run in a real browser. Examples of what these checks caught:
 
@@ -56,7 +57,7 @@ records who made each call.
   | the strict CSP would have blocked the CCIP-Read name check before payment | CSP violation reports from a local run | `api.coinbase.com` in `connect-src` |
   | the site showed 0.09 USDC where the chain paid 0.099 | the in-browser verifier, on its first run | exact BigInt formatting everywhere |
 
-- **Rules the agent works under.** No chain credentials in chat; keys are written only to
+- **Rules the agents work under.** No chain credentials in chat; keys are written only to
   gitignored files and never printed. Never edit `runtime/tachi-*.json` by hand. Never
   make a failing check pass by loosening an ownership or authorization check. Deploys are
   followed by a live check of the deployed thing.
