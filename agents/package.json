@@ -19,9 +19,16 @@
     "demo": "bun run src/demo.ts",
     "receipts": "bun run src/receipts.ts",
     "registry": "bun run src/registry8004.ts",
+    "tachi:setup": "bun run src/tachi/setup.ts",
+    "tachi:demo": "bun run src/tachi/demo.ts",
     "hedera:fund": "bun run src/hedera-fund.ts"
   },
   "dependencies": {
+    "@noble/curves": "^2.4.0",
+    "@scure/bip39": "^2.4.0",
+    "@tachibtc/tachi-sdk-ts": "^0.3.0",
+    "@tachibtc/taurus-vault-core": "^0.4.1",
+    "@tachibtc/taurus-wallet-aggregator": "^0.4.5",
     "viem": "^2.58.8"
   },
   "devDependencies": {
