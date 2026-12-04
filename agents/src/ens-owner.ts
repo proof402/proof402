@@ -1,8 +1,8 @@
 /**
- * Project wallet that owns pay402.base.eth (Base mainnet) once the current
- * owner transfers it from ens/index.html. Intended to stay the production
- * owner, so the key lives only in ../.local/ens-owner.key (gitignored, 0600)
- * and is never printed.
+ * ENS record-writer wallet (Base mainnet). It owns no names: the owner of
+ * pay402.base.eth keeps everything and grants this wallet per-name record
+ * writing on buyer/a/b via resolver `approve` (ens/index.html). The key lives
+ * only in ../.local/ens-owner.key (gitignored, 0600) and is never printed.
  *
  *   bun run ens:owner              # create (if missing) + show address and Base ETH
  *   bun run ens:owner status       # + who owns the name and subnames right now
