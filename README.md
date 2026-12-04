@@ -289,7 +289,7 @@ Models can read <https://proof402.isworking.dev/llms.txt>.
   Hashio), ENS's CCIP gateway for the Base names, and Fly.io for hosting. The indexer has no
   settlement authority: a wrong index could mislead the site but cannot move money, and every
   receipt links to the transactions it was built from.
-- **Known limitations.** See below.
+- **Known limitations.** See below; the security review is in [`docs/security-review.md`](docs/security-review.md).
 
 ## Business model
 
@@ -307,6 +307,7 @@ Proof402 earns only when a proof moves money.
 7. **Evaluator on Tachi.** In the signet x402 flow the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
 8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through ENS's CCIP gateway rather than being registered on L1.
 9. **Testnets.** Base Sepolia, Hedera testnet and Bitcoin signet only. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token.
+10. **Anyone can use up a task's proof attempts.** Submission is open (relayers), failing proofs count toward the 1,000-attempt cap, and one costs about 54,000 gas. Funds stay safe (the buyer reclaims at the deadline), but a filled task can no longer pay its seller. The next escrow counts only seller-authorized attempts ([security review](docs/security-review.md#1-anyone-can-use-up-a-tasks-proof-attempts)).
 
 ## Third-party code
 

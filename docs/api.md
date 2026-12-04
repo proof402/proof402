@@ -16,8 +16,9 @@ chain `84532`). Locally: `http://127.0.0.1:8787`.
   over 1 KiB are gzip-compressed when the client accepts it.
 - **CORS** is open on `/v1/*`, `/health`, `/mcp`, `/.well-known/proof402-keys.json` and `/x402*`,
   so browser agents can call them and read the `Proof402-Signature` header.
-- **Rate limits** are per client IP, in token buckets: about 10 requests/s with bursts of 60
-  for the API, and 1 request every 2 s with bursts of 10 for `/x402*`. Over the limit:
+- **Rate limits** are per client IP (an IPv6 client by its /64), in token buckets: about 10
+  requests/s with bursts of 60 for the API, and 1 request every 2 s with bursts of 10 for
+  `/x402*`. Each tool call in an MCP batch counts as one API request. Over the limit:
   `429` with `Retry-After` and `{"error": "rate limited", "retry_after_sec": n}`.
 - **Methods.** `GET` and `HEAD` everywhere; `POST` only on `/v1/heist`, `/v1/csp-report`,
   `/mcp` and `/x402*`. Request bodies are capped at 64 KiB.
@@ -243,7 +244,7 @@ refuses, the response says so and the site shows a recorded run.
 | Route | Answers |
 |---|---|
 | `GET /x402/audit` | `402` with an x402 `exact` offer (`payTo` = `Proof402X402Intake`, 0.10 USDC). Retry with `X-PAYMENT` to buy. Send `X-PROOF402-SCHEMES: proof402-escrow` to be offered the native scheme as well |
-| `POST /x402/demo` | runs one live purchase with a stock client and returns the transcript (rate-limited, 45 s cooldown) |
+| `POST /x402/demo` | runs one live purchase with a stock client and returns the transcript (rate-limited: 45 s cooldown, 60 a day in all, 10 a day per visitor) |
 | `GET /x402/tachi/btc-risk` | `402` for the Bitcoin signet risk signal, paid in `TachiTestUSD` |
 
 How to pay these from an agent: [`integrate.md`](integrate.md).

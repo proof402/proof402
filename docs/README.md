@@ -11,6 +11,7 @@
 | [`for-agents.md`](for-agents.md) | give an agent Proof402: install the skill (`npx skills`, Claude Code plugin) or connect the MCP server |
 | [`api.md`](api.md) | use the indexer's REST and streaming API |
 | [`verify.md`](verify.md) | check any task, receipt or claim yourself, without trusting this project |
+| [`security-review.md`](security-review.md) | see what was reviewed, what was found and fixed, and what stays open |
 | [`operations.md`](operations.md) | deploy and run the public site and the agent loop |
 | [`tachi.md`](tachi.md) | see how HTTP 402 and the five facts run on Tachi's Bitcoin signet, and how sats settle |
 | [`hedera-deployment.md`](hedera-deployment.md) | see the Hedera testnet deployment and its HCS books |

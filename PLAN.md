@@ -76,7 +76,7 @@ records who made each call.
 | Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
 | Signed answers, MCP | every API answer signed with secp256k1 and ML-DSA-65; the MCP tools return the same bytes as the routes | `indexer/parity_test.go`, `/.well-known/proof402-keys.json` |
 | Native hashing | C11 keccak-256 and policy hash, equal to go-ethereum on 511 vectors; sanitizers and libFuzzer | `native/`, `indexer/native_test.go` |
-| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 40 Go and 47 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
+| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 45 Go and 47 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
 
 ## 5. Open questions
 
@@ -252,3 +252,4 @@ HEIST (gas)   0x3E2DF86Daf10821B0D6ce9135f29A7275Fa360B3
 - [x] Every task on the site re-checks against the chain from a clean browser
 - [x] CI runs every suite, with coverage and the regression job, on each push
 - [x] All public links checked from a clean browser once the repository is public
+- [x] Security review of the contracts, services and configuration; fixes merged, open items listed in `docs/security-review.md`

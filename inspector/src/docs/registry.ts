@@ -24,6 +24,7 @@ export const DOCS: DocPage[] = [
   { slug: "agents", path: "docs/for-agents.md", title: "Use it from an agent", group: "Use it", summary: "Install the Proof402 skill (npx skills, Claude Code plugin, or by hand) or connect the MCP server, and which API route each tool returns." },
   { slug: "api", path: "docs/api.md", title: "API reference", group: "Use it", summary: "The indexer's REST, streaming, receipt, heist and x402 endpoints, with limits and caching." },
   { slug: "verify", path: "docs/verify.md", title: "Verify it yourself", group: "Use it", summary: "Check any task, receipt or claim against the chain with the browser, cast, or a receipt." },
+  { slug: "security", path: "docs/security-review.md", title: "Security review", group: "Design", summary: "What was reviewed in the contracts, services and configuration, what was found and fixed, and what stays open." },
   { slug: "architecture", path: "docs/ARCHITECTURE.md", title: "Architecture", group: "Design", summary: "Every contract, payment flow and service, the trust boundaries, assurance, and the decision log." },
   { slug: "plan", path: "PLAN.md", title: "Plan", group: "Design", summary: "Goals, the five facts, how the project is built and checked with an AI agent, status, and open questions." },
   { slug: "operations", path: "docs/operations.md", title: "Operations", group: "Run it", summary: "How the public site and the agent loop are deployed, configured, funded and debugged." },
