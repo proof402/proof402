@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "taskId": 4,
+  "chainId": 84532,
+  "verdict": "rejected",
+  "reason": "EvidenceSubmitted(passed=false) \u2014 neutral failure, retries remain open",
+  "txHash": "0xcd01a4f144e2a34542f87a5f0b0c2bd29f453dd48b535557c0d6bdde47adaa67",
+  "explorerUrl": "https://sepolia.basescan.org/tx/0xcd01a4f144e2a34542f87a5f0b0c2bd29f453dd48b535557c0d6bdde47adaa67",
+  "balanceBefore": "10.00",
+  "balanceAfter": "10.00",
+  "refusalMs": 3013,
+  "attacker": "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba",
+  "note": "theft refused onchain \u2014 escrow balance unchanged, task still open",
+  "recordedAt": "2026-12-04T05:03:15Z",
+  "recorded": true
+}

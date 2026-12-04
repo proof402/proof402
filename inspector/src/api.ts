@@ -16,17 +16,20 @@ export const api = {
     getJson<ReceiptV1>(`/v1/tasks/${chainId}/${taskId}/receipt`, `receipt ${taskId}`),
   stats: (chainId: number) => getJson<Stats>(`/v1/stats?chainId=${chainId}`, "stats"),
   sim: () => getJson<SimRun>("/sim/latest.json", "simulation"),
-  heistStatus: () => getJson<{ escrowBalance: string; attacker: string }>("/v1/heist", "heist status"),
-  heist: (taskId: number) =>
-    postJson<any>("/v1/heist", { taskId }, "heist"),
+  heistStatus: () =>
+    getJson<{ escrowBalance: string; attacker: string; armed?: boolean; dailyLeft?: number }>("/v1/heist", "heist status"),
+  /** A guarded public endpoint answers 429/503 with `{fallback: true}` — returned, not thrown. */
+  heist: async (taskId: number) => {
+    const res = await fetch("/v1/heist", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ taskId }),
+    });
+    const body = await res.json().catch(() => null);
+    if (body && body.fallback) return body;
+    if (!res.ok) throw new Error(`heist: HTTP ${res.status}`);
+    return body;
+  },
+  heistRecorded: () => getJson<any>("/heist-recorded.json", "recorded heist"),
 };
 
-async function postJson<T>(url: string, body: unknown, label: string): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
-  return (await res.json()) as T;
-}

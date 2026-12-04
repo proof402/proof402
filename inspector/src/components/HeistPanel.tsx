@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Task } from "../types";
 
-type HeistStatus = { escrowBalance: string; attacker: string };
+type HeistStatus = { escrowBalance: string; attacker: string; armed?: boolean; dailyLeft?: number };
 type HeistResult = {
   ok: boolean;
   taskId: number;
@@ -15,6 +15,11 @@ type HeistResult = {
   refusalMs: number;
   attacker: string;
   note: string;
+  /** true when this is a saved real run shown because the live endpoint declined */
+  recorded?: boolean;
+  recordedAt?: string;
+  /** why the live endpoint declined (rate limit, daily cap, gas floor) */
+  declined?: string;
 };
 
 /**
@@ -50,7 +55,13 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
     setBusy(true);
     setError(null);
     try {
-      const r = await api.heist(target.task_id);
+      let r = await api.heist(target.task_id);
+      if (r && r.fallback) {
+        // The live endpoint declined (rate limit / daily cap / gas floor):
+        // show a real, saved run — labeled RECORDED — instead of an error.
+        const rec = await api.heistRecorded();
+        r = { ...rec, recorded: true, declined: r.reason };
+      }
       setResult(r);
       setHistory((h) => [r, ...h].slice(0, 5));
     } catch (e) {
@@ -131,12 +142,20 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
               >
                 {result.verdict}
               </span>
+              {result.recorded && (
+                <span className="rounded bg-zinc-700 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-zinc-200">
+                  recorded run · {result.recordedAt?.slice(0, 16).replace("T", " ")} UTC
+                </span>
+              )}
               {result.refusalMs > 0 && (
                 <span className="font-mono text-xs text-zinc-400">
                   refused in {(result.refusalMs / 1000).toFixed(1)}s
                 </span>
               )}
             </div>
+            {result.declined && (
+              <p className="mt-2 text-xs text-zinc-500">live attempt declined: {result.declined}</p>
+            )}
             <p className="mt-2 text-sm text-zinc-300">{result.reason}</p>
             <p className="mt-1 font-mono text-sm">
               <span className="text-zinc-500">balance</span> {result.balanceBefore}
