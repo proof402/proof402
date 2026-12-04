@@ -35,7 +35,7 @@ import { exploitEvidence, invalidCreditWrongParty, invalidWithdrawOnly } from ".
 import { resolveSpecialistForHire } from "./registry8004";
 import { fmt6, shortHash } from "./util";
 import { withSigner } from "./signer-lock";
-import { handleX402, payAndFetch, requirements } from "./x402";
+import { accepts, handleX402, payAndFetch, payWithStockClient } from "./x402";
 
 const AMOUNT = 1_000_000n; // 1.00 USDC per loop task (keeps the 1% capture fee small)
 const TARGET_AMOUNT = 5_000_000n; // the public heist target holds 5.00 USDC
@@ -203,11 +203,15 @@ export async function cycle(net: Network): Promise<void> {
   if (!(await hasGas(c, "b"))) return;
   if (X402_LOCAL) {
     // fact 4 over HTTP 402: the buyer pays for B's audit with an escrow hold
-    const steps = await payAndFetch(net, X402_PUBLIC, { requestUrl: X402_LOCAL });
+    // alternate: stock x402 client (exact → intake) and the native escrow scheme
+    const stock = Math.floor(Date.now() / (INTERVAL_S * 1000)) % 2 === 0;
+    const steps = stock
+      ? await payWithStockClient(net, X402_PUBLIC, { requestUrl: X402_LOCAL })
+      : await payAndFetch(net, X402_PUBLIC, { requestUrl: X402_LOCAL });
     const last = steps[steps.length - 1];
     const hold = steps.find((s) => s.step === "hold");
     log(last.status === 200
-      ? `✓ x402: 402 → hold ${shortHash(hold?.tx ?? "")} → X-PAYMENT → 200; B's proof captured (tx ${shortHash(last.tx ?? "")})`
+      ? `✓ x402 (${stock ? "stock client, exact" : "proof402-escrow"}): 402 → hold ${shortHash(hold?.tx ?? "")} → X-PAYMENT → 200; B's proof captured (tx ${shortHash(last.tx ?? "")})`
       : `⚠ x402 purchase ended with ${last.status}: ${JSON.stringify(last.body).slice(0, 160)}`);
   } else {
     const bTask = await hire(c, "SPECIALIST_B", B_DEADLINE_S, "B-task");
@@ -258,9 +262,12 @@ function serve(net: Network) {
           const refused = demoAdmit();
           if (refused) return json(429, { ...refused, fallback: true });
           try {
-            const steps = await payAndFetch(net, X402_PUBLIC, { requestUrl: X402_LOCAL });
-            log(`✓ x402 live demo: ${steps.map((s) => s.status ?? s.step).join(" → ")}`);
-            return json(200, { steps, at: new Date().toISOString() });
+            const native = url.searchParams.get("scheme") === "proof402-escrow";
+            const steps = native
+              ? await payAndFetch(net, X402_PUBLIC, { requestUrl: X402_LOCAL })
+              : await payWithStockClient(net, X402_PUBLIC, { requestUrl: X402_LOCAL });
+            log(`✓ x402 live demo (${native ? "proof402-escrow" : "stock client"}): ${steps.map((s) => s.status ?? s.step).join(" → ")}`);
+            return json(200, { steps, client: native ? "proof402 client · proof402-escrow" : "x402-fetch (stock) · exact", at: new Date().toISOString() });
           } finally { demo.busy = false; }
         }
         if (url.pathname === "/x402" || url.pathname === "/x402/")
@@ -269,7 +276,8 @@ function serve(net: Network) {
             resource: X402_PUBLIC,
             scheme: "proof402-escrow",
             try: `curl -i ${X402_PUBLIC}`,
-            requirements: requirements(net, X402_PUBLIC),
+            accepts: accepts(net, X402_PUBLIC, true),
+            note: "Default 402s list only the standard exact scheme (payTo = Proof402 intake). Send X-PROOF402-SCHEMES: proof402-escrow to also be offered the native escrow scheme.",
           });
         return json(404, { error: "not found" });
       } catch (e) {
