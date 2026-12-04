@@ -91,6 +91,22 @@ jobs:
       - run: bun run build
       - run: bun run linkcheck
 
+  verify:
+    name: Verify CLI (Bun tests, types, build, pack)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: verify } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: cd ../inspector && bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+      - run: bun test --coverage
+      - run: bun run typecheck
+      - run: bun run build
+      - name: Package contents
+        run: npm pack --dry-run
+
   agents:
     name: Agents (Bun tests, golden vector)
     runs-on: ubuntu-24.04

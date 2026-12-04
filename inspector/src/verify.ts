@@ -30,8 +30,8 @@ export interface Check {
 }
 
 const CHAIN_ID = 84532;
-const RPCS = ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"];
-const DEPLOYMENTS_URL = "https://raw.githubusercontent.com/proof402/proof402/main/deployments/basesepolia.json";
+export const RPCS = ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"];
+export const DEPLOYMENTS_URL = "https://raw.githubusercontent.com/proof402/proof402/main/deployments/basesepolia.json";
 // Circle's USDC on Base Sepolia (developers.circle.com, "USDC contract addresses").
 const CIRCLE_USDC = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
 const STATES = ["None", "Open", "Captured", "Reclaimed", "Voided"] as const;
@@ -118,12 +118,24 @@ export const VERIFY_CHECKS: Pick<Check, "id" | "label">[] = [
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
+export interface VerifyOptions {
+  /** Base Sepolia JSON-RPC endpoints, tried in order (default: two public ones). */
+  rpcUrls?: string[];
+  /** Where the escrow address is published (default: the repo's deployments file). */
+  deploymentsUrl?: string;
+}
+
 /** Runs every check, reporting progress through `update`. Returns the number of RPC calls. */
-export async function verifyTask(task: Task, attempts: Attempt[], update: (id: string, status: CheckStatus, detail?: string) => void): Promise<number> {
+export async function verifyTask(
+  task: Task,
+  attempts: Attempt[],
+  update: (id: string, status: CheckStatus, detail?: string) => void,
+  opts: VerifyOptions = {},
+): Promise<number> {
   const viem = await import("viem");
   const { baseSepolia } = await import("viem/chains");
   let calls = 0;
-  const transport = viem.fallback(RPCS.map((url) => viem.http(url, { timeout: 12_000, retryCount: 1, onFetchRequest: () => void calls++ })));
+  const transport = viem.fallback((opts.rpcUrls?.length ? opts.rpcUrls : RPCS).map((url) => viem.http(url, { timeout: 12_000, retryCount: 1, onFetchRequest: () => void calls++ })));
   const client = viem.createPublicClient({ chain: baseSepolia, transport });
   const escrow = viem.getAddress(task.escrow);
 
@@ -149,9 +161,9 @@ export async function verifyTask(task: Task, attempts: Attempt[], update: (id: s
   await run("anchor", async () => {
     let res: Response;
     try {
-      res = await fetch(DEPLOYMENTS_URL, { cache: "no-store", credentials: "omit" });
+      res = await fetch(opts.deploymentsUrl ?? DEPLOYMENTS_URL, { cache: "no-store", credentials: "omit" });
     } catch {
-      return { skip: "Couldn't reach GitHub from your browser." };
+      return { skip: "Couldn't reach GitHub." };
     }
     if (!res.ok) return { skip: `The public repo isn't reachable (HTTP ${res.status}).` };
     const d = (await res.json()) as { escrow?: string };
@@ -226,7 +238,7 @@ export async function verifyTask(task: Task, attempts: Attempt[], update: (id: s
     const ev = events.find((e) => e.address === lc(escrow) && e.eventName === "TaskCreated" && (e.args as { taskId: bigint }).taskId === id);
     must(!!ev, "No TaskCreated event for this task in that transaction.");
     must(lc((ev!.args as { policyHash: string }).policyHash) === lc(policyHash), "The event's terms hash differs from storage.");
-    return `Block ${rc.blockNumber.toLocaleString()}`;
+    return `Block ${rc.blockNumber.toLocaleString("en-US")}`;
   });
 
   await run("proofs", async () => {
