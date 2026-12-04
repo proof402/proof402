@@ -10,7 +10,7 @@ type Step = {
   tx?: string;
   ms: number;
 };
-type Run = { steps: Step[]; at?: string; recorded?: boolean; declined?: string };
+type Run = { steps: Step[]; at?: string; client?: string; recorded?: boolean; declined?: string };
 
 const EXPLORER = "https://sepolia.basescan.org/tx/";
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://proof402.isworking.dev";
@@ -24,11 +24,15 @@ function decode(h?: string): any {
   }
 }
 
+const STOCK_SNIPPET = `import { wrapFetchWithPayment } from "x402-fetch";
+// any viem wallet on Base Sepolia holding ≥ 0.10 USDC — no ETH needed
+const res = await wrapFetchWithPayment(fetch, wallet)(
+  "${typeof window !== "undefined" ? window.location.origin : "https://proof402.isworking.dev"}/x402/audit");`;
+
 /**
- * HTTP 402 panel: an agent buys work over x402, and the payment is a
- * Proof402 escrow hold that the seller can only capture by proving the work
- * onchain. `proof402-escrow` is a new payment scheme in the x402 envelope —
- * generic x402 clients read the terms; paying them uses the Proof402 client.
+ * HTTP 402 panel. A standard x402 `exact` payment (any stock client) whose
+ * payTo is the Proof402 intake contract becomes an escrow hold; the seller is
+ * paid only when its proof verifies onchain, otherwise the payer is refunded.
  */
 export function X402Panel() {
   const [run, setRun] = useState<Run | null>(null);
@@ -37,13 +41,13 @@ export function X402Panel() {
   const [copied, setCopied] = useState(false);
   const curl = `curl -i ${ORIGIN}/x402/audit`;
 
-  const go = async () => {
+  const go = async (native = false) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     setRun(null);
     try {
-      const r = await api.x402Demo();
+      const r = await api.x402Demo(native);
       if (r.fallback) {
         const rec = await api.x402Recorded();
         setRun({ ...rec, recorded: true, declined: r.reason });
@@ -66,14 +70,20 @@ export function X402Panel() {
         <h2 className="text-lg font-bold text-zinc-100">Pay an agent over HTTP 402 — only if the work verifies</h2>
         <p className="mt-1 text-sm text-zinc-400">
           The seller agent <span className="font-mono text-zinc-300">b.pay402.base.eth</span> answers{" "}
-          <span className="font-mono">402 Payment Required</span>. The buyer pays by opening a Proof402 escrow hold, not a
-          transfer. The seller delivers by submitting its proof onchain; only a verified proof captures the payment. If it
-          can't deliver, the buyer reclaims the full hold at the deadline.
+          <span className="font-mono">402 Payment Required</span> with a standard x402{" "}
+          <span className="font-mono">exact</span> offer, so <b className="text-zinc-200">any stock x402 client pays it</b>.
+          The difference is <span className="font-mono">payTo</span>: the Proof402 intake contract, which turns the payment
+          into an escrow hold. The seller is paid only when its proof verifies onchain; otherwise the payer gets the full
+          amount back after 10 minutes.
         </p>
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-black/60 p-3 font-mono text-[11px] leading-relaxed text-zinc-300 ring-1 ring-zinc-800">
+          {STOCK_SNIPPET}
+        </pre>
         <p className="mt-2 text-xs text-zinc-500">
-          <span className="font-mono text-zinc-400">proof402-escrow</span> is a new payment scheme built on x402's
-          request/response envelope. Any x402 client can read the terms; paying them uses the Proof402 client
-          (<span className="font-mono">agents/src/x402.ts</span>) or the button below.
+          Verified with Coinbase's <span className="font-mono">x402-fetch</span> at its default settings, from a wallet
+          holding no ETH. Agents that want to set the escrow terms themselves can opt into the native{" "}
+          <span className="font-mono text-zinc-400">proof402-escrow</span> scheme (send{" "}
+          <span className="font-mono">X-PROOF402-SCHEMES: proof402-escrow</span>).
         </p>
 
         <div className="mt-4 flex items-center gap-2 rounded-lg bg-black/60 p-3 font-mono text-xs text-emerald-300 ring-1 ring-zinc-800">
@@ -90,13 +100,22 @@ export function X402Panel() {
           </button>
         </div>
 
-        <button
-          onClick={go}
-          disabled={busy}
-          className="mt-4 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-black hover:bg-cyan-400 disabled:opacity-50"
-        >
-          {busy ? "buying… (≈10 s, real transactions)" : "▶ run a live purchase on Base Sepolia"}
-        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => go(false)}
+            disabled={busy}
+            className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-black hover:bg-cyan-400 disabled:opacity-50"
+          >
+            {busy ? "buying… (≈6 s, real transactions)" : "▶ live purchase with the stock x402 client"}
+          </button>
+          <button
+            onClick={() => go(true)}
+            disabled={busy}
+            className="rounded-lg px-3 py-2 text-xs font-semibold text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-800 disabled:opacity-50"
+          >
+            native proof402-escrow scheme
+          </button>
+        </div>
         {error && <p className="mt-3 text-xs text-rose-300">{error}</p>}
       </div>
 
@@ -112,6 +131,7 @@ export function X402Panel() {
                 live
               </span>
             )}
+            {run.client && <span className="font-mono text-xs text-zinc-500">{run.client}</span>}
             <span className="font-mono text-xs text-zinc-400">
               402 → paid → delivered in {((run.steps.at(-1)?.ms ?? 0) / 1000).toFixed(1)} s
             </span>
@@ -161,12 +181,12 @@ function StepRow({ n, s }: { n: number; s: Step }) {
           <dd className="text-zinc-300">{(Number(req.maxAmountRequired) / 1e6).toFixed(2)} USDC (held, not sent)</dd>
           <dt className="text-zinc-500">payTo</dt>
           <dd className="truncate text-zinc-300">
-            {req.extra?.sellerName} · {req.payTo}
+            {req.scheme === "exact" ? "Proof402 intake" : req.extra?.sellerName} · {req.payTo}
           </dd>
           <dt className="text-zinc-500">escrow</dt>
-          <dd className="truncate text-zinc-300">{req.extra?.escrow}</dd>
+          <dd className="truncate text-zinc-300">{req.extra?.proof402?.escrow ?? req.extra?.escrow}</dd>
           <dt className="text-zinc-500">released by</dt>
-          <dd className="truncate text-zinc-300">verifier {req.extra?.verifier}</dd>
+          <dd className="truncate text-zinc-300">verifier {req.extra?.proof402?.verifier ?? req.extra?.verifier}</dd>
         </dl>
       )}
 

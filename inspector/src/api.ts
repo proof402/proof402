@@ -32,8 +32,8 @@ export const api = {
   },
   heistRecorded: () => getJson<any>("/heist-recorded.json", "recorded heist"),
   /** Live x402 purchase run by the demo buyer; a refusal body carries `fallback: true`. */
-  x402Demo: async () => {
-    const res = await fetch("/x402/demo", { method: "POST" });
+  x402Demo: async (native = false) => {
+    const res = await fetch(native ? "/x402/demo?scheme=proof402-escrow" : "/x402/demo", { method: "POST" });
     const body = await res.json().catch(() => null);
     if (body && (body.fallback || body.steps)) return body;
     throw new Error(`x402 demo: HTTP ${res.status}`);
