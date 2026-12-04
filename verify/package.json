@@ -4,23 +4,47 @@
   "description": "Check a Proof402 escrow task against Base Sepolia without trusting Proof402: terms, terms hash, proofs and token transfers, plus the API's secp256k1 and ML-DSA-65 signatures.",
   "license": "Apache-2.0",
   "type": "module",
-  "bin": { "proof402-verify": "dist/bin.js" },
+  "bin": {
+    "proof402-verify": "dist/bin.js"
+  },
   "main": "dist/index.js",
   "types": "dist/types/verify/src/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/types/verify/src/index.d.ts", "import": "./dist/index.js" }
+    ".": {
+      "types": "./dist/types/verify/src/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
-  "files": ["dist", "README.md", "LICENSE"],
-  "engines": { "node": ">=20" },
-  "repository": { "type": "git", "url": "git+https://github.com/proof402/proof402.git", "directory": "verify" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/proof402/proof402.git",
+    "directory": "verify"
+  },
   "homepage": "https://proof402.isworking.dev/docs/verify",
   "bugs": "https://github.com/proof402/proof402/issues",
-  "keywords": ["proof402", "x402", "escrow", "verify", "base-sepolia", "agents", "ml-dsa"],
+  "keywords": [
+    "proof402",
+    "x402",
+    "escrow",
+    "verify",
+    "base-sepolia",
+    "agents",
+    "ml-dsa"
+  ],
   "scripts": {
     "build": "rm -rf dist && bun build src/bin.ts src/index.ts --target node --format esm --packages external --outdir dist && bunx tsc -p tsconfig.build.json",
     "test": "bun test",
     "typecheck": "bunx tsc --noEmit -p tsconfig.json",
-    "prepack": "bun run build && cp ../LICENSE LICENSE"
+    "prepack": "bun run build && cp ../LICENSE LICENSE",
+    "prepublishOnly": "bun run build && bun test"
   },
   "dependencies": {
     "@noble/post-quantum": "^0.7.1",
