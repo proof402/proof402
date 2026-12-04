@@ -21,7 +21,7 @@ git clone https://github.com/proof402/proof402 && cd proof402
 ## 1. Run the checks
 
 ```bash
-cd contracts && forge test                 # 91 tests, including invariant fuzzing
+cd contracts && forge test                 # 93 tests, including invariant fuzzing
 cd ../agents && bun install && bun run golden   # TypeScript policy hash == Solidity golden vectors
 cd ../indexer && go test -race ./...       # edge, stream, rollback, heist guard
 cd ../policy && cabal test                 # Haskell golden vectors (optional)

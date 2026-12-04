@@ -179,7 +179,7 @@ checkable. Tasks from 1001 on are in the current escrow. ENS resolver on Base ma
 
 | Check | Command | Covers |
 |---|---|---|
-| Solidity, 91 tests | `cd contracts && forge test` | five facts, invariant fuzzing (solvency, single capture), x402 intake, resolver auth, Tachi escrow conservation fuzz |
+| Solidity, 93 tests | `cd contracts && forge test` | five facts, invariant fuzzing (solvency, single capture), x402 intake, resolver auth, Tachi escrow conservation fuzz |
 | Lean 4 proofs | `cd lean && lake build` | single terminal transition, reclaim only after deadline, invalid attempts keep the task Open, solvency |
 | Policy-hash parity | `cd agents && bun run golden` · `cd policy && cabal run proof402-policy -- check` | Solidity = TypeScript = Haskell on golden vectors and live tasks |
 | Indexer | `cd indexer && go test -race ./...` | reorg rollback, CSP and Trusted Types, per-IP limits, live-push backpressure, caching, heist guard |
@@ -230,7 +230,7 @@ Design and the decision log: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Goa
 
 ```bash
 # Prerequisites: Foundry, Bun, Go; optional: GHC/cabal, Lean (elan), Rust
-cd contracts && forge test                          # 91 tests
+cd contracts && forge test                          # 93 tests
 cd agents && bun install && bun run golden          # TypeScript policy hash == Solidity
 cd indexer && go test -race ./...
 ```
@@ -310,7 +310,7 @@ Proof402 earns only when a proof moves money.
 7. **Evaluator on Tachi.** In the signet x402 flow the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
 8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through ENS's CCIP gateway rather than being registered on L1.
 9. **Testnets.** Base Sepolia, Hedera testnet and Bitcoin signet only. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token.
-10. **Anyone can use up a task's proof attempts.** Submission is open (relayers), failing proofs count toward the 1,000-attempt cap, and one costs about 54,000 gas. Funds stay safe (the buyer reclaims at the deadline), but a filled task can no longer pay its seller. The next escrow counts only seller-authorized attempts ([security review](docs/security-review.md#1-anyone-can-use-up-a-tasks-proof-attempts)).
+10. **Proof attempts are capped per submitter.** Anyone may submit a proof (relayers included), and each address gets 1,000 per task, so no one else's failures count against the seller. The escrow this one replaced (tasks 1 to 134) counted every submitter against one shared cap; its open tasks keep that weakness until their deadlines return the holds ([security review](docs/security-review.md#1-anyone-could-use-up-a-tasks-proof-attempts)).
 
 ## Third-party code
 

@@ -5,12 +5,14 @@ receipts can be checked against the chain with public tools. This page shows how
 ways, from easiest to most independent.
 
 All examples use Base Sepolia (chain `84532`), the escrow
-`0xa089f3b41838cb88e9389e4a76ff838d5e1138cf` and task `76`. Replace the task id with any
-other.
+`0x74508e9021ab55a4c657a34eb34b83ca29295d24` and task `1004`. Replace the task id with any
+other. Tasks 1 to 134 are in the escrow this one replaced,
+`0xa089f3b41838cb88e9389e4a76ff838d5e1138cf`: for those, set `E` to that address. The
+repository lists it under `previousEscrows`, and every check below works the same way.
 
 ## 1. In the browser (one click)
 
-Open any task on the site (`https://proof402.isworking.dev/tasks/76`) and press
+Open any task on the site (`https://proof402.isworking.dev/tasks/1004`) and press
 **Check against the chain**. Your browser reads the task from Base Sepolia's public RPC
 and runs eight checks: the escrow address against this repository, the settlement token,
 the terms, the terms hash recomputed locally, state and proof count, the opening event,
@@ -23,25 +25,25 @@ summary says how many reads it made; none go to Proof402's server. The code is
 The same eight checks, packaged as [`proof402-verify`](../verify/README.md):
 
 ```bash
-npx proof402-verify 76            # or --json for one JSON object
+npx proof402-verify 1004            # or --json for one JSON object
 ```
 
 It reads the task and its proofs from the API, checks both answers' signatures
 (secp256k1 and ML-DSA-65), then runs the eight checks against Base Sepolia's public RPC
 (`--rpc` to use your own node). Exit status 0 means every check passed. From a clone
-without npm: `cd verify && bun install && bun run build && node dist/bin.js 76`.
+without npm: `cd verify && bun install && bun run build && node dist/bin.js 1004`.
 
 ## 3. With Foundry's `cast`
 
 ```bash
 R=https://sepolia.base.org
-E=0xa089f3b41838cb88e9389e4a76ff838d5e1138cf
+E=0x74508e9021ab55a4c657a34eb34b83ca29295d24
 POLICY='(uint16,uint64,address,address,address,address,bytes32,uint256,uint64,uint256)'
 ```
 
 **Is this the escrow the project published?** Compare `E` with
 [`deployments/basesepolia.json`](../deployments/basesepolia.json), and its source with
-[Basescan](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code)
+[Basescan](https://sepolia.basescan.org/address/0x74508e9021ab55a4c657a34eb34b83ca29295d24#code)
 (verified).
 
 **Does it settle in real testnet USDC?**
@@ -54,9 +56,9 @@ cast call $E "token()(address)" --rpc-url $R
 **What are the task's terms, hash, state and proof count?**
 
 ```bash
-cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 76 --rpc-url $R
+cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 1004 --rpc-url $R
 # (1, 84532, buyer, seller, verifier, target, invariantId, maxAmount, deadline, salt)
-# 0xa69c126f…44ad        policyHash
+# 0xc6948162…4e1c        policyHash
 # 2                      state: 0 None, 1 Open, 2 Captured, 3 Reclaimed, 4 Voided
 # 1                      attempts
 ```
@@ -64,7 +66,7 @@ cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 76 --rpc-url $R
 **Does the hash really commit to those terms?** Recompute it:
 
 ```bash
-P=$(cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 76 --rpc-url $R --json \
+P=$(cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 1004 --rpc-url $R --json \
   | python3 -c 'import json,sys; print("(" + ",".join(map(str, json.load(sys.stdin)[0])) + ")")')
 cast keccak $(cast abi-encode "f($POLICY)" "$P")
 # must equal the policyHash above
@@ -81,7 +83,7 @@ TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 for l in json.load(sys.stdin)["logs"]:
     if l["address"].lower() == "'$USDC'" and l["topics"][0] == TRANSFER:
         print("0x" + l["topics"][1][-40:], "->", "0x" + l["topics"][2][-40:], int(l["data"], 16))'
-# 0xa089…38cf -> 0x1254…d008 99000      (0.099 USDC from the escrow to the seller)
+# 0x7450…5d24 -> 0x1254…d008 99000      (0.099 USDC from the escrow to the seller)
 ```
 
 The transaction also contains `ChallengeCoin` transfers inside the verifier's sandbox;

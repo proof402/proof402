@@ -46,6 +46,29 @@ circulates; the 1% fee and gas are the real costs. Each wallet skips its steps w
 balance falls below a floor, and the cycle logs which wallet to top up. Faucets: Base
 Sepolia ETH from any public faucet, USDC from <https://faucet.circle.com>.
 
+## Replacing the escrow
+
+The escrow and the x402 intake are immutable, so a fix to either means new contracts:
+
+```bash
+cd agents
+PROOF402_NETWORK=basesepolia bun run src/escrow-upgrade.ts           # dry run: prints the plan
+PROOF402_NETWORK=basesepolia bun run src/escrow-upgrade.ts deploy    # deploy, rewrite the manifest
+```
+
+The script deploys the escrow, numbering tasks from the next thousand above the old
+escrow's, then an intake with the old intake's terms read from the chain. It moves the old
+escrow to `previousEscrows` in `deployments/basesepolia.json` and prints the indexer flags.
+Then:
+
+1. Put those flags in `deploy/Dockerfile`, keeping one `-previous-escrow` per earlier escrow,
+   so old tasks stay on the site.
+2. Replace the addresses in the docs and the skill (`git grep` the old ones), then commit
+   and push. The site's anchor check reads the manifest from `main`; GitHub caches it for up
+   to five minutes.
+3. Deploy both apps, then check `/health` (`previous_escrows`), a purchase, a heist and
+   `npx proof402-verify` on a new task and an old one.
+
 ## Secrets
 
 - Locally: a repo-root `.env` (gitignored with every `.env.*`); `agents/src/env.ts` lists

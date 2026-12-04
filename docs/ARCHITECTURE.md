@@ -124,7 +124,7 @@ Captured, Reclaimed and Voided are terminal: every mutating function first requi
 | Function | Who | Guards |
 |---|---|---|
 | `createTask(policy)` | buyer | `buyer == msg.sender`; seller, verifier, target non-zero; `maxAmount > 0`; `deadline > now`; `transferFrom` succeeds |
-| `submitEvidence(id, evidence)` | anyone | Open; `now ≤ deadline`; `attemptCount < MAX_ATTEMPTS (1000)`; `gasleft() ≥ VERIFY_GAS_CAP + 100k`; `nonReentrant` |
+| `submitEvidence(id, evidence)` | anyone | Open; `now ≤ deadline`; `attemptsBy[id][msg.sender] < MAX_ATTEMPTS (1000)`, a cap per submitter; `gasleft() ≥ VERIFY_GAS_CAP + 100k`; `nonReentrant` |
 | `reclaim(id)` | anyone | Open; `now > deadline` |
 | `voidTask(id)` | buyer | Open; `now ≤ deadline` |
 | `withdrawFees()` | treasury | accrued fees > 0 |
@@ -484,7 +484,7 @@ The same checks can be run by hand: [`verify.md`](verify.md).
 | Token conservation (Tachi escrow, intake) | conservation fuzz tests |
 | API edge behaviour | `indexer/edge_test.go`, `stream_test.go`, run with `-race` |
 
-Counts: 91 Foundry tests, 7 Lean theorems, 13 Haskell tests, 45 Go tests, 47 Bun tests
+Counts: 93 Foundry tests, 7 Lean theorems, 13 Haskell tests, 46 Go tests, 48 Bun tests
 (inspector and agents), the C suite and the Rust simulator's tests. `scripts/test-all.sh`
 runs every suite whose tool is installed and fails if any fails.
 

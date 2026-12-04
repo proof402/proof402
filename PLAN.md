@@ -72,11 +72,11 @@ records who made each call.
 | HTTP 402 on Tachi | live: `TachiX402Escrow` with an evaluator that recomputes the result | `receipts/receipt-tachi-x402.json` |
 | Agent identity | ERC-8004 on Base and Tachi; ENS names `buyer/a/b.pay402.base.eth` with ENSIP-25/26/28/31 records | `bun run ens:verify`, `bun run tachi:registry check` |
 | Always-on agents | Fly app `proof402-loop`: a full five-fact cycle on Base Sepolia every 20 minutes | the live Tasks page |
-| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (40 tests, race detector clean) |
+| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (46 tests, race detector clean) |
 | Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
 | Signed answers, MCP | every API answer signed with secp256k1 and ML-DSA-65; the MCP tools return the same bytes as the routes | `indexer/parity_test.go`, `/.well-known/proof402-keys.json` |
 | Native hashing | C11 keccak-256 and policy hash, equal to go-ethereum on 511 vectors; sanitizers and libFuzzer | `native/`, `indexer/native_test.go` |
-| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 45 Go and 47 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
+| Assurance | 93 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 46 Go and 48 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
 
 ## 5. Open questions
 
@@ -204,7 +204,7 @@ EVM clock lag. Each has a reproduction in `agents/src/tachi/`.
 ## 6. Commands
 
 ```bash
-cd contracts && forge test                        # 91 tests, incl. invariant fuzzing
+cd contracts && forge test                        # 93 tests, incl. invariant fuzzing
 cd lean && lake build                             # state-machine proofs
 cd policy && cabal test                           # Haskell golden vectors
 cd agents && bun run golden                       # TS == Solidity policy hash
