@@ -104,10 +104,12 @@ type fakeChain struct {
 	mu    sync.Mutex
 	calls map[string]func(to string, data []byte) (out []byte, revert []byte)
 	seen  int
+	// rpc answers other methods: a result to marshal, or an error sent as a JSON-RPC error.
+	rpc map[string]func(params []json.RawMessage) (any, error)
 }
 
 func newFakeChain() *fakeChain {
-	return &fakeChain{calls: map[string]func(string, []byte) ([]byte, []byte){}}
+	return &fakeChain{calls: map[string]func(string, []byte) ([]byte, []byte){}, rpc: map[string]func([]json.RawMessage) (any, error){}}
 }
 
 func (f *fakeChain) on(sig string, fn func(to string, data []byte) ([]byte, []byte)) {
@@ -129,6 +131,18 @@ func (f *fakeChain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply := func(v map[string]any) {
 		v["jsonrpc"], v["id"] = "2.0", req.ID
 		_ = json.NewEncoder(w).Encode(v)
+	}
+	f.mu.Lock()
+	h := f.rpc[req.Method]
+	f.mu.Unlock()
+	if h != nil {
+		res, err := h(req.Params)
+		if err != nil {
+			reply(map[string]any{"error": map[string]any{"code": -32000, "message": err.Error()}})
+		} else {
+			reply(map[string]any{"result": res})
+		}
+		return
 	}
 	switch req.Method {
 	case "eth_chainId":

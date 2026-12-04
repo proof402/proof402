@@ -5,6 +5,7 @@ import { DOCS, resolveLink, slugify } from "../src/docs/registry";
 import { erc7930 as erc7930Name, labelId, splitAgentName } from "../src/ensv2";
 import { deadlineLabel, explorerTx, fmt6, sumUnits, usdc } from "../src/format";
 import { fromLegacyHash, parse, pathFor } from "../src/routes";
+import { BLOCK_S } from "../src/components/Tape";
 import { parseSignature, signedMessage, verifyAnswer, type KeysDoc } from "../src/signature";
 import { applyFilter, filterQuery, readFilter } from "../src/taskFilter";
 import type { Task } from "../src/types";
@@ -96,6 +97,9 @@ describe("amounts are exact", () => {
   test("settled tasks show a timestamp, not 'expired'", () => {
     expect(deadlineLabel(0, "Captured").text).toBe("1970-01-01 00:00Z");
     expect(deadlineLabel(1, "Open").text).toBe("expired");
+  });
+  test("Base Sepolia blocks are 0.2 s (activity ages were once 10x too old)", () => {
+    expect(BLOCK_S).toBe(0.2);
   });
   test("no explorer link for a local chain", () => {
     expect(explorerTx("http://127.0.0.1:8545", "0x1")).toBeNull();

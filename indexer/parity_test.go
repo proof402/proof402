@@ -84,6 +84,10 @@ func TestMCPErrorsMirrorAPI(t *testing.T) {
 	if r := getReq(t, h, "/v1/tasks?state=Paid"); r.Code != 400 {
 		t.Errorf("API bad state: %d", r.Code)
 	}
+	// Without a seller, /x402 is a JSON 404, not the site's HTML.
+	if r := getReq(t, h, "/x402/audit"); r.Code != 404 || !strings.HasPrefix(r.Header().Get("Content-Type"), "application/json") {
+		t.Errorf("/x402/audit without a seller: %d %s", r.Code, r.Header().Get("Content-Type"))
+	}
 }
 
 // The tool list is the capability list: every tool names its API route, and the
@@ -175,4 +179,17 @@ func TestTaskFilters(t *testing.T) {
 	}
 	_ = a
 	_ = base64.StdEncoding
+}
+
+// read_doc on a server that has some docs but not the skill: a tool error, never a nil read.
+func TestReadDocMissingFile(t *testing.T) {
+	a, _ := testAPI(t)
+	m := &MCPServer{api: a, files: precompressed{"/docs/api.md": &staticFile{raw: []byte("# API\n")}}}
+	for name, wantErr := range map[string]bool{"api": false, "skill": true, "llms": true, "../x": true} {
+		_, out := mcpPost(t, m, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_doc","arguments":{"name":"`+name+`"}}}`)
+		r, ok := out["result"].(map[string]any)
+		if !ok || r["isError"] != wantErr {
+			t.Errorf("read_doc %q: %v", name, out)
+		}
+	}
 }

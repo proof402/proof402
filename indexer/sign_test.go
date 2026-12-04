@@ -1,9 +1,14 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
 	"flag"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -156,5 +161,34 @@ func TestSignedAnswerFixture(t *testing.T) {
 	ml, _ := base64.StdEncoding.DecodeString(fx.Keys.Keys[0].Mldsa65)
 	if err := VerifyAnswer(common.HexToAddress(fx.Keys.Keys[0].Secp256k1), ml, fx.Header, fx.URI, []byte(fx.Body)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Compressed answers come from pooled writers: every one must decompress to exactly the
+// bytes that were signed, however the pool is reused.
+func TestGzipAnswersDecompressToSignedBytes(t *testing.T) {
+	a, h := testAPI(t)
+	for i := 0; i < 5; i++ {
+		for _, p := range []string{"/v1/tasks", "/v1/tasks/84532/2/receipt", "/v1/tasks?limit=4"} {
+			plain := getReq(t, h, p).Body.Bytes()
+			req := httptest.NewRequest(http.MethodGet, p, nil)
+			req.Header.Set("Accept-Encoding", "gzip")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Header().Get("Content-Encoding") != "gzip" {
+				t.Fatalf("%s: not compressed", p)
+			}
+			zr, err := gzip.NewReader(rec.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(zr)
+			if err != nil || !bytes.Equal(body, plain) {
+				t.Fatalf("%s (round %d): decompressed body differs (%v)", p, i, err)
+			}
+			if err := VerifyAnswer(a.Signer.Address, a.Signer.MLPub, rec.Header().Get(signHeader), p, body); err != nil {
+				t.Fatalf("%s: %v", p, err)
+			}
+		}
 	}
 }
