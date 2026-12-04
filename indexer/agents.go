@@ -75,6 +75,11 @@ type Agents struct {
 	listErr error
 }
 
+const (
+	maxAgents    = 256
+	agentWorkers = 8
+)
+
 var ensNetworkLabel = map[int64]string{1: "Ethereum", 11155111: "Sepolia"}
 
 func (g *Agents) ensip25Key(agentID int64) string {
@@ -100,14 +105,19 @@ func (g *Agents) discover(ctx context.Context) ([]AgentInfo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent registry %s: %v", g.Registry.Hex(), err)
 	}
-	next := v[0].(*big.Int).Int64()
+	// Registering is permissionless, so the work per refresh is bounded: the first
+	// maxAgents entries, at most agentWorkers read at a time.
+	next := min(v[0].(*big.Int).Int64(), maxAgents+1)
 	out := make([]AgentInfo, 0, max(0, next-1))
 	var wg sync.WaitGroup
 	results := make([]AgentInfo, max(0, next-1))
+	sem := make(chan struct{}, agentWorkers)
 	for id := int64(1); id < next; id++ {
 		wg.Add(1)
 		go func(id int64) {
 			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
 			results[id-1] = g.one(ctx, id)
 		}(id)
 	}

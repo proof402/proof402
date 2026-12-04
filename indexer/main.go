@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"log"
 	"math/big"
-	"net/http"
 	"os"
 	"os/signal"
 	"time"
@@ -148,7 +147,7 @@ func main() {
 
 	if *agentReg != "" {
 		api.Agents = &Agents{Registry: common.HexToAddress(*agentReg), ChainID: *chain, Chain: client,
-			ENS: map[int64]*ENSResolver{}, HTTP: &http.Client{Timeout: 8 * time.Second}}
+			ENS: map[int64]*ENSResolver{}, HTTP: publicHTTPClient(8 * time.Second)}
 		for id, u := range map[int64]string{1: *ethRPC, 11155111: *sepRPC} {
 			if u == "" {
 				continue
