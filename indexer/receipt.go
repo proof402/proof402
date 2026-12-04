@@ -15,38 +15,38 @@ import (
 // contracts decided). Regeneration is deterministic for the same observed inputs;
 // only Metadata.GeneratedAt is mutable. No trust scores, no inferred fields.
 type ReceiptV1 struct {
-	Schema     string             `json:"schema"`
-	Commitment ReceiptCommitment  `json:"commitment"`
-	Evidence   ReceiptEvidence    `json:"evidence"`
-	Outcome    ReceiptOutcome     `json:"outcome"`
+	Schema     string            `json:"schema"`
+	Commitment ReceiptCommitment `json:"commitment"`
+	Evidence   ReceiptEvidence   `json:"evidence"`
+	Outcome    ReceiptOutcome    `json:"outcome"`
 	Metadata   ReceiptMetadataV1 `json:"metadata"`
 }
 
 type ReceiptCommitment struct {
-	ChainID   int64             `json:"chain_id"`
-	Escrow    string            `json:"escrow"`
-	TaskID    int64             `json:"task_id"`
-	PolicyHash string           `json:"policy_hash"`
-	Terms     ReceiptTerms      `json:"terms"`
+	ChainID    int64        `json:"chain_id"`
+	Escrow     string       `json:"escrow"`
+	TaskID     int64        `json:"task_id"`
+	PolicyHash string       `json:"policy_hash"`
+	Terms      ReceiptTerms `json:"terms"`
 }
 
 type ReceiptTerms struct {
-	Version      int64  `json:"version"`
-	Buyer        string `json:"buyer"`
-	Seller       string `json:"seller"`
-	Verifier     string `json:"verifier"`
-	Target       string `json:"target"`
-	InvariantID  string `json:"invariant_id"`
-	Asset        string `json:"asset"`
-	MaxAmount    string `json:"max_amount"`
+	Version        int64  `json:"version"`
+	Buyer          string `json:"buyer"`
+	Seller         string `json:"seller"`
+	Verifier       string `json:"verifier"`
+	Target         string `json:"target"`
+	InvariantID    string `json:"invariant_id"`
+	Asset          string `json:"asset"`
+	MaxAmount      string `json:"max_amount"`
 	MaxAmountHuman string `json:"max_amount_human"`
-	Decimals     int    `json:"decimals"`
-	Deadline     int64  `json:"deadline"`
-	DeadlineHuman string `json:"deadline_human"`
+	Decimals       int    `json:"decimals"`
+	Deadline       int64  `json:"deadline"`
+	DeadlineHuman  string `json:"deadline_human"`
 }
 
 type ReceiptEvidence struct {
-	VerifierVersion string          `json:"verifier_version"`
+	VerifierVersion string           `json:"verifier_version"`
 	Attempts        []ReceiptAttempt `json:"attempts"`
 }
 
@@ -63,15 +63,15 @@ type ReceiptAttempt struct {
 }
 
 type ReceiptOutcome struct {
-	State         string  `json:"state"`
-	SettlementTx  *string `json:"settlement_tx"`
-	SettlementBlock *int64 `json:"settlement_block"`
-	Payout        *string `json:"payout,omitempty"`
-	PayoutHuman   *string `json:"payout_human,omitempty"`
-	Fee           *string `json:"fee,omitempty"`
-	FeeHuman      *string `json:"fee_human,omitempty"`
-	Refunded      *string `json:"refunded,omitempty"`
-	RefundedHuman *string `json:"refunded_human,omitempty"`
+	State           string  `json:"state"`
+	SettlementTx    *string `json:"settlement_tx"`
+	SettlementBlock *int64  `json:"settlement_block"`
+	Payout          *string `json:"payout,omitempty"`
+	PayoutHuman     *string `json:"payout_human,omitempty"`
+	Fee             *string `json:"fee,omitempty"`
+	FeeHuman        *string `json:"fee_human,omitempty"`
+	Refunded        *string `json:"refunded,omitempty"`
+	RefundedHuman   *string `json:"refunded_human,omitempty"`
 }
 
 type ReceiptMetadataV1 struct {

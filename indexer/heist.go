@@ -51,11 +51,11 @@ const heistEvidenceHex = "0x0000000000000000000000000000000000000000000000000000
 const heistAbiJSON = `[{"type":"function","name":"balanceOf","stateMutability":"view","inputs":[{"name":"","type":"address"}],"outputs":[{"name":"","type":"uint256"}]}]`
 
 type HeistServer struct {
-	Client     *ethclient.Client
-	Escrow     common.Address
-	ChainID    int64
-	Explorer   string
-	Attacker   *ecdsa.PrivateKey
+	Client       *ethclient.Client
+	Escrow       common.Address
+	ChainID      int64
+	Explorer     string
+	Attacker     *ecdsa.PrivateKey
 	AttackerAddr common.Address
 }
 
@@ -64,18 +64,18 @@ type HeistRequest struct {
 }
 
 type HeistResult struct {
-	OK           bool   `json:"ok"`
-	TaskID       uint64 `json:"taskId"`
-	ChainID      int64  `json:"chainId"`
-	Verdict      string `json:"verdict"` // "rejected" | "error"
-	Reason       string `json:"reason"`
-	TxHash       string `json:"txHash,omitempty"`
-	ExplorerURL  string `json:"explorerUrl,omitempty"`
+	OK            bool   `json:"ok"`
+	TaskID        uint64 `json:"taskId"`
+	ChainID       int64  `json:"chainId"`
+	Verdict       string `json:"verdict"` // "rejected" | "error"
+	Reason        string `json:"reason"`
+	TxHash        string `json:"txHash,omitempty"`
+	ExplorerURL   string `json:"explorerUrl,omitempty"`
 	BalanceBefore string `json:"balanceBefore"`
 	BalanceAfter  string `json:"balanceAfter"`
-	RefusalMs    int64  `json:"refusalMs"`
-	Attacker     string `json:"attacker"`
-	Note         string `json:"note"`
+	RefusalMs     int64  `json:"refusalMs"`
+	Attacker      string `json:"attacker"`
+	Note          string `json:"note"`
 }
 
 func NewHeistServer(client *ethclient.Client, escrow common.Address, chainID int64, explorer, attackerKeyHex string) (*HeistServer, error) {

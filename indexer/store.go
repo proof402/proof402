@@ -184,27 +184,27 @@ func (s *Store) RollbackTo(chainID int64, escrow string, height int64) (int64, e
 // --- tasks ----------------------------------------------------------------
 
 type Task struct {
-	ChainID     int64  `json:"chain_id"`
-	Escrow      string `json:"escrow"`
-	TaskID      int64  `json:"task_id"`
-	PolicyHash  string `json:"policy_hash"`
-	Buyer       string `json:"buyer"`
-	Seller      string `json:"seller"`
-	Verifier    string `json:"verifier"`
-	Target      string `json:"target"`
-	InvariantID string `json:"invariant_id"`
-	MaxAmount   string `json:"max_amount"`
-	Deadline    int64  `json:"deadline"`
-	Version     int64  `json:"version"`
-	CreatedTx   string `json:"created_tx"`
-	CreatedBlock int64 `json:"created_block"`
-	State       string `json:"state"`
-	TerminalTx  *string `json:"terminal_tx"`
-	TerminalBlock *int64 `json:"terminal_block"`
-	Payout      *string `json:"payout"`
-	Fee         *string `json:"fee"`
-	Refunded    *string `json:"refunded"`
-	Attempts    int64  `json:"attempts"`
+	ChainID       int64   `json:"chain_id"`
+	Escrow        string  `json:"escrow"`
+	TaskID        int64   `json:"task_id"`
+	PolicyHash    string  `json:"policy_hash"`
+	Buyer         string  `json:"buyer"`
+	Seller        string  `json:"seller"`
+	Verifier      string  `json:"verifier"`
+	Target        string  `json:"target"`
+	InvariantID   string  `json:"invariant_id"`
+	MaxAmount     string  `json:"max_amount"`
+	Deadline      int64   `json:"deadline"`
+	Version       int64   `json:"version"`
+	CreatedTx     string  `json:"created_tx"`
+	CreatedBlock  int64   `json:"created_block"`
+	State         string  `json:"state"`
+	TerminalTx    *string `json:"terminal_tx"`
+	TerminalBlock *int64  `json:"terminal_block"`
+	Payout        *string `json:"payout"`
+	Fee           *string `json:"fee"`
+	Refunded      *string `json:"refunded"`
+	Attempts      int64   `json:"attempts"`
 }
 
 const taskColumns = `t.chain_id, t.escrow, t.task_id, t.policy_hash, t.buyer, t.seller, t.verifier,
@@ -261,15 +261,15 @@ func (s *Store) GetTask(chainID int64, escrow string, taskID int64) (*Task, erro
 // --- attempts -------------------------------------------------------------
 
 type Attempt struct {
-	ChainID      int64  `json:"chain_id"`
-	TxHash       string `json:"tx_hash"`
-	LogIndex     int64  `json:"log_index"`
-	Escrow       string `json:"escrow"`
-	TaskID       int64  `json:"task_id"`
-	Attempt      int64  `json:"attempt"`
-	EvidenceHash string `json:"evidence_hash"`
-	Passed       bool   `json:"passed"`
-	BlockNumber  int64  `json:"block_number"`
+	ChainID      int64   `json:"chain_id"`
+	TxHash       string  `json:"tx_hash"`
+	LogIndex     int64   `json:"log_index"`
+	Escrow       string  `json:"escrow"`
+	TaskID       int64   `json:"task_id"`
+	Attempt      int64   `json:"attempt"`
+	EvidenceHash string  `json:"evidence_hash"`
+	Passed       bool    `json:"passed"`
+	BlockNumber  int64   `json:"block_number"`
 	Sandbox      *string `json:"sandbox"`
 	PreBalance   *string `json:"pre_balance"`
 	PostBalance  *string `json:"post_balance"`
@@ -302,12 +302,12 @@ func (s *Store) ListAttempts(chainID int64, escrow string, taskID int64) ([]Atte
 // --- stats ----------------------------------------------------------------
 
 type Stats struct {
-	TasksTotal    int64            `json:"tasks_total"`
-	ByState       map[string]int64 `json:"by_state"`
-	AttemptsTotal int64            `json:"attempts_total"`
-	CapturesPayoutSum string         `json:"captures_payout_sum"`
-	FeesSum       string            `json:"fees_sum"`
-	UniqueSellers int64            `json:"unique_sellers"`
+	TasksTotal        int64            `json:"tasks_total"`
+	ByState           map[string]int64 `json:"by_state"`
+	AttemptsTotal     int64            `json:"attempts_total"`
+	CapturesPayoutSum string           `json:"captures_payout_sum"`
+	FeesSum           string           `json:"fees_sum"`
+	UniqueSellers     int64            `json:"unique_sellers"`
 }
 
 func (s *Store) Stats(chainID int64) (*Stats, error) {
