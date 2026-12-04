@@ -287,7 +287,7 @@ Registration files are served at `/agents/{buyer,a,b}.json` and list both regist
 The stock Basenames resolver stores text only, so the names point at our
 `AgentNameResolver` (Base mainnet, source-verified): `addr`, `text`, ENSIP-24 `data`,
 ENSIP-10 `resolve(bytes, bytes)` (needed by the CCIP gateway that serves the names to
-Ethereum mainnet), and per-name delegation. The owner keeps the names; a record-writer
+Ethereum mainnet), and per-name delegation. The owner of `pay402.base.eth` keeps the names; a record-writer
 key may edit only the names it is approved for.
 
 ### 7.3 The binding rule
@@ -543,51 +543,51 @@ Operating notes: [`operations.md`](operations.md).
 
 ## 15. Decision log
 
-Attribution: **Owner** = the project owner; **Agent** = the AI coding agent, proposing
+Attribution: **Team** = Team Proof402, the three people building it; **Agent** = the AI coding agent, proposing
 and implementing under review. Superseded entries stay, marked as such.
 
 | # | By | Decision |
 |---|---|---|
-| 1 | Owner | The five facts are the success criterion; anything that threatens them is cut |
-| 2 | Owner | Stack: Bun for TypeScript, Go and Rust where they fit, Haskell for the pure policy compiler, Solidity with Foundry |
-| 3 | Owner | Fresh local wallets funded from faucets; keys only in a gitignored file, never printed |
-| 4 | Owner | Native Circle testnet USDC; a labeled mock only where native USDC cannot work |
-| 5 | Owner | LLM calls are narration only; every settlement path is deterministic |
-| 6 | Owner | Agent names as ENS names; one parent, `pay402.base.eth`, with `buyer/a/b` subnames |
+| 1 | Team | The five facts are the success criterion; anything that threatens them is cut |
+| 2 | Team | Stack: Bun for TypeScript, Go and Rust where they fit, Haskell for the pure policy compiler, Solidity with Foundry |
+| 3 | Team | Fresh local wallets funded from faucets; keys only in a gitignored file, never printed |
+| 4 | Team | Native Circle testnet USDC; a labeled mock only where native USDC cannot work |
+| 5 | Team | LLM calls are narration only; every settlement path is deterministic |
+| 6 | Team | Agent names as ENS names; one parent, `pay402.base.eth`, with `buyer/a/b` subnames |
 | 7 | Agent | Monorepo, so a contract change, its bindings, vectors and proofs land in one commit |
 | 8 | Agent | Onchain hold rather than an off-chain EIP-3009 authorization, so holds and refunds are visible transactions |
 | 9 | Agent | Sandbox adjudication: a fresh challenge instance per attempt, gas-bounded (superseded in mechanism by 15) |
 | 10 | Agent | Challenge bug: internal-credit/external-token mismatch, a two-call exploit |
 | 11 | Agent | Policy hash computed on chain; Haskell and TypeScript mirror it; golden vectors bind them |
-| 12 | Owner | 1% fee on capture only, accrued in the escrow, swept by the treasury; no token |
+| 12 | Team | 1% fee on capture only, accrued in the escrow, swept by the treasury; no token |
 | 13 | Agent | No OpenZeppelin dependency: minimal own ERC-20, guard and factory code, forge-std only, for a smaller trusted surface |
 | 14 | Agent | Escrow sets `version` and `chainId` itself |
 | 15 | Agent | Plain `new ChallengeVault()` instead of EIP-1167 assembly clones: the clone deployed empty code under Cancun; the property needed is a fresh instance, not the opcode |
-| 16 | Owner | `PLAN.md` as the plan of record; a code knowledge graph (graphify) for navigation, kept out of the repository |
+| 16 | Team | `PLAN.md` as the plan of record; a code knowledge graph (graphify) for navigation, kept out of the repository |
 | 17 | Agent | Gas floor in `submitEvidence`: a caught verifier revert let gas estimation lowball the transaction so the sandbox never ran; found by an end-to-end run with zero `SandboxAttempt` events |
-| 18 | Owner | Rules adopted from a design review: trust-boundary table (§13), fail-closed claims, receipt envelope v1, live and simulated data separated by run id and label, change control for contract fixes |
-| 19 | Owner + Agent | Name: Proof402 ("x402 pays on request; Proof402 pays on proof"); repository at `github.com/proof402`; golden hash unchanged by the rename |
-| 20 | Owner | Lean 4 model of the state machine as a separate, pure artifact |
-| 21 | Owner | Hedera leg settles in MockUSDC (HTS USDC needs per-recipient association, which breaks payouts); its HCS books show accounting, not earnings |
+| 18 | Team | Rules adopted from a design review: trust-boundary table (§13), fail-closed claims, receipt envelope v1, live and simulated data separated by run id and label, change control for contract fixes |
+| 19 | Team + Agent | Name: Proof402 ("x402 pays on request; Proof402 pays on proof"); repository at `github.com/proof402`; golden hash unchanged by the rename |
+| 20 | Team | Lean 4 model of the state machine as a separate, pure artifact |
+| 21 | Team | Hedera leg settles in MockUSDC (HTS USDC needs per-recipient association, which breaks payouts); its HCS books show accounting, not earnings |
 | 22 | Agent | Tachi task board under the 1M-gas cap; ledger-native gas tank; durable nonce allocator (rules in `PLAN.md` §7) |
-| 23 | Owner | Public deployment as two Fly apps; agent keys only on the private one |
+| 23 | Team | Public deployment as two Fly apps; agent keys only on the private one |
 | 24 | Agent | Heist endpoint signs with a gas-only wallet; guarded by cooldowns, caps and a gas floor; recorded-run fallback |
 | 25 | Agent | x402 intake for stock `exact` clients: the intake is buyer of record and refunds the original payer; `exact` alone in `accepts` because stock clients reject unknown schemes |
 | 26 | Agent | `AgentNameResolver` v2 with ENSIP-10 `resolve()`, after v1 failed through the Basenames CCIP gateway |
-| 27 | Owner | The name owner keeps `pay402.base.eth`; a delegated record writer edits only the agent names; owner transactions are signed in the owner's wallet |
+| 27 | Team | The name owner keeps `pay402.base.eth`; a delegated record writer edits only the agent names; owner transactions are signed in the owner's wallet |
 | 28 | Agent | ERC-8004 identity subset on Tachi to fit the gas cap; the Tachi buyer refuses to pay unless registry, ENS consent and seller agree |
 | 29 | Agent | x402 on Tachi via an evaluator escrow; the evaluator decides by recomputation |
-| 30 | Owner | Simulation v2: a market the buyer must learn (sellers change quality over time) rather than a fixed split; results labeled as assumption-driven |
-| 31 | Owner | Hardened HTTP edge: hashed-script CSP with Trusted Types, per-IP limits, method allow-list |
-| 32 | Owner | Live push over SSE instead of polling; ETag revalidation; precompressed static files |
-| 33 | Owner | Every task can be re-checked against the chain in the visitor's browser, without asking Proof402's server |
+| 30 | Team | Simulation v2: a market the buyer must learn (sellers change quality over time) rather than a fixed split; results labeled as assumption-driven |
+| 31 | Team | Hardened HTTP edge: hashed-script CSP with Trusted Types, per-IP limits, method allow-list |
+| 32 | Team | Live push over SSE instead of polling; ETag revalidation; precompressed static files |
+| 33 | Team | Every task can be re-checked against the chain in the visitor's browser, without asking Proof402's server |
 | 34 | Agent | Exact amounts everywhere (BigInt, no float rounding), after the in-browser check caught 0.099 shown as 0.09 |
-| 35 | Owner | Apache-2.0 licence |
-| 36 | Owner | Identity is the account (CAIP-10); names are opt-in claims, never assumed from configuration. Post-quantum safety belongs to the signing scheme (a smart-account wallet verifying a PQ signature), not to re-hashing the identifier |
-| 37 | Owner | Real addresses, not one hash-routed page: every console page has its own path, and the docs are static pages built from the repository's Markdown (old `#…` links redirect) |
-| 38 | Owner | Agents get Proof402 as an installable skill (`npx skills`, a Claude Code plugin) and a read-only remote MCP server; nothing an agent installs can sign or spend |
-| 39 | Owner | One answer per question: MCP tools call the HTTP routes in-process instead of reimplementing them, and every answer is signed with secp256k1 ECDSA and ML-DSA-65 together. The demo tools act from the project's keys through the site's guards; the caller's key is never involved |
-| 40 | Owner | ENS names are typed, not discovered: the connect page takes the name as input, suggests the wallet's primary name, and checks ownership live. Discovering every name a wallet holds needs historic log queries that keyless RPCs refuse |
+| 35 | Team | Apache-2.0 licence |
+| 36 | Team | Identity is the account (CAIP-10); names are opt-in claims, never assumed from configuration. Post-quantum safety belongs to the signing scheme (a smart-account wallet verifying a PQ signature), not to re-hashing the identifier |
+| 37 | Team | Real addresses, not one hash-routed page: every console page has its own path, and the docs are static pages built from the repository's Markdown (old `#…` links redirect) |
+| 38 | Team | Agents get Proof402 as an installable skill (`npx skills`, a Claude Code plugin) and a read-only remote MCP server; nothing an agent installs can sign or spend |
+| 39 | Team | One answer per question: MCP tools call the HTTP routes in-process instead of reimplementing them, and every answer is signed with secp256k1 ECDSA and ML-DSA-65 together. The demo tools act from the project's keys through the site's guards; the caller's key is never involved |
+| 40 | Team | ENS names are typed, not discovered: the connect page takes the name as input, suggests the wallet's primary name, and checks ownership live. Discovering every name a wallet holds needs historic log queries that keyless RPCs refuse |
 
 ### Change control for contract fixes
 

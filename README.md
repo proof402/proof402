@@ -313,6 +313,6 @@ Only `forge-std` is vendored (`contracts/lib/`). Everything else is a pinned dep
 
 ---
 
-Built at ETHGlobal Agentic Markets, December 2026, by its owner directing an AI coding agent: the owner frames and decides, the agent drafts, and tests, proofs, onchain runs and browser checks decide what is accepted. How that works and what it caught: [`PLAN.md` §3](PLAN.md#3-how-this-is-built); who made each decision: [`docs/ARCHITECTURE.md` §15](docs/ARCHITECTURE.md#15-decision-log).
+Built at ETHGlobal Agentic Markets, December 2026, by Team Proof402, three people working with an AI coding agent: the team frames and decides, the agent drafts, and tests, proofs, onchain runs and browser checks decide what is accepted. How that works and what it caught: [`PLAN.md` §3](PLAN.md#3-how-this-is-built); who made each decision: [`docs/ARCHITECTURE.md` §15](docs/ARCHITECTURE.md#15-decision-log).
 
 Licensed under [Apache-2.0](LICENSE).
