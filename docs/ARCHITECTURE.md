@@ -303,7 +303,15 @@ registration file names the ENS name. Every lookup goes through the ENS Universa
 Resolver, so any ENS name works (ENSv1 `.eth`, L2 names via CCIP-Read, ENSv2 on Sepolia);
 the network comes from the registration file, never from a guess. The loop refuses to open
 a task if the name, the registry wallet and the configured seller disagree. The inspector
-applies the same rule in the visitor's browser; there is no address-to-name table anywhere.
+applies the same rule in the visitor's browser, and `/v1/agents` applies it on the server
+(CCIP-Read in Go) for agents that cannot run a browser; there is no address-to-name table
+anywhere.
+
+To give an agent an ENSv2 name (`/agents/name`), the owner types the name. Once a wallet is
+connected the page offers the wallet's primary name, read through the Universal Resolver's
+reverse lookup, and checks live, as the owner types, whether the connected wallet owns the
+parent in the ENSv2 registry (`getOwner` on the label's id), before any transaction is
+proposed.
 
 ## 8. Agents (`agents/`)
 
@@ -345,11 +353,30 @@ poll; the client re-fetches only when `changed` is true. A slow client never blo
 publisher: each client has a one-slot mailbox that keeps the newest event and carries a
 missed `changed` forward.
 
-**MCP** (`mcp.go`). The same data for agents at `POST /mcp`: a stateless Streamable HTTP
-server with read-only tools (tasks, receipts, totals, the docs) and `check_task_onchain`,
-which reads the escrow and the settlement transaction through the indexer's RPC client and
-compares them with the index, recomputing the terms hash. Nothing in it can sign; buying
-stays with the agent's own x402 client. Reference: [`for-agents.md`](for-agents.md).
+**MCP** (`mcp.go`). The same data for agents at `POST /mcp`, a stateless Streamable HTTP
+server. Each tool is a route: the server calls its own HTTP handler in-process and returns
+that handler's exact bytes, signature included, so the API, the MCP server and the console
+cannot drift apart (`parity_test.go` compares them byte for byte). `check_task_onchain`
+(`/check`) reads the escrow and the settlement transaction through the indexer's RPC client
+and compares them with the index, recomputing the terms hash. Two tools act, through the
+same guards as the site's buttons: `attempt_heist` and `run_x402_demo`, from the project's
+demo keys. Nothing uses the caller's key; buying stays with the agent's own x402 client.
+Reference: [`for-agents.md`](for-agents.md).
+
+**Agents** (`agents.go`, `ccip.go`). `/v1/agents` reads the ERC-8004 registry, each
+registration file (a `data:` URI, the site's own file, or https up to 64 KiB) and checks each
+claimed name both ways: the name must resolve to the agent's wallet and carry the ENSIP-25
+record. Names resolve through ENS's Universal Resolver with CCIP-Read implemented in Go
+(EIP-3668: the `OffchainLookup` revert, a POST to the gateway, the callback; up to four
+rounds, https gateways only, the lookup's sender must be the contract called), which covers
+Basenames. Results are cached for a minute.
+
+**Signed answers** (`sign.go`). Every JSON answer carries a hybrid signature, secp256k1 ECDSA
+and ML-DSA-65 over `"proof402-answer/v1\n" + URI + "\n" + body`, with public keys at
+`/.well-known/proof402-keys.json`. A client that keeps a signed answer can prove what the
+index said; a signed answer that contradicts the chain is evidence against the index. Both
+schemes sign so that a break of either one alone forges nothing. Signatures are cached by
+message (an ML-DSA-65 signature costs about 0.7 ms; a cached one 0.3 µs).
 
 **Site.** Each console page has its own path, served by the console; each document is a
 static page under `/docs/`, prerendered at build time from the repository's Markdown
@@ -423,6 +450,11 @@ The same checks can be run by hand: [`verify.md`](verify.md).
   terminal task never leaves its state, reclaim needs expiry, invalid evidence keeps a task
   Open, capture requires a verified proof, and the seller never changes along any trace.
   The model is of the design, not a compilation of the Solidity.
+- **Native policy hash (`native/`, C11).** Keccak-256 and the policy encoder with no
+  dependencies and no allocation, and a `proof402-hash` CLI (one policy, a batch on stdin,
+  or raw Keccak). Built with `-Wconversion -Werror`; tested under AddressSanitizer and
+  UndefinedBehaviorSanitizer; a libFuzzer target for Linux; and a Go differential test
+  against go-ethereum on random policies and every sponge block boundary.
 - **Simulator (`simulator/`, Rust).** A seeded simulation of a buyer routing tasks across
   four sellers whose quality changes over time, comparing pay-on-proof with pay-on-request.
   Its output is labeled `proof402.sim/2`, served from `/sim/`, and never written into live
@@ -438,14 +470,19 @@ The same checks can be run by hand: [`verify.md`](verify.md).
 | Invalid evidence is neutral | Foundry; Lean `invalid_preserves_open` |
 | Capture needs a pass | Foundry; Lean `capture_requires_verified` |
 | Fixed recipient | Foundry (attacker-submitted evidence pays the seller); Lean `seller_never_changes`, `applyTrace_preserves_seller`; live heist endpoint |
-| Policy binding | golden vectors in Solidity, TypeScript, Haskell; in-browser recomputation |
+| Policy binding | golden vectors in Solidity, TypeScript (agents and browser), Haskell and C; C differential test against go-ethereum; in-browser recomputation |
+| Index answers are attributable | hybrid signatures on every answer (`sign_test.go`); the browser verifier checks a Go-made fixture (`inspector/test`) |
+| API, MCP and console agree | `parity_test.go` (byte-for-byte), shared filter rules (`taskFilter.ts`, `FilterTasks`) |
+| Names are shown only when checked both ways | `ccip_test.go` against a fake chain and gateway: wrong wallet, missing ENSIP-25 record, foreign `OffchainLookup` sender |
 | Replay resistance | terminal states reject evidence; intake refuses consumed authorizations |
 | Reentrancy | `nonReentrant` on every mutating escrow function; checks-effects-interactions |
 | Bounded adjudication gas | `VERIFY_GAS_CAP`, `EXEC_GAS`, `MAX_CALLS`; gas-floor test |
 | Token conservation (Tachi escrow, intake) | conservation fuzz tests |
 | API edge behaviour | `indexer/edge_test.go`, `stream_test.go`, run with `-race` |
 
-Counts: 91 Foundry tests, 7 Lean theorems, 13 Haskell tests, 13 Go tests.
+Counts: 91 Foundry tests, 7 Lean theorems, 13 Haskell tests, 35 Go tests, 25 Bun tests
+(inspector and agents), the C suite and the Rust simulator's tests. `scripts/test-all.sh`
+runs every suite whose tool is installed and fails if any fails.
 
 ## 13. Trust boundaries
 
@@ -456,7 +493,7 @@ never claim a name resolved or a transaction finalized when it did not.
 | Layer | Authoritative for | Never authoritative for |
 |---|---|---|
 | Contracts | terms, hold, verdict, terminal state, recipient, fee, deadline | names, presentation, aggregation |
-| Indexer and API | a derived, replayable view; receipt assembly | settlement; anything the chain does not say |
+| Indexer and API | a derived, replayable view; receipt assembly; signed statements of what it served | settlement; anything the chain does not say |
 | Inspector | presentation; in-browser re-checks against the chain | anything it cannot re-check |
 | Policy compiler, Lean model | independent checks of the design and the hash | the onchain hash or the deployed bytecode |
 | ENS and registries | identity binding, checked both ways before use | payment destination (always `policy.seller`) |
@@ -518,6 +555,8 @@ and implementing under review. Superseded entries stay, marked as such.
 | 36 | Owner | Identity is the account (CAIP-10); names are opt-in claims, never assumed from configuration. Post-quantum safety belongs to the signing scheme (a smart-account wallet verifying a PQ signature), not to re-hashing the identifier |
 | 37 | Owner | Real addresses, not one hash-routed page: every console page has its own path, and the docs are static pages built from the repository's Markdown (old `#…` links redirect) |
 | 38 | Owner | Agents get Proof402 as an installable skill (`npx skills`, a Claude Code plugin) and a read-only remote MCP server; nothing an agent installs can sign or spend |
+| 39 | Owner | One answer per question: MCP tools call the HTTP routes in-process instead of reimplementing them, and every answer is signed with secp256k1 ECDSA and ML-DSA-65 together. The demo tools act from the project's keys through the site's guards; the caller's key is never involved |
+| 40 | Owner | ENS names are typed, not discovered: the connect page takes the name as input, suggests the wallet's primary name, and checks ownership live. Discovering every name a wallet holds needs historic log queries that keyless RPCs refuse |
 
 ### Change control for contract fixes
 

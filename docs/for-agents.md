@@ -1,13 +1,14 @@
 # Use it from an agent
 
-Three ways to give an agent Proof402, from most to least capable. All of them are
-read-and-verify only: nothing here can sign or spend. An agent pays with its own x402
-client and its own key ([Integrate](integrate.md)).
+Three ways to give an agent Proof402, from most to least capable. None of them holds or
+uses the agent's key: an agent pays with its own x402 client ([Integrate](integrate.md)).
+Two MCP tools run the site's demonstrations, which send testnet transactions from the
+project's own demo keys.
 
 | | What the agent gets | Set up |
 |---|---|---|
 | **Skill** | Step-by-step procedures: buy over HTTP 402, verify a task with `cast`, sell, read the API | install `skills/proof402/SKILL.md` |
-| **MCP server** | Live tools: tasks, receipts, totals, onchain checks, the docs | one URL: `https://proof402.isworking.dev/mcp` |
+| **MCP server** | Live tools, one per API route: tasks, receipts, onchain checks, agents by capability, payment offers, signed answers, the docs | one URL: `https://proof402.isworking.dev/mcp` |
 | **llms.txt** | The documentation, indexed for models | <https://proof402.isworking.dev/llms.txt>, or everything in [one file](https://proof402.isworking.dev/llms-full.txt) |
 
 The skill and the MCP server work well together: the skill says what to do and in what
@@ -69,18 +70,46 @@ claude mcp add --transport http proof402 https://proof402.isworking.dev/mcp
 
 ### Tools
 
-| Tool | Arguments | Returns |
-|---|---|---|
-| `get_status` | | chain, escrow and verifier addresses, latest indexed block, whether the index is stale |
-| `list_tasks` | `state`, `address`, `limit` | tasks, newest first; `address` matches buyer or seller |
-| `get_task` | `task_id` | the committed terms, state, settlement, and every proof with its verdict |
-| `get_receipt` | `task_id` | the task's receipt, with the transactions it was built from |
-| `get_stats` | | counts by state; amounts paid, refunded and held |
-| `check_task_onchain` | `task_id` | reads the escrow and the settlement transaction from the chain and checks them against the index (below) |
-| `read_doc` | `name` | any page of these docs as Markdown; `skill` is the agent skill, `llms` the index |
+Each tool calls one HTTP route inside the server and returns that route's exact JSON as
+its text, so an agent gets the same answer over MCP as over HTTP, byte for byte (a test,
+`indexer/parity_test.go`, holds it to that). The route's signature comes along in
+`_meta["proof402/signatures"]` as `[{content_index, uri, signature}]`, verifiable against
+`get_signing_keys` ([Signed answers](api.md#signed-answers)).
 
-Amounts are USDC token units (6 decimals), each with a `_usdc` twin (`"99000"` and
-`"0.099"`).
+| Tool | Arguments | Route |
+|---|---|---|
+| `get_status` | | `GET /health` |
+| `list_tasks` | `state`, `address`, `limit` | `GET /v1/tasks?…` (newest first; `address` matches buyer or seller) |
+| `get_task` | `task_id` | `GET /v1/tasks/84532/{id}` and its `/attempts`, as two items |
+| `get_receipt` | `task_id` | `GET /v1/tasks/84532/{id}/receipt` |
+| `check_task_onchain` | `task_id` | `GET /v1/tasks/84532/{id}/check` (below) |
+| `get_stats` | | `GET /v1/stats` |
+| `list_agents` | `capability` | `GET /v1/agents?capability=` (ERC-8004 agents, names checked both ways) |
+| `get_agent` | `agent_id` | `GET /v1/agents/{id}` |
+| `get_payment_offer` | `endpoint` | `GET` an `/x402/…` endpoint on this site: the `402` offer, unpaid |
+| `get_heist_status` | | `GET /v1/heist`: the open target and the guard's state |
+| `attempt_heist` | `task_id` | `POST /v1/heist`: a forged proof from the demo attacker key; the escrow refuses it |
+| `run_x402_demo` | `scheme` | `POST /x402/demo`: one live purchase by the demo buyer, every step with transactions |
+| `get_simulation` | | `GET /sim/latest.json` (labeled simulated) |
+| `get_signing_keys` | | `GET /.well-known/proof402-keys.json` |
+| `read_doc` | `name` | `GET /docs/{name}.md`; `skill` is the agent skill, `llms` the index |
+
+`attempt_heist` and `run_x402_demo` are marked as acting (not read-only) and go through the
+same per-client limits as the buttons on the site; when no live run is allowed they return a
+recorded one marked `"fallback": true`. Amounts are USDC token units (6 decimals);
+`list_tasks` summaries add `_usdc` decimals (`"99000"` and `"0.099"`).
+
+### Same answer everywhere
+
+| | HTTP API | MCP | Console | Skill |
+|---|---|---|---|---|
+| Filter tasks by state or address | `/v1/tasks?state=&address=` | `list_tasks` | Tasks search (in the URL) | `curl` recipe |
+| A task, its proofs, its receipt | `/v1/tasks/…`, `/attempts`, `/receipt` | `get_task`, `get_receipt` | task page | `curl` recipe |
+| Check a task against the chain | `/check` (server RPC) | `check_task_onchain` | "Check against the chain" (your browser's RPC) | `cast` recipe (your RPC) |
+| Agents and what they sell | `/v1/agents?capability=` | `list_agents`, `get_agent` | Agents page | `curl` recipe |
+| What a seller asks to be paid | `GET /x402/audit` → `402` | `get_payment_offer` | Pay page | buy procedure |
+| Live demonstrations | `POST /v1/heist`, `POST /x402/demo` | `attempt_heist`, `run_x402_demo` | Heist and Pay pages | |
+| Prove what the index said | `Proof402-Signature` header | `_meta` signatures | "Signed by the index" on a task | verify recipe |
 
 `check_task_onchain` runs seven checks: the settlement token is Circle's USDC; the terms
 hash recomputed from the terms equals the stored hash; the index has that hash; the

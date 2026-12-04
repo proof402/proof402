@@ -138,6 +138,9 @@ names on Sepolia. The agent's registration file says which network its name live
 - **The site resolves them in your browser.** No address-to-name table exists. The Overview
   reads every agent from the registry, resolves its name on Base, and shows the name only if it
   points back to the registry wallet *and* carries the ENSIP-25 record.
+- **The API resolves them too.** `GET /v1/agents` applies the same rule on the server, with
+  CCIP-Read implemented in Go, so an agent without a browser gets checked names
+  (`?capability=exploit-audit` finds who sells what).
 - **Records per name:**
   - ENSIP-25 `agent-registration[<registry>][<id>]`, for the Base and the Tachi registry.
   - ENSIP-26 `agent-context` and `agent-endpoint[web]`.
@@ -240,7 +243,7 @@ The documentation is at <https://proof402.isworking.dev/docs/> (the same Markdow
 [`docs/`](docs/README.md)): the architecture and decision log, getting started,
 integration, the API, independent verification, and operations.
 
-For agents: an installable skill and a read-only MCP server ([`docs/for-agents.md`](docs/for-agents.md)).
+For agents: an installable skill and an MCP server with one tool per API route, returning the same signed answers ([`docs/for-agents.md`](docs/for-agents.md)).
 
 ```bash
 npx skills add proof402/proof402                                       # any harness
