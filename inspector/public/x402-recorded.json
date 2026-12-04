@@ -15,15 +15,15 @@
             "resource": "https://proof402.isworking.dev/x402/audit",
             "description": "Exploit audit of the ChallengeVault. payTo is the Proof402 intake: your payment becomes an escrow hold that pays the seller only if its proof verifies onchain, else refunds you",
             "mimeType": "application/json",
-            "payTo": "0xc147d65040882336707bC3711662a5cad1FD29f2",
+            "payTo": "0x9391c66cecb194fbf002a74b2fa03b298467300c",
             "maxTimeoutSeconds": 300,
             "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
             "extra": {
               "name": "USDC",
               "version": "2",
               "proof402": {
-                "intake": "0xc147d65040882336707bC3711662a5cad1FD29f2",
-                "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+                "intake": "0x9391c66cecb194fbf002a74b2fa03b298467300c",
+                "escrow": "0x74508e9021ab55a4c657a34eb34b83ca29295d24",
                 "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
                 "verifier": "0x984cf504165c1be7c734a4bec527736bf0102084",
                 "holdSeconds": 600,
@@ -33,21 +33,21 @@
           }
         ]
       },
-      "ms": 2
+      "ms": 9
     },
     {
       "step": "hold",
-      "detail": "x402 exact authorization \u2192 Proof402 intake \u2192 escrow hold #22, released only on a verified proof",
-      "tx": "0xf387a2cf3c3d381d7091ab925b573c8c251112c5fd4f26b012154fa285c4b6af",
-      "ms": 3530
+      "detail": "x402 exact authorization → Proof402 intake → escrow hold #1009, released only on a verified proof",
+      "tx": "0x940e68be1cf8077a89cd952887154795836beed7f2814d1314818c24f910ec7e",
+      "ms": 3652
     },
     {
       "step": "retry",
       "detail": "GET https://proof402.isworking.dev/x402/audit with X-PAYMENT (stock x402-fetch)",
       "status": 200,
       "headers": {
-        "X-PAYMENT": "eyJ4NDAyVmVyc2lvbiI6MSwic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoiYmFzZS1zZXBvbGlhIiwicGF5bG9hZCI6eyJzaWduYXR1cmUiOiIweDc5ODZlMWJmMjlhODU5OGY0YzdkMzQ3OGYyYTE1Y2JjYzJlYjMxMzcwYTc4OTAzZjA1YzM2MTJhNDQ1ZDEyNmQ0MmM2M2RkZDkyODJjNjhlMjk3MjEzYzc4ODgwM2YxZTczODE0NDkwNzMzNTY4YjViYzZkNDRlYTQyNDZmNWM1MWMiLCJhdXRob3JpemF0aW9uIjp7ImZyb20iOiIweDEwOTA1NTFkYzdjNjVkMDZFMjExOWQyZDIwOTkzRDJmZDA5MzQzMjQiLCJ0byI6IjB4YzE0N2Q2NTA0MDg4MjMzNjcwN2JDMzcxMTY2MmE1Y2FkMUZEMjlmMiIsInZhbHVlIjoiMTAwMDAwIiwidmFsaWRBZnRlciI6IjE3OTYzNjM1MzciLCJ2YWxpZEJlZm9yZSI6IjE3OTYzNjQ0MzciLCJub25jZSI6IjB4ZmQwNTUwMmMyMGY0N2JiNWFmZjVmNmRkYjNkODA4NWM0NmRmNmYzZWUyYTMwNjIzYzAyMzBjMjE5ZTljZjI5MSJ9fX0=",
-        "X-PAYMENT-RESPONSE": "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4ZTU1NDY3YjQ5ZTcxNzM1OTUzYjUzNjI5Njg1Nzc0NTk4M2VmMmUyMWQxNzA5ZDc3MWUzNWYyZTk0YmM5MWZkMiIsIm5ldHdvcmsiOiJiYXNlLXNlcG9saWEiLCJwYXllciI6IjB4MTA5MDU1MWRjN2M2NWQwNkUyMTE5ZDJkMjA5OTNEMmZkMDkzNDMyNCJ9"
+        "X-PAYMENT": "eyJ4NDAyVmVyc2lvbiI6MSwic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoiYmFzZS1zZXBvbGlhIiwicGF5bG9hZCI6eyJzaWduYXR1cmUiOiIweDg2MjE0MTNjNTQ5ZDQyNTE2NzkwMGFmZjllNTk3ZjUyMmZlZGU1MTA3ZWMxMTkwZDAyNTFiNGM4MGQ3N2QyOGY2YzQ2NmE1ZTNkOGE0N2U1OTdkM2I3NWY4MDYwZmJmZWJhNDA5MDBmNDRmMjBhN2U4MjZkN2U4MzYwMDc5MDFiMWMiLCJhdXRob3JpemF0aW9uIjp7ImZyb20iOiIweDEwOTA1NTFkYzdjNjVkMDZFMjExOWQyZDIwOTkzRDJmZDA5MzQzMjQiLCJ0byI6IjB4OTM5MWM2NmNlY2IxOTRmYmYwMDJhNzRiMmZhMDNiMjk4NDY3MzAwYyIsInZhbHVlIjoiMTAwMDAwIiwidmFsaWRBZnRlciI6IjE3OTY0Mjc3ODgiLCJ2YWxpZEJlZm9yZSI6IjE3OTY0Mjg2ODgiLCJub25jZSI6IjB4NDU5ZTE0NDg5OTYyZTE0ZDgxM2M4YTQxYmEzNmZjM2JlNDQ3MzA2MzVjNTUyY2IwNGQyNDZmMjIwMzM3YjIzMyJ9fX0=",
+        "X-PAYMENT-RESPONSE": "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4Yzg0ODQwYmNlMzg5ZDU2YTM0ZGVhMTIyZDRhYWJkZWZhM2ZiNDAwNWE0NzE1ZjYxZmIxMjVmZDlkYmQ3YzIwOCIsIm5ldHdvcmsiOiJiYXNlLXNlcG9saWEiLCJwYXllciI6IjB4MTA5MDU1MWRjN2M2NWQwNkUyMTE5ZDJkMjA5OTNEMmZkMDkzNDMyNCJ9"
       },
       "body": {
         "finding": {
@@ -59,21 +59,21 @@
         "evidence": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000442f4f21e2000000000000000000000000984cf504165c1be7c734a4bec527736bf010208400000000000000000000000000000000000000000000000000000000004c4b400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000242e1a7d4d00000000000000000000000000000000000000000000000000000000004c4b4000000000000000000000000000000000000000000000000000000000",
         "verdict": "verified onchain by the VaultExploitVerifier sandbox replay",
         "settlement": {
-          "scheme": "exact \u2192 Proof402 intake hold",
-          "taskId": "22",
-          "holdTx": "0xf387a2cf3c3d381d7091ab925b573c8c251112c5fd4f26b012154fa285c4b6af",
-          "captureTx": "0xe55467b49e71735953b536296857745983ef2e21d1709d771e35f2e94bc91fd2",
-          "explorer": "https://sepolia.basescan.org/tx/0xe55467b49e71735953b536296857745983ef2e21d1709d771e35f2e94bc91fd2",
+          "scheme": "exact → Proof402 intake hold",
+          "taskId": "1009",
+          "holdTx": "0x940e68be1cf8077a89cd952887154795836beed7f2814d1314818c24f910ec7e",
+          "captureTx": "0xc84840bce389d56a34dea122d4aabdefa3fb4005a4715f61fb125fd9dbd7c208",
+          "explorer": "https://sepolia.basescan.org/tx/0xc84840bce389d56a34dea122d4aabdefa3fb4005a4715f61fb125fd9dbd7c208",
           "payout": "99000",
           "fee": "1000",
           "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008"
         }
       },
-      "tx": "0xe55467b49e71735953b536296857745983ef2e21d1709d771e35f2e94bc91fd2",
-      "ms": 3530
+      "tx": "0xc84840bce389d56a34dea122d4aabdefa3fb4005a4715f61fb125fd9dbd7c208",
+      "ms": 3652
     }
   ],
-  "client": "x402-fetch (stock) \u00b7 exact",
-  "at": "2026-12-04T06:02:20.590Z",
+  "client": "x402-fetch (stock) · exact",
+  "at": "2026-12-04T23:53:11.920Z",
   "recorded": true
 }
