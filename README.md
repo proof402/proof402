@@ -125,7 +125,11 @@ injected fault [rejected and refunded](https://signet.tachibtcscan.com/tx/372d46
 
 ### Agent names (ENS)
 
-The agents are `buyer`, `a` and `b` `.pay402.base.eth`. Names are inputs to settlement, not labels:
+The agents are `buyer`, `a` and `b` `.pay402.base.eth`. Names are inputs to settlement, not labels.
+Every lookup goes through the ENS Universal Resolver, so any ENS name works as an agent name:
+ENSv1 `.eth`, L2 names through CCIP-Read (ours resolve from Ethereum mainnet this way), and ENSv2
+names on Sepolia. The agent's registration file says which network its name lives on.
+`bun run ens:check <name> [--sepolia]` shows whether a name qualifies.
 
 - **The hire flow resolves them.** The loop reads the seller's ERC-8004 registration file,
   takes its ENS name, resolves it, and refuses to open a task if the name, the registry wallet
