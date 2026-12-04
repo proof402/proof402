@@ -67,6 +67,7 @@ func (a *APIServer) Handler() http.Handler {
 			fmt.Printf("proof402-indexer: x402 proxy disabled: %v\n", err)
 		}
 	}
+	mux.Handle("/mcp", &MCPServer{api: a, files: files})
 	if a.StaticDir != "" {
 		mux.Handle("/", spa(files))
 	}

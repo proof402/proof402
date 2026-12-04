@@ -140,7 +140,7 @@ const (
 
 func classify(p string) pathClass {
 	switch {
-	case strings.HasPrefix(p, "/v1/") || p == "/health":
+	case strings.HasPrefix(p, "/v1/") || p == "/health" || p == "/mcp":
 		return classAPI
 	case p == "/x402" || strings.HasPrefix(p, "/x402/"):
 		return classX402
@@ -149,7 +149,7 @@ func classify(p string) pathClass {
 }
 
 func postAllowed(p string) bool {
-	return p == "/v1/heist" || p == "/v1/csp-report" || p == "/x402" || strings.HasPrefix(p, "/x402/")
+	return p == "/v1/heist" || p == "/v1/csp-report" || p == "/mcp" || p == "/x402" || strings.HasPrefix(p, "/x402/")
 }
 
 type Edge struct {
@@ -236,8 +236,8 @@ func (e *Edge) Wrap(next http.Handler) http.Handler {
 			h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 			h.Set("Access-Control-Allow-Origin", "*")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			h.Set("Access-Control-Allow-Headers", "Content-Type, X-PAYMENT, X-PROOF402-SCHEMES")
-			h.Set("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, Retry-After")
+			h.Set("Access-Control-Allow-Headers", "Content-Type, X-PAYMENT, X-PROOF402-SCHEMES, MCP-Protocol-Version, Mcp-Session-Id")
+			h.Set("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, Retry-After, Mcp-Session-Id")
 			h.Set("Access-Control-Max-Age", "600")
 		}
 
