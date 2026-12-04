@@ -243,8 +243,12 @@ client                    seller (B)                    intake               esc
 
 The 402's `extra` carries the full escrow terms. The buyer opens the hold itself
 (seller = `payTo`), then retries with `X-PAYMENT` = base64
-`{x402Version, scheme, network, payload: {taskId}}`. The seller checks every term on
-chain before doing the work. Code: `agents/src/x402.ts`.
+`{x402Version, scheme, network, payload: {taskId, signature}}`, where `signature` is the
+buyer's EIP-191 signature over `proof402-x402/v1\n<resource>\n<taskId>`: the task id is
+public, so the signature shows the request comes from the buyer. The seller checks every
+term on chain and the signature before doing the work, and serves a delivered answer again
+only to the same buyer (native) or to the identical payment within five minutes (`exact`).
+Code: `agents/src/x402.ts`.
 
 ### 6.4 HTTP 402 on Bitcoin signet (Tachi)
 

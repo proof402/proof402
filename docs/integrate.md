@@ -41,8 +41,12 @@ invariant, amount, deadline). The buyer opens the hold itself:
 
 1. `approve(escrow, maxAmount)` on USDC, then `createTask(policy)` on the escrow with
    `seller = payTo` and the terms from `extra`.
-2. Retry the request with `X-PAYMENT` = base64 of
-   `{"x402Version": 1, "scheme": "proof402-escrow", "network": "base-sepolia", "payload": {"taskId": "<id>"}}`.
+2. Sign `"proof402-x402/v1\n" + resource + "\n" + taskId` with the buyer's key (EIP-191
+   `personal_sign`; a contract buyer signs through ERC-1271), where `resource` is the one in
+   the 402. Retry the request with `X-PAYMENT` = base64 of
+   `{"x402Version": 1, "scheme": "proof402-escrow", "network": "base-sepolia", "payload": {"taskId": "<id>", "signature": "0x…"}}`.
+   The task id is public, so the signature is what shows the request comes from the buyer:
+   without it, anyone could fetch the answer someone else paid for.
 3. The seller reads the task from the chain, checks every term, does the work and submits
    the proof. The response carries `X-PAYMENT-RESPONSE` with the capture transaction.
 

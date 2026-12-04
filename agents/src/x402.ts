@@ -7,7 +7,7 @@
  *   1. GET /x402/audit                      → 402 + PaymentRequirements
  *   2. buyer approves USDC and calls Proof402Escrow.createTask(policy) with the
  *      terms from `extra` (seller = payTo, amount ≥ maxAmountRequired)
- *   3. GET /x402/audit  X-PAYMENT: base64({x402Version,scheme,network,payload:{taskId}})
+ *   3. GET /x402/audit  X-PAYMENT: base64({x402Version,scheme,network,payload:{taskId,signature}})
  *   4. seller reads the task onchain, checks every term, does the work
  *      (composes the exploit evidence) and submits it to the escrow;
  *      the verifier replays it in a sandbox and the escrow captures
@@ -91,7 +91,7 @@ export function requirements(net: Network, resource: string): PaymentRequirement
       minDeadlineSeconds: MIN_DEADLINE_S,
       sellerName: "b.pay402.base.eth",
       settlement:
-        "approve(escrow, amount); escrow.createTask(policy{seller: payTo, verifier, target, invariantId, maxAmount ≥ maxAmountRequired, deadline ≥ now + minDeadlineSeconds}); retry with X-PAYMENT = base64({x402Version:1, scheme, network, payload:{taskId}})",
+        "approve(escrow, amount); escrow.createTask(policy{seller: payTo, verifier, target, invariantId, maxAmount ≥ maxAmountRequired, deadline ≥ now + minDeadlineSeconds}); retry with X-PAYMENT = base64({x402Version:1, scheme, network, payload:{taskId, signature}}), where signature is the buyer's EIP-191 signature over 'proof402-x402/v1\\n' + resource + '\\n' + taskId",
     },
   };
 }
@@ -140,8 +140,18 @@ export function accepts(net: Network, resource: string, native = false) {
 
 // ------------------------------------------------------------------ seller
 
-type Delivered = { status: number; body: unknown; headers: Record<string, string> };
-const delivered = new Map<string, Delivered>(); // taskId → response (idempotent replays)
+type Delivered = { status: number; body: unknown; headers: Record<string, string>; at: number; pay: string; buyer?: Hex };
+const delivered = new Map<string, Delivered>(); // payment → response, for a client that retries
+
+/** How long an `exact` payment's identical X-PAYMENT may fetch the answer again. The
+ *  authorization's signature is public once the hold is onchain, so a longer window would
+ *  hand the paid answer to anyone reading the chain. */
+export const EXACT_REPLAY_MS = 5 * 60_000;
+const DELIVERED_TTL_MS = 60 * 60_000;
+
+/** What the buyer of a native task signs (EIP-191) to fetch its answer. The task id is
+ *  public, so it alone cannot show who paid; this signature never goes onchain. */
+export const nativePaymentMessage = (resource: string, taskId: bigint | string) => `proof402-x402/v1\n${resource}\n${taskId}`;
 
 export async function handleX402(net: Network, req: Request, resource: string): Promise<Response> {
   const reqs = requirements(net, resource);
@@ -153,6 +163,7 @@ export async function handleX402(net: Network, req: Request, resource: string): 
 
   let taskId: bigint;
   let exact: { authorization: any; signature: Hex } | null = null;
+  let buyerSig: Hex | null = null;
   try {
     const p = unb64(pay);
     if (p.scheme === "exact") {
@@ -161,19 +172,36 @@ export async function handleX402(net: Network, req: Request, resource: string): 
       taskId = 0n;
     } else if (p.scheme === X402_SCHEME) {
       taskId = BigInt(p.payload.taskId);
+      buyerSig = p.payload.signature;
+      if (typeof buyerSig !== "string" || !/^0x[0-9a-fA-F]+$/.test(buyerSig))
+        throw new Error(`${X402_SCHEME} payload needs signature: the task buyer's EIP-191 signature over ${JSON.stringify(nativePaymentMessage(resource, taskId))}`);
     } else throw new Error(`unsupported scheme ${p.scheme}`);
   } catch (e) {
     return json(402, { x402Version: 1, error: `malformed X-PAYMENT: ${(e as Error).message}`, accepts: accepts(net, resource, native) });
   }
+  const now0 = Date.now();
+  for (const [k, d] of delivered) if (now0 - d.at > DELIVERED_TTL_MS) delivered.delete(k);
   const cacheKey = exact ? `exact:${String(exact.authorization.from).toLowerCase()}:${exact.authorization.nonce}` : taskId.toString();
-  const cached = delivered.get(cacheKey);
-  if (cached) return json(cached.status, cached.body, cached.headers);
+  const pc = publicClient(net);
+  // A delivered answer is served again only to whoever paid for it: the identical exact
+  // payment shortly after delivery, or the native task's buyer.
+  const replay = async (d: Delivered | undefined): Promise<Response | null> => {
+    if (!d) return null;
+    if (exact) {
+      if (d.pay === pay && Date.now() - d.at <= EXACT_REPLAY_MS) return json(d.status, d.body, d.headers);
+      return json(402, { x402Version: 1, error: "this payment has already been used", accepts: accepts(net, resource, native) });
+    }
+    const ok = d.buyer ? await pc.verifyMessage({ address: d.buyer, message: nativePaymentMessage(resource, taskId), signature: buyerSig! }).catch(() => false) : false;
+    if (ok) return json(d.status, d.body, d.headers);
+    return json(402, { x402Version: 1, error: "payload.signature is not the task buyer's", accepts: accepts(net, resource, native) });
+  };
+  const cached = await replay(delivered.get(cacheKey));
+  if (cached) return cached;
 
   return withSigner("SPECIALIST_B", async () => {
-    const again = delivered.get(cacheKey);
-    if (again) return json(again.status, again.body, again.headers);
+    const again = await replay(delivered.get(cacheKey));
+    if (again) return again;
 
-    const pc = publicClient(net);
     let payer: string | null = null;
     let holdTx: Hex | null = null;
     if (exact) {
@@ -216,6 +244,10 @@ export async function handleX402(net: Network, req: Request, resource: string): 
     if (!eq(p.invariantId, reqs.extra.invariantId)) problems.push("wrong invariant");
     if (BigInt(p.maxAmount) < X402_PRICE) problems.push(`hold ${p.maxAmount} < price ${X402_PRICE}`);
     if (Number(p.deadline) < now + 60) problems.push("deadline too close to deliver");
+    if (!problems.length && buyerSig) {
+      const ok = await pc.verifyMessage({ address: p.buyer, message: nativePaymentMessage(resource, taskId), signature: buyerSig }).catch(() => false);
+      if (!ok) problems.push("payload.signature is not the task buyer's");
+    }
     if (problems.length) return json(402, { x402Version: 1, error: problems.join("; "), accepts: accepts(net, resource, native) });
 
     // the work: compose the exploit from the committed terms and prove it onchain
@@ -237,6 +269,9 @@ export async function handleX402(net: Network, req: Request, resource: string): 
     }
     const explorer = explorerBase(net);
     const out: Delivered = {
+      at: Date.now(),
+      pay,
+      buyer: exact ? undefined : p.buyer,
       status: 200,
       headers: { "x-payment-response": b64({ success: true, transaction: tx, network: reqs.network, payer: payer ?? p.buyer }) },
       body: {
@@ -314,7 +349,9 @@ export async function payAndFetch(net: Network, url: string, opts: { requestUrl?
   });
   steps.push({ step: "hold", detail: `escrow hold #${taskId}: ${Number(amount) / 1e6} USDC, seller ${req.payTo}, released only on a verified proof`, tx, ms: at() });
 
-  const header = b64({ x402Version: 1, scheme: X402_SCHEME, network: req.network, payload: { taskId: taskId.toString() } });
+  // The task id is public: the buyer's signature shows this request comes from whoever paid.
+  const signature = await wc.signMessage({ account: wc.account!, message: nativePaymentMessage(req.resource, taskId) });
+  const header = b64({ x402Version: 1, scheme: X402_SCHEME, network: req.network, payload: { taskId: taskId.toString(), signature } });
   const r2 = await fetch(fetchUrl, { headers: { "X-PAYMENT": header, [SCHEMES_HEADER]: X402_SCHEME } });
   const body2 = await r2.json();
   const pr = r2.headers.get("x-payment-response");
