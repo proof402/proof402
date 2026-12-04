@@ -15,14 +15,25 @@ import { SimBadge } from "./Badges";
 // lightness band, chroma, CVD separation and contrast against that flavour's panel.
 const SELLER = ["var(--seller-a)", "var(--seller-b)", "var(--seller-c)", "var(--seller-d)"] as const;
 
+const SIM_SCHEMA = "proof402.sim/2";
+
 export function SimPanel() {
   const [run, setRun] = useState<SimRun | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    fetch("/sim/latest.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((r: SimRun) => (r.schema === "proof402.sim/2" ? setRun(r) : setErr("This simulation file is from an older version; re-run the simulator.")))
-      .catch(() => setErr("No simulation output yet. Run the Rust simulator in simulator/."));
+    // Always revalidate: an older build served this file without Cache-Control, so a
+    // browser may still hold the v1 file. If the first answer is stale, bypass the
+    // cache once before reporting anything.
+    const load = (cache: RequestCache) =>
+      fetch("/sim/latest.json", { cache }).then((r) => (r.ok ? (r.json() as Promise<SimRun>) : Promise.reject(new Error(String(r.status)))));
+    load("no-cache")
+      .then((r) => (r.schema === SIM_SCHEMA ? r : load("reload")))
+      .then((r) =>
+        r.schema === SIM_SCHEMA
+          ? setRun(r)
+          : setErr(`The server has simulation output in format ${r.schema ?? "unknown"}, but this page reads ${SIM_SCHEMA}. To regenerate it: cd simulator && cargo run --release, then redeploy.`),
+      )
+      .catch(() => setErr("The simulation output (/sim/latest.json) couldn't be loaded. To generate it: cd simulator && cargo run --release (writes simulator/out/latest.json)."));
   }, []);
 
   if (err) return <p className="text-sm text-zinc-400">{err}</p>;
