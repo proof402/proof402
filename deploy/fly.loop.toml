@@ -1,0 +1,14 @@
+# Proof402 agent loop (see deploy/loop.Dockerfile). No services: a worker.
+app = "proof402-loop"
+primary_region = "sin"
+
+[env]
+  PROOF402_NETWORK = "basesepolia"
+  PROOF402_LOOP_INTERVAL_S = "1200"
+
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
