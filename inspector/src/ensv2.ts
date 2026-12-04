@@ -71,6 +71,7 @@ export const resolverAbi = parseAbi([
   "function initialize((address account, uint256 roleBitmap)[] grants, bytes[] calls)",
   "function setAddress(bytes name, uint256 coinType, bytes addressBytes)",
   "function setText(bytes name, string key, string value)",
+  "function setData(bytes name, string key, bytes value)",
   "function grantSetterRoles(bytes setter, address account) returns (bool)",
   "function revokeRoles(uint256 resource, uint256 roleBitmap, address account) returns (bool)",
   "function multicall(bytes[] calls) returns (bytes[])",
@@ -136,6 +137,7 @@ export type AgentSpec = {
   wallet: Address; // the agent's registry wallet: addr record + the delegate
   registry: { chainId: number; address: string; agentId: number }; // its ERC-8004 entry (ENSIP-25)
   texts: Record<string, string>; // agent-context, agent-endpoint[web], description, …
+  data?: Record<string, Hex>; // ENSIP-24 data records: ENSIP-28 owned accounts + consents, ENSIP-31 payment-preference (record pack)
   delegateKeys: string[]; // text keys the agent may edit itself
 };
 
@@ -194,14 +196,15 @@ export async function planAgentName(client: PublicClient, state: AgentNameState,
   const ensip25 = `agent-registration[${erc7930(agent.registry.chainId, agent.registry.address)}][${agent.registry.agentId}]`;
   const calls: Hex[] = [
     encodeFunctionData({ abi: resolverAbi, functionName: "setAddress", args: [dns, 60n, agent.wallet] }),
-    encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns, ensip25, "1"] }),
-    ...Object.entries(agent.texts).map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns, k, v] })),
+    ...Object.entries({ ...agent.texts, [ensip25]: "1" }).map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns, k, v] })),
+    ...Object.entries(agent.data ?? {}).map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setData", args: [dns, k, v] })),
   ];
+  const consents = Object.keys(agent.data ?? {}).filter((k) => /^accounts\[\d+\]\[/.test(k)).length;
   steps.push({
     done: await deployed(resolver),
     id: "resolver",
     title: `Deploy a resolver for ${state.name} only, with its records`,
-    detail: `PermissionedResolver owned by you; sets addr → ${agent.wallet}, ENSIP-25 for agent #${agent.registry.agentId}, and ${Object.keys(agent.texts).join(", ")}.`,
+    detail: `PermissionedResolver owned by you; sets addr → ${agent.wallet}, ENSIP-25 for agent #${agent.registry.agentId}, and ${Object.keys(agent.texts).length} text records${consents ? `, ${consents} signed owned-account consents (ENSIP-28) and payment preference (ENSIP-31)` : ""}.`,
     to: f.address,
     data: encodeFunctionData({
       abi: factoryAbi,
@@ -278,6 +281,16 @@ export function revokeStep(resolver: Address, key: string, agent: Address): Step
 }
 
 export type FleetMember = { label: string; spec: AgentSpec };
+
+/** Record pack (agents/src/ensv2-pack.ts), served at /ensv2/<parent>.json: texts + signed data records per label. */
+export type RecordPack = { parent: string; chainId: number; names: Record<string, { texts: Record<string, string>; data: Record<string, Hex> }> };
+export function applyPack(members: FleetMember[], pack: RecordPack | null): FleetMember[] {
+  if (!pack) return members;
+  return members.map((m) => {
+    const p = pack.names[m.label];
+    return p ? { ...m, spec: { ...m.spec, texts: { ...m.spec.texts, ...p.texts }, data: p.data } } : m;
+  });
+}
 export type FleetStep = Step & { agent: string };
 
 /**

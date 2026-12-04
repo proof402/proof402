@@ -70,7 +70,7 @@ const context = (role: string, extra: Record<string, unknown> = {}) =>
     docs: "https://github.com/proof402/proof402",
   });
 
-const RECORDS: Record<string, Record<string, string>> = {
+export const RECORDS: Record<string, Record<string, string>> = {
   buyer: {
     description: "Proof402 buyer agent: opens escrow holds and pays only for work that verifies onchain.",
     "agent-context": context("buyer", { hires: ["a.pay402.base.eth", "b.pay402.base.eth"] }),
@@ -127,7 +127,7 @@ if (keccak256(toBytes("Consent(bytes32 node,uint256 accountChainId,address accou
   throw new Error("ENSIP-28 Consent typehash mismatch");
 
 /** ENSIP-24 data records for one name: ENSIP-31 payment preference + ENSIP-28 owned accounts with consent proofs. */
-async function dataRecords(label: string, node: Hex, expiresAt: bigint): Promise<Record<string, Hex>> {
+export async function dataRecords(label: string, node: Hex, expiresAt: bigint, recordsChain: number = RECORDS_CHAIN): Promise<Record<string, Hex>> {
   const out: Record<string, Hex> = { "payment-preference": erc7930(84532, USDC_BASE_SEPOLIA) };
   const byChain = new Map<number, Hex[]>();
   for (const { key, chains } of OWNED[label]) {
@@ -139,7 +139,7 @@ async function dataRecords(label: string, node: Hex, expiresAt: bigint): Promise
     }
     for (const chainId of chains) {
       const signature = await acct.signTypedData({
-        domain: { name: "ENS Name Owned Accounts", version: "1", chainId: RECORDS_CHAIN },
+        domain: { name: "ENS Name Owned Accounts", version: "1", chainId: recordsChain },
         types: CONSENT_TYPES,
         primaryType: "Consent",
         message: { node, accountChainId: BigInt(chainId), account: acct.address, expiresAt },

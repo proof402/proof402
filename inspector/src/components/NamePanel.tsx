@@ -7,12 +7,14 @@ import {
   ENSV2,
   delegatedKeys,
   erc7930,
+  applyPack,
   planFleet,
   registryAbi,
   revokeStep,
   splitAgentName,
   type FleetMember,
   type FleetStep,
+  type RecordPack,
   type Step,
 } from "../ensv2";
 
@@ -50,6 +52,7 @@ export function NamePanel() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ title: string; hash: string }[]>([]);
   const [checks, setChecks] = useState<Check[] | null>(null);
+  const [packInfo, setPackInfo] = useState<number | null>(null);
 
   const members: FleetMember[] = useMemo(
     () =>
@@ -101,7 +104,9 @@ export function NamePanel() {
       splitAgentName(`x.${p}`);
       if (!members.length) throw new Error("pick at least one agent");
       setBusy("reading your name onchain…");
-      setPlan(await planFleet(pc, p, account!, members));
+      const pack = (await fetch(`/ensv2/${p}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as RecordPack | null;
+      setPackInfo(pack ? Object.values(pack.names).reduce((n, x) => n + Object.keys(x.data).filter((k) => /^accounts\[\d+\]\[/.test(k)).length, 0) : 0);
+      setPlan(await planFleet(pc, p, account!, applyPack(members, pack)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -284,6 +289,11 @@ export function NamePanel() {
             {pending.length ? `${pending.length} call${pending.length > 1 ? "s" : ""} to sign` : "Everything is already onchain"}
             {pending.length > 0 && <span className="ml-2 font-normal text-zinc-500">{batch ? "· one signature" : `· ${pending.length} signatures`}</span>}
           </h3>
+          <p className="mt-1 text-xs text-zinc-500">
+            {packInfo
+              ? `Includes the agents' signed record pack: ${packInfo} owned-account consents (ENSIP-28), payment preferences (ENSIP-31), links to both agent registries.`
+              : "No signed record pack for this name: owned accounts (ENSIP-28) and payment preferences (ENSIP-31) need each account's own signature — the agents' operator publishes them."}
+          </p>
           <ol className="mt-3 space-y-2">
             {plan.map((s) => (
               <li key={s.id} className={`rounded-lg p-3 ring-1 ${s.done ? "bg-zinc-950/40 ring-zinc-800 opacity-60" : "bg-black/40 ring-zinc-800"}`}>

@@ -35,7 +35,9 @@
     "tachi:registry": "bun run src/tachi/registry.ts",
     "tachi:x402": "bun run src/tachi/x402.ts",
     "ens:check": "bun run src/ens-check.ts",
-    "ensv2:rehearse": "bun run src/ensv2-rehearse.ts"
+    "ensv2:rehearse": "bun run src/ensv2-rehearse.ts",
+    "ensv2:fleet": "bun run src/ensv2-fleet-rehearse.ts",
+    "ensv2:pack": "bun run src/ensv2-pack.ts"
   },
   "dependencies": {
     "@hashgraph/sdk": "^2.81.0",
