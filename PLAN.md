@@ -33,12 +33,13 @@ ship, whatever else it adds.
 
 ## 3. How this is built
 
-Proof402 is built by its owner working with an AI coding agent (Claude Code). The split
-is deliberate, and the decision log in `docs/ARCHITECTURE.md` §15 records who made each call.
+Proof402 is built by a team of three (Team Proof402) working with an AI coding agent
+(Claude Code). The split is deliberate, and the decision log in `docs/ARCHITECTURE.md` §15
+records who made each call.
 
-- **The owner decides.** Problem framing, scope and cut order; the five facts; chains,
-  tokens and stack; what may be mocked and what must be real; key custody (the owner
-  keeps `pay402.base.eth` and signs owner transactions in their own wallet); when
+- **The team decides.** Problem framing, scope and cut order; the five facts; chains,
+  tokens and stack; what may be mocked and what must be real; key custody (`pay402.base.eth`
+  stays in a team member's own wallet, which signs every owner transaction); when
   something is good enough to ship.
 - **The agent drafts and explores.** It writes code and docs, lays out options with their
   trade-offs before a decision, runs the checks, and reports results it observed, not
@@ -70,9 +71,11 @@ is deliberate, and the decision log in `docs/ARCHITECTURE.md` §15 records who m
 | HTTP 402 on Tachi | live: `TachiX402Escrow` with an evaluator that recomputes the result | `receipts/receipt-tachi-x402.json` |
 | Agent identity | ERC-8004 on Base and Tachi; ENS names `buyer/a/b.pay402.base.eth` with ENSIP-25/26/28/31 records | `bun run ens:verify`, `bun run tachi:registry check` |
 | Always-on agents | Fly app `proof402-loop`: a full five-fact cycle on Base Sepolia every 20 minutes | the live Tasks page |
-| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (13 tests, race detector clean) |
+| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (40 tests, race detector clean) |
 | Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
-| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests | `docs/ARCHITECTURE.md` §12 |
+| Signed answers, MCP | every API answer signed with secp256k1 and ML-DSA-65; the MCP tools return the same bytes as the routes | `indexer/parity_test.go`, `/.well-known/proof402-keys.json` |
+| Native hashing | C11 keccak-256 and policy hash, equal to go-ethereum on 511 vectors; sanitizers and libFuzzer | `native/`, `indexer/native_test.go` |
+| Assurance | 91 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 40 Go and 26 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
 
 ## 5. Open questions
 
@@ -94,7 +97,7 @@ replay. (d) Optimistic verification with a challenge window for subjective work.
 the class at the cost of a proving system per job type. (d) admits subjective work but
 reintroduces a judge, which is what Proof402 removes.
 
-*Where it stands.* (a) and (b) are in production. (c) is the natural next class. (d) is
+*Where it stands.* (a) and (b) are live on testnets. (c) is the natural next class. (d) is
 out of scope: if a human must judge, Proof402 is the wrong tool and should say so.
 
 ### 5.2 How independent must the evaluator be?
@@ -163,23 +166,24 @@ recorded in every receipt. What is missing is discovery and a review process.
 *Options.* (a) Publish the same checks as a package plus a CLI
 (`proof402-verify <task>`). (b) Expose them as an MCP tool. (c) Both, sharing one module.
 
-*Where it stands.* (b) is live: `check_task_onchain` on the MCP server runs seven checks,
-reading through the server's own RPC connection. (a) is not built; it is the only option in
+*Where it stands.* (b) is live: `check_task_onchain` on the MCP server (and
+`GET /v1/tasks/{chain}/{id}/check`) runs seven checks, reading through the server's own RPC
+connection. (a) is not built; it is the only option in
 which the agent asks the chain's public RPC itself.
 
 ### 5.7 What is an agent's identity when it has no name?
 
-*Context.* Names (ENS) are an identity layer, and they must be claimed explicitly. Until
-recently the agents fell back to configured names when no registry existed, so a name could
-be assumed rather than claimed.
+*Context.* Names (ENS) are an identity layer, and they must be claimed explicitly. An
+agent without a registry entry must not be shown under a configured name, because that name
+would be assumed rather than claimed.
 
 *Options.* (a) The account itself, as CAIP-10 `eip155:<chain>:<address>`. (b) A fresh hash
 of the account under a post-quantum hash (SHA-3, BLAKE3). (c) A random identifier.
 (d) A registry-assigned id (ERC-8004 `agentId`).
 
 *Trade-offs.* (a) needs no setup and is what settlement pays. (b) adds nothing: the address
-is already a 256-bit keccak hash, which is quantum-resistant at this size; the exposure is the
-ECDSA key behind it, which re-hashing cannot fix. (c) cannot be verified against anything.
+is already a hash of the public key (the last 160 bits of its keccak-256), and the quantum
+exposure is the ECDSA key behind it, which re-hashing the address cannot fix. (c) cannot be verified against anything.
 (d) is verifiable, but only once an agent registers.
 
 *Decision.* (a) by default, (d) and an ENS name as explicit claims on top (decision 36). The
@@ -192,7 +196,7 @@ identity format survives that change because it is still an address.
 index keyed on the original L1 outpoint, change-address ownership for `TRANSFER`, and the
 EVM clock lag. Each has a reproduction in `agents/src/tachi/`.
 
-*Where it stands.* Write each up with its repro and the workaround we ship.
+*Where it stands.* Not yet reported. Each report will carry its repro and the workaround shipped here.
 
 ## 6. Commands
 
@@ -201,13 +205,14 @@ cd contracts && forge test                        # 91 tests, incl. invariant fu
 cd lean && lake build                             # state-machine proofs
 cd policy && cabal test                           # Haskell golden vectors
 cd agents && bun run golden                       # TS == Solidity policy hash
-cd indexer && go test -race ./...                 # API, edge, stream, guard
+cd indexer && go test -race ./...                 # API, edge, stream, guard, signatures, MCP parity
+cd native && make test                            # C hashing under ASan and UBSan
+scripts/test-all.sh                               # every suite whose tool is installed
+scripts/regressions.sh                            # named regression tests only
 cd agents && PROOF402_NETWORK=anvil bun run demo  # five facts end-to-end on a local chain
 cd inspector && bun run dev                       # the site on 127.0.0.1:5173
 flyctl deploy --app proof402 --remote-only        # public site + API
 ```
-
-Lean and Cabal builds need a local copy of the tree when the repo sits on a network volume.
 
 ## 7. Tachi ledger rules (encoded in `agents/src/tachi/`)
 
@@ -242,4 +247,5 @@ HEIST (gas)   0x3E2DF86Daf10821B0D6ce9135f29A7275Fa360B3
 - [x] Settlement path runs without an LLM key and without ENS resolution
 - [x] No secrets in the repository or its history (gitleaks + key-derivation sweep)
 - [x] Every task on the site re-checks against the chain from a clean browser
+- [x] CI runs every suite, with coverage and the regression job, on each push
 - [ ] All public links checked from a clean browser once the repository is public
