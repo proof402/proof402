@@ -20,16 +20,15 @@ export const DOCS: DocPage[] = [
   { slug: "overview", path: "README.md", title: "Proof402", group: "Start", summary: "What Proof402 is, the live links, and the onchain evidence for the five facts on three chains." },
   { slug: "getting-started", path: "docs/getting-started.md", title: "Getting started", group: "Start", summary: "Build, test and run everything locally, including the five facts on a local chain with throwaway wallets." },
   { slug: "integrate", path: "docs/integrate.md", title: "Integrate", group: "Use it", summary: "Pay a Proof402 seller from an agent (stock x402 client, native scheme, or the escrow directly), or sell through Proof402." },
-  { slug: "hire-the-protocol", path: "docs/hire-the-protocol.md", title: "Hire with your own wallets", group: "Use it", summary: "A complete hire with your own wallets against the Hedera testnet deployment." },
-  { slug: "agents", path: "docs/agents.md", title: "Use it from an agent", group: "Use it", summary: "Install the Proof402 skill (npx skills, Claude Code plugin, or by hand) or connect the read-only MCP server, and what each tool returns." },
+  { slug: "hire-the-protocol", path: "docs/hire-the-protocol.md", title: "Hire with your own wallets", group: "Use it", summary: "A complete task with your own buyer and seller wallets against the Hedera testnet deployment, and the settlement agent's public books." },
+  { slug: "agents", path: "docs/for-agents.md", title: "Use it from an agent", group: "Use it", summary: "Install the Proof402 skill (npx skills, Claude Code plugin, or by hand) or connect the read-only MCP server, and what each tool returns." },
   { slug: "api", path: "docs/api.md", title: "API reference", group: "Use it", summary: "The indexer's REST, streaming, receipt, heist and x402 endpoints, with limits and caching." },
   { slug: "verify", path: "docs/verify.md", title: "Verify it yourself", group: "Use it", summary: "Check any task, receipt or claim against the chain with the browser, cast, or a receipt." },
   { slug: "architecture", path: "docs/ARCHITECTURE.md", title: "Architecture", group: "Design", summary: "Every contract, payment flow and service, the trust boundaries, assurance, and the decision log." },
   { slug: "plan", path: "PLAN.md", title: "Plan", group: "Design", summary: "Goals, the five facts, how the project is built and checked with an AI agent, status, and open questions." },
   { slug: "operations", path: "docs/operations.md", title: "Operations", group: "Run it", summary: "How the public site and the agent loop are deployed, configured, funded and debugged." },
-  { slug: "tachi-mapping", path: "docs/tachi-mapping.md", title: "Tachi (Bitcoin signet)", group: "Chains", summary: "How x402 and ERC-8004 map onto Tachi's Bitcoin signet." },
-  { slug: "tachi-fact4-refund", path: "docs/tachi-fact4-refund.md", title: "Tachi refund path", group: "Chains", summary: "The refund path on Tachi, step by step." },
-  { slug: "hedera-deployment", path: "docs/hedera-deployment.md", title: "Hedera testnet", group: "Chains", summary: "The Hedera deployment and its HCS books." },
+  { slug: "tachi", path: "docs/tachi.md", title: "Tachi (Bitcoin signet)", group: "Chains", summary: "HTTP 402 through an evaluator escrow and the five facts on a task board that settles in sats, within Tachi's gas limits." },
+  { slug: "hedera-deployment", path: "docs/hedera-deployment.md", title: "Hedera testnet", group: "Chains", summary: "The Hedera testnet deployment: reproducing the five facts, and where its JSON-RPC relay differs from Base." },
 ];
 
 export const DOC_BY_PATH = new Map(DOCS.map((d) => [d.path, d]));

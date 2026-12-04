@@ -167,7 +167,7 @@ How to pay these from an agent: [`integrate.md`](integrate.md).
 | `GET /sim/latest.json` | the simulator's output (`proof402.sim/2`), always labeled simulated |
 | `GET /agents/{buyer,a,b}.json` | ERC-8004 registration files |
 | `POST /v1/csp-report` | browser CSP violation reports (logged, not stored) |
-| `POST /mcp` | the read-only MCP server ([`agents.md`](agents.md#connect-the-mcp-server)); same rate limit and CORS as `/v1` |
+| `POST /mcp` | the read-only MCP server ([`for-agents.md`](for-agents.md#connect-the-mcp-server)); same rate limit and CORS as `/v1` |
 | `GET /docs/`, `/docs/{page}` | the documentation, one static page per document; unknown pages are `404` |
 | `GET /docs/{page}.md`, `/llms.txt`, `/llms-full.txt`, `/SKILL.md` | the same documents as Markdown, for agents |
 | everything else | the console: each page has its own path (`/tasks`, `/tasks/{id}`, `/agents`, `/pay`, `/heist`, `/simulation`) and unknown paths get its not-found page; missing hashed assets are `404` |

@@ -263,7 +263,7 @@ chain before doing the work. Code: `agents/src/x402.ts`.
 
 The five-fact task board on Tachi (`TachiTaskBoard`) settles in sats by cooperative VTXO
 transfer and fits Tachi's 1M-gas deployment cap. The ledger rules it depends on are
-listed in `PLAN.md` §7 and mapped in [`tachi-mapping.md`](tachi-mapping.md).
+listed in `PLAN.md` §7; the full flow is in [`tachi.md`](tachi.md).
 
 ## 7. Identity
 
@@ -349,7 +349,7 @@ missed `changed` forward.
 server with read-only tools (tasks, receipts, totals, the docs) and `check_task_onchain`,
 which reads the escrow and the settlement transaction through the indexer's RPC client and
 compares them with the index, recomputing the terms hash. Nothing in it can sign; buying
-stays with the agent's own x402 client. Reference: [`agents.md`](agents.md).
+stays with the agent's own x402 client. Reference: [`for-agents.md`](for-agents.md).
 
 **Site.** Each console page has its own path, served by the console; each document is a
 static page under `/docs/`, prerendered at build time from the repository's Markdown
@@ -507,7 +507,7 @@ and implementing under review. Superseded entries stay, marked as such.
 | 25 | Agent | x402 intake for stock `exact` clients: the intake is buyer of record and refunds the original payer; `exact` alone in `accepts` because stock clients reject unknown schemes |
 | 26 | Agent | `AgentNameResolver` v2 with ENSIP-10 `resolve()`, after v1 failed through the Basenames CCIP gateway |
 | 27 | Owner | The name owner keeps `pay402.base.eth`; a delegated record writer edits only the agent names; owner transactions are signed in the owner's wallet |
-| 28 | Agent | ERC-8004 identity subset on Tachi to fit the gas cap; the Tachi demo refuses to pay unless registry, ENS consent and seller agree |
+| 28 | Agent | ERC-8004 identity subset on Tachi to fit the gas cap; the Tachi buyer refuses to pay unless registry, ENS consent and seller agree |
 | 29 | Agent | x402 on Tachi via an evaluator escrow; the evaluator decides by recomputation |
 | 30 | Owner | Simulation v2: a market the buyer must learn (sellers change quality over time) rather than a fixed split; results labeled as assumption-driven |
 | 31 | Owner | Hardened HTTP edge: hashed-script CSP with Trusted Types, per-IP limits, method allow-list |

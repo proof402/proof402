@@ -153,7 +153,7 @@ are part of the policy hash, so a buyer commits to an exact verifier. (c) Bonded
 verifiers that lose a stake if shown wrong.
 
 *Where it stands.* (b) is already half true: `verifier` is in the policy and its version is
-recorded in every receipt. What is missing is discovery and a review story.
+recorded in every receipt. What is missing is discovery and a review process.
 
 ### 5.6 How should another agent check a task?
 
@@ -163,8 +163,9 @@ recorded in every receipt. What is missing is discovery and a review story.
 *Options.* (a) Publish the same checks as a package plus a CLI
 (`proof402-verify <task>`). (b) Expose them as an MCP tool. (c) Both, sharing one module.
 
-*Where it stands.* Leaning (c): one module, two front doors. The trust story stays the
-same in all three: only the chain's public RPC is asked.
+*Where it stands.* (b) is live: `check_task_onchain` on the MCP server runs seven checks,
+reading through the server's own RPC connection. (a) is not built; it is the only option in
+which the agent asks the chain's public RPC itself.
 
 ### 5.7 What is an agent's identity when it has no name?
 
@@ -187,7 +188,7 @@ identity format survives that change because it is still an address.
 
 ### 5.8 What feedback goes back to Tachi?
 
-*Context.* Three ledger behaviours cost real debugging time (see §7): the co-sign funding
+*Context.* Three ledger behaviours need workarounds (see §7): the co-sign funding
 index keyed on the original L1 outpoint, change-address ownership for `TRANSFER`, and the
 EVM clock lag. Each has a reproduction in `agents/src/tachi/`.
 

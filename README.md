@@ -240,7 +240,7 @@ The documentation is at <https://proof402.isworking.dev/docs/> (the same Markdow
 [`docs/`](docs/README.md)): the architecture and decision log, getting started,
 integration, the API, independent verification, and operations.
 
-For agents: an installable skill and a read-only MCP server ([`docs/agents.md`](docs/agents.md)).
+For agents: an installable skill and a read-only MCP server ([`docs/for-agents.md`](docs/for-agents.md)).
 
 ```bash
 npx skills add proof402/proof402                                       # any harness
@@ -299,7 +299,7 @@ Proof402 earns only when a proof moves money.
 4. **Evidence is public.** Receipts commit the evidence hash, but sandbox attempts are visible onchain.
 5. **Full hold per task.** Each task escrows its maximum up front; no streaming or partial release.
 6. **Trusted setup.** We deploy the verifier and challenge; permissionless verifier onboarding is future work.
-7. **Evaluator on Tachi.** In the signet x402 demo the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
+7. **Evaluator on Tachi.** In the signet x402 flow the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
 8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through ENS's CCIP gateway rather than being registered on L1.
 9. **Testnets.** Base Sepolia, Hedera testnet and Bitcoin signet only. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token.
 
