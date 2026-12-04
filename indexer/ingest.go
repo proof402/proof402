@@ -41,6 +41,10 @@ type Ingestor struct {
 	cursor     uint64
 	advancedAt time.Time // when the cursor last moved
 	polledAt   time.Time // when a poll last completed (any outcome)
+
+	// OnPublish, if set, runs after every completed poll (outside the lock).
+	// changed reports that the stored view changed: events applied or rolled back.
+	OnPublish func(changed bool)
 }
 
 // IngestorState is a consistent snapshot of what the indexer has observed.
@@ -60,14 +64,17 @@ func (ing *Ingestor) Snapshot() IngestorState {
 }
 
 // publish records the outcome of a completed poll.
-func (ing *Ingestor) publish(head, cursor uint64, advanced bool) {
+func (ing *Ingestor) publish(head, cursor uint64, advanced, changed bool) {
 	ing.mu.Lock()
-	defer ing.mu.Unlock()
 	ing.head = head
 	ing.cursor = cursor
 	ing.polledAt = time.Now()
 	if advanced {
 		ing.advancedAt = ing.polledAt
+	}
+	ing.mu.Unlock()
+	if ing.OnPublish != nil {
+		ing.OnPublish(changed)
 	}
 }
 
@@ -123,6 +130,7 @@ type sandboxInfo struct {
 }
 
 func (ing *Ingestor) pollOnce(ctx context.Context) error {
+	rolledBack := false
 	head, err := ing.Client.BlockNumber(ctx)
 	if err != nil {
 		return err
@@ -160,6 +168,7 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 				return err
 			}
 			cursor = ancestor
+			rolledBack = true
 			log.Printf("[ingest] reorg detected: rolled back above block %d (%d attempt rows dropped)", ancestor, dropped)
 		}
 	}
@@ -177,7 +186,7 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 		if cursor > 0 {
 			curU = uint64(cursor)
 		}
-		ing.publish(head, curU, false)
+		ing.publish(head, curU, false, rolledBack)
 		return nil
 	}
 	to := from + ing.Chunk - 1
@@ -308,7 +317,7 @@ func (ing *Ingestor) pollOnce(ctx context.Context) error {
 	if err := dbtx.Commit(); err != nil {
 		return err
 	}
-	ing.publish(head, to, true)
+	ing.publish(head, to, true, rolledBack || len(logs) > 0)
 	return nil
 }
 

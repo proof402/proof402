@@ -5,8 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +23,7 @@ type APIServer struct {
 	StaticDir       string      // inspector build to serve (public deploy); empty = API only
 	SimDir          string      // simulator output served under /sim/ (SIMULATED data only)
 	X402Upstream    string      // x402 seller (agent loop app) proxied under /x402; empty = off
+	Hub             *Hub        // live push (/v1/stream); nil = off
 }
 
 func (a *APIServer) Handler() http.Handler {
@@ -33,6 +33,9 @@ func (a *APIServer) Handler() http.Handler {
 	mux.HandleFunc("/v1/tasks/", a.handleTaskSubroutes)
 	mux.HandleFunc("/v1/stats", a.handleStats)
 	mux.HandleFunc("/v1/csp-report", handleCSPReport)
+	if a.Hub != nil {
+		mux.Handle("/v1/stream", a.Hub)
+	}
 	if a.Heist != nil {
 		if a.Guard != nil {
 			mux.HandleFunc("/v1/heist", guardedHeist(a.Heist, a.Guard))
@@ -40,8 +43,19 @@ func (a *APIServer) Handler() http.Handler {
 			mux.HandleFunc("/v1/heist", a.Heist.handleHeist)
 		}
 	}
+	files := precompressed{}
+	precompress(files, a.StaticDir, "/")
+	precompress(files, a.SimDir, "/sim/")
 	if a.SimDir != "" {
-		mux.Handle("/sim/", http.StripPrefix("/sim/", http.FileServer(http.Dir(a.SimDir))))
+		mux.Handle("/sim/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			f, ok := files[path.Clean(r.URL.Path)]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			f.serve(w, r)
+		}))
 	}
 	if a.X402Upstream != "" {
 		// The seller holds agent keys, so it runs in the private loop app; this
@@ -54,7 +68,7 @@ func (a *APIServer) Handler() http.Handler {
 		}
 	}
 	if a.StaticDir != "" {
-		mux.Handle("/", spa(a.StaticDir))
+		mux.Handle("/", spa(files))
 	}
 	return NewEdge(a.StaticDir).Wrap(mux)
 }
@@ -70,6 +84,11 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 }
 
 func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSONCached(w, r, a.healthPayload())
+}
+
+// healthPayload is the indexer's state, shared by /health and every /v1/stream event.
+func (a *APIServer) healthPayload() map[string]any {
 	st := a.Ingestor.Snapshot()
 	_, cursorHash, _ := a.Store.Cursor(a.ChainID, a.EscrowHex)
 
@@ -95,7 +114,7 @@ func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 	makingProgress := cursorAgeMS >= 0 && cursorAgeMS < 60_000
 	stale := pollAgeMS < 0 || pollAgeMS > 30_000 || (!caughtUp && !makingProgress)
 
-	writeJSON(w, 200, map[string]any{
+	return map[string]any{
 		"ok":               true,
 		"chain_id":         a.ChainID,
 		"escrow":           a.EscrowHex,
@@ -107,7 +126,7 @@ func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"last_poll_age_ms": pollAgeMS,
 		"cursor_age_ms":    cursorAgeMS,
 		"verifier_version": a.VerifierVersion,
-	})
+	}
 }
 
 func (a *APIServer) handleTasks(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +138,7 @@ func (a *APIServer) handleTasks(w http.ResponseWriter, r *http.Request) {
 	if tasks == nil {
 		tasks = []Task{}
 	}
-	writeJSON(w, 200, map[string]any{"tasks": tasks, "count": len(tasks)})
+	writeJSONCached(w, r, map[string]any{"tasks": tasks, "count": len(tasks)})
 }
 
 func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +172,7 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 	}
 	switch sub {
 	case "":
-		writeJSON(w, 200, task)
+		writeJSONCached(w, r, task)
 	case "attempts":
 		attempts, err := a.Store.ListAttempts(chainID, a.EscrowHex, taskID)
 		if err != nil {
@@ -163,7 +182,7 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 		if attempts == nil {
 			attempts = []Attempt{}
 		}
-		writeJSON(w, 200, map[string]any{"task_id": taskID, "attempts": attempts, "count": len(attempts)})
+		writeJSONCached(w, r, map[string]any{"task_id": taskID, "attempts": attempts, "count": len(attempts)})
 	case "receipt":
 		attempts, err := a.Store.ListAttempts(chainID, a.EscrowHex, taskID)
 		if err != nil {
@@ -175,7 +194,7 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 			writeErr(w, 500, err.Error())
 			return
 		}
-		writeJSON(w, 200, rc)
+		writeJSONCached(w, r, rc)
 	default:
 		writeErr(w, 404, "unknown subresource "+sub)
 	}
@@ -188,7 +207,7 @@ func (a *APIServer) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st.ByState = orEmpty(st.ByState)
-	writeJSON(w, 200, st)
+	writeJSONCached(w, r, st)
 }
 
 func orEmpty(m map[string]int64) map[string]int64 {
@@ -205,16 +224,17 @@ func serve(addr string, handler http.Handler) {
 	}
 }
 
-// spa serves the built inspector; unknown paths fall back to index.html so
-// client-side deep links (#/task/…) and reloads work.
-func spa(dir string) http.Handler {
-	fs := http.FileServer(http.Dir(dir))
+// spa serves the built inspector from memory; unknown paths fall back to index.html
+// so client-side deep links (#task-…) and reloads work.
+func spa(files precompressed) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
-		st, err := os.Stat(p)
-		missing := err != nil || st.IsDir() && r.URL.Path != "/"
-		if strings.HasPrefix(r.URL.Path, "/assets/") {
-			if missing {
+		p := path.Clean("/" + r.URL.Path)
+		if p == "/" {
+			p = "/index.html"
+		}
+		f, ok := files[p]
+		if strings.HasPrefix(p, "/assets/") {
+			if !ok {
 				// A hashed chunk from an older build: a real 404 (never index.html),
 				// so the page can detect it and reload onto the current build.
 				http.NotFound(w, r)
@@ -226,10 +246,12 @@ func spa(dir string) http.Handler {
 			// is picked up on the next load instead of pointing at deleted chunks.
 			w.Header().Set("Cache-Control", "no-cache")
 		}
-		if missing {
-			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
-			return
+		if !ok {
+			if f, ok = files["/index.html"]; !ok {
+				http.NotFound(w, r)
+				return
+			}
 		}
-		fs.ServeHTTP(w, r)
+		f.serve(w, r)
 	})
 }

@@ -210,46 +210,123 @@ export function App() {
 
 // ------------------------------------------------------------------ live feed
 
-type Feed = { tasks: Task[] | null; stats: Stats | null; health: Health | null; error: string | null; syncedAt: number | null };
+type Feed = {
+  tasks: Task[] | null;
+  stats: Stats | null;
+  health: Health | null;
+  error: string | null;
+  syncedAt: number | null;
+  /** "stream": pushed by /v1/stream; "poll": fallback polling. */
+  mode: "stream" | "poll";
+};
 
-/** Polls the indexer: pauses while the tab is hidden, backs off on errors, keeps the last good data. */
+/**
+ * Live feed. Subscribes to the indexer's event stream: each event carries the indexer
+ * state, and only events marked `changed` trigger a refetch of tasks and stats (served
+ * with ETags, so an unchanged list is a 304). Falls back to polling with backoff when
+ * the stream is unavailable, refreshes every 30 s as a safety net, closes everything
+ * while the tab is hidden, and always keeps the last good data.
+ */
 function useFeed(): Feed {
-  const [feed, setFeed] = useState<Feed>({ tasks: null, stats: null, health: null, error: null, syncedAt: null });
-  const fails = useRef(0);
+  const [feed, setFeed] = useState<Feed>({ tasks: null, stats: null, health: null, error: null, syncedAt: null, mode: "stream" });
   useEffect(() => {
     let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      clearTimeout(timer);
-      if (!alive || document.hidden) return;
-      timer = setTimeout(poll, Math.min(60_000, 4000 * 2 ** fails.current));
+    let es: EventSource | null = null;
+    let pollTimer: ReturnType<typeof setTimeout> | undefined;
+    let safety: ReturnType<typeof setInterval> | undefined;
+    let fails = 0; // consecutive failures (stream errors before an event, or failed polls)
+    let inflight: Promise<void> | null = null;
+    let again = false;
+
+    const fail = (e: unknown) => {
+      if (alive) setFeed((f) => ({ ...f, error: e instanceof Error ? e.message : String(e) }));
     };
+
+    // Refetch the lists; coalesces overlapping triggers into at most one follow-up.
+    const refresh = (chainId: number): Promise<void> => {
+      if (inflight) {
+        again = true;
+        return inflight;
+      }
+      inflight = (async () => {
+        try {
+          const [t, s] = await Promise.all([api.tasks(chainId), api.stats(chainId)]);
+          if (alive) setFeed((f) => ({ ...f, tasks: t.tasks, stats: s, error: null, syncedAt: Date.now() }));
+        } catch (e) {
+          fail(e);
+        } finally {
+          inflight = null;
+          if (again && alive) {
+            again = false;
+            void refresh(chainId);
+          }
+        }
+      })();
+      return inflight;
+    };
+
     const poll = async () => {
       try {
         const h = await api.health();
-        const [t, s] = await Promise.all([api.tasks(h.chain_id), api.stats(h.chain_id)]);
         if (!alive) return;
-        fails.current = 0;
-        setFeed({ health: h, tasks: t.tasks, stats: s, error: null, syncedAt: Date.now() });
+        setFeed((f) => ({ ...f, health: h, mode: "poll" }));
+        await refresh(h.chain_id);
+        fails = 0;
       } catch (e) {
-        if (!alive) return;
-        fails.current = Math.min(fails.current + 1, 4);
-        setFeed((f) => ({ ...f, error: e instanceof Error ? e.message : String(e) }));
+        fails = Math.min(fails + 1, 4);
+        fail(e);
       }
-      schedule();
+      if (alive && !document.hidden) pollTimer = setTimeout(poll, Math.min(60_000, 4000 * 2 ** fails));
     };
-    const onVis = () => {
-      if (!document.hidden) poll();
-      else clearTimeout(timer);
+
+    const open = () => {
+      if (typeof EventSource === "undefined") return void poll();
+      es = new EventSource("/v1/stream");
+      let first = true;
+      es.addEventListener("state", (m) => {
+        const { changed, ...h } = JSON.parse((m as MessageEvent<string>).data) as Health & { changed: boolean };
+        fails = 0;
+        if (!alive) return;
+        setFeed((f) => ({ ...f, health: h, mode: "stream", error: null, syncedAt: Date.now() }));
+        if (first || changed) void refresh(h.chain_id);
+        first = false;
+      });
+      es.onerror = () => {
+        // EventSource retries on its own; after repeated failures, fall back to polling.
+        if (++fails >= 3 || es?.readyState === EventSource.CLOSED) {
+          es?.close();
+          es = null;
+          void poll();
+        }
+      };
     };
+
+    const start = () => {
+      fails = 0;
+      open();
+      safety = setInterval(() => {
+        const h = latest.current;
+        if (h) void refresh(h.chain_id);
+      }, 30_000);
+    };
+    const stop = () => {
+      es?.close();
+      es = null;
+      clearTimeout(pollTimer);
+      clearInterval(safety);
+    };
+    const onVis = () => (document.hidden ? stop() : start());
+
     document.addEventListener("visibilitychange", onVis);
-    poll();
+    if (!document.hidden) start();
     return () => {
       alive = false;
-      clearTimeout(timer);
+      stop();
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
+  const latest = useRef<Health | null>(null);
+  latest.current = feed.health;
   return feed;
 }
 
@@ -270,7 +347,9 @@ function SyncStatus({ feed, simulated }: { feed: Feed; simulated: boolean }) {
         <>
           <span className="text-zinc-200">Base Sepolia</span>
           <span className="tabular-nums">block {h.latest_block.toLocaleString()}</span>
-          <span className="hidden tabular-nums sm:inline">{feed.error ? "reconnecting" : h.stale ? "indexer catching up" : age !== null && age > 2 ? `synced ${age}s ago` : "live"}</span>
+          <span className="hidden tabular-nums sm:inline" title={feed.mode === "stream" ? "Updates are pushed by the indexer as blocks arrive" : "Live stream unavailable; polling"}>
+            {feed.error ? "reconnecting" : h.stale ? "indexer catching up" : age !== null && age > 8 ? `synced ${age}s ago` : feed.mode === "stream" ? "live" : "polling"}
+          </span>
         </>
       ) : (
         <span>{feed.error ? "Reconnecting to the indexer" : "Connecting"}</span>

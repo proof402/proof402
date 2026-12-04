@@ -87,12 +87,6 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	go func() {
-		if err := ing.Run(ctx); err != nil {
-			log.Printf("[ingest] stopped: %v", err)
-		}
-	}()
-
 	keyHex := *attacker
 	if keyHex == "" {
 		keyHex = os.Getenv("PROOF402_INDEXER_ATTACKER_KEY")
@@ -128,5 +122,13 @@ func main() {
 	}
 	fmt.Printf("proof402-indexer: chain=%d escrow=%s verifier=%s rpc=%s verifierVersion=%s\n",
 		*chain, escAddr.Hex(), verAddr.Hex(), *rpc, verVersion)
+	// Live push: every completed poll is published to /v1/stream subscribers.
+	api.Hub = NewHub()
+	ing.OnPublish = func(changed bool) { api.Hub.Publish(api.healthPayload(), changed) }
+	go func() {
+		if err := ing.Run(ctx); err != nil {
+			log.Printf("[ingest] stopped: %v", err)
+		}
+	}()
 	serve(*listen, api.Handler())
 }
