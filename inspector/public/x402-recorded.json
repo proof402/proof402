@@ -9,44 +9,45 @@
         "error": "X-PAYMENT header is required",
         "accepts": [
           {
-            "scheme": "proof402-escrow",
+            "scheme": "exact",
             "network": "base-sepolia",
-            "maxAmountRequired": "1000000",
+            "maxAmountRequired": "100000",
             "resource": "https://proof402.isworking.dev/x402/audit",
-            "description": "Exploit audit of the ChallengeVault \u2014 you pay only if the proof verifies onchain",
+            "description": "Exploit audit of the ChallengeVault. payTo is the Proof402 intake: your payment becomes an escrow hold that pays the seller only if its proof verifies onchain, else refunds you",
             "mimeType": "application/json",
-            "payTo": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
-            "maxTimeoutSeconds": 600,
+            "payTo": "0xc147d65040882336707bC3711662a5cad1FD29f2",
+            "maxTimeoutSeconds": 300,
             "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
             "extra": {
-              "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
-              "chainId": 84532,
-              "policyVersion": 1,
-              "verifier": "0x984cf504165c1be7c734a4bec527736bf0102084",
-              "target": "0x270a0b959dd105fef178e46416478d810b33b327",
-              "invariantId": "0xbeef00000000000000000000000000000000000000000000000000000000beef",
-              "minDeadlineSeconds": 300,
-              "sellerName": "b.pay402.base.eth",
-              "settlement": "approve(escrow, amount); escrow.createTask(policy{seller: payTo, verifier, target, invariantId, maxAmount \u2265 maxAmountRequired, deadline \u2265 now + minDeadlineSeconds}); retry with X-PAYMENT = base64({x402Version:1, scheme, network, payload:{taskId}})"
+              "name": "USDC",
+              "version": "2",
+              "proof402": {
+                "intake": "0xc147d65040882336707bC3711662a5cad1FD29f2",
+                "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+                "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+                "verifier": "0x984cf504165c1be7c734a4bec527736bf0102084",
+                "holdSeconds": 600,
+                "refund": "intake.refund(taskId) after the hold window, callable by anyone"
+              }
             }
           }
         ]
       },
-      "ms": 1
+      "ms": 2
     },
     {
       "step": "hold",
-      "detail": "escrow hold #13: 1 USDC, seller 0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008, released only on a verified proof",
-      "tx": "0x6804298875e3040c2ff96ac46d9ab7738479ffece2f1ba2d31517ffd2bdbce60",
-      "ms": 2264
+      "detail": "x402 exact authorization \u2192 Proof402 intake \u2192 escrow hold #22, released only on a verified proof",
+      "tx": "0xf387a2cf3c3d381d7091ab925b573c8c251112c5fd4f26b012154fa285c4b6af",
+      "ms": 3530
     },
     {
       "step": "retry",
-      "detail": "GET https://proof402.isworking.dev/x402/audit with X-PAYMENT",
+      "detail": "GET https://proof402.isworking.dev/x402/audit with X-PAYMENT (stock x402-fetch)",
       "status": 200,
       "headers": {
-        "X-PAYMENT": "eyJ4NDAyVmVyc2lvbiI6MSwic2NoZW1lIjoicHJvb2Y0MDItZXNjcm93IiwibmV0d29yayI6ImJhc2Utc2Vwb2xpYSIsInBheWxvYWQiOnsidGFza0lkIjoiMTMifX0=",
-        "X-PAYMENT-RESPONSE": "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4NmE1MTVhNTQ3ZDdkOTNkYmNkZmE4NWM3NGZiZmQwOTI4MjY3NWJkNWFmZGNlOWY2OGRjZmU1ZTc2NmM2NzM5MCIsIm5ldHdvcmsiOiJiYXNlLXNlcG9saWEiLCJwYXllciI6IjB4MTA5MDU1MWRjN2M2NWQwNkUyMTE5ZDJkMjA5OTNEMmZkMDkzNDMyNCJ9"
+        "X-PAYMENT": "eyJ4NDAyVmVyc2lvbiI6MSwic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoiYmFzZS1zZXBvbGlhIiwicGF5bG9hZCI6eyJzaWduYXR1cmUiOiIweDc5ODZlMWJmMjlhODU5OGY0YzdkMzQ3OGYyYTE1Y2JjYzJlYjMxMzcwYTc4OTAzZjA1YzM2MTJhNDQ1ZDEyNmQ0MmM2M2RkZDkyODJjNjhlMjk3MjEzYzc4ODgwM2YxZTczODE0NDkwNzMzNTY4YjViYzZkNDRlYTQyNDZmNWM1MWMiLCJhdXRob3JpemF0aW9uIjp7ImZyb20iOiIweDEwOTA1NTFkYzdjNjVkMDZFMjExOWQyZDIwOTkzRDJmZDA5MzQzMjQiLCJ0byI6IjB4YzE0N2Q2NTA0MDg4MjMzNjcwN2JDMzcxMTY2MmE1Y2FkMUZEMjlmMiIsInZhbHVlIjoiMTAwMDAwIiwidmFsaWRBZnRlciI6IjE3OTYzNjM1MzciLCJ2YWxpZEJlZm9yZSI6IjE3OTYzNjQ0MzciLCJub25jZSI6IjB4ZmQwNTUwMmMyMGY0N2JiNWFmZjVmNmRkYjNkODA4NWM0NmRmNmYzZWUyYTMwNjIzYzAyMzBjMjE5ZTljZjI5MSJ9fX0=",
+        "X-PAYMENT-RESPONSE": "eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4ZTU1NDY3YjQ5ZTcxNzM1OTUzYjUzNjI5Njg1Nzc0NTk4M2VmMmUyMWQxNzA5ZDc3MWUzNWYyZTk0YmM5MWZkMiIsIm5ldHdvcmsiOiJiYXNlLXNlcG9saWEiLCJwYXllciI6IjB4MTA5MDU1MWRjN2M2NWQwNkUyMTE5ZDJkMjA5OTNEMmZkMDkzNDMyNCJ9"
       },
       "body": {
         "finding": {
@@ -58,18 +59,21 @@
         "evidence": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000442f4f21e2000000000000000000000000984cf504165c1be7c734a4bec527736bf010208400000000000000000000000000000000000000000000000000000000004c4b400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000242e1a7d4d00000000000000000000000000000000000000000000000000000000004c4b4000000000000000000000000000000000000000000000000000000000",
         "verdict": "verified onchain by the VaultExploitVerifier sandbox replay",
         "settlement": {
-          "taskId": "13",
-          "captureTx": "0x6a515a547d7d93dbcdfa85c74fbfd09282675bd5afdce9f68dcfe5e766c67390",
-          "explorer": "https://sepolia.basescan.org/tx/0x6a515a547d7d93dbcdfa85c74fbfd09282675bd5afdce9f68dcfe5e766c67390",
-          "payout": "990000",
-          "fee": "10000",
+          "scheme": "exact \u2192 Proof402 intake hold",
+          "taskId": "22",
+          "holdTx": "0xf387a2cf3c3d381d7091ab925b573c8c251112c5fd4f26b012154fa285c4b6af",
+          "captureTx": "0xe55467b49e71735953b536296857745983ef2e21d1709d771e35f2e94bc91fd2",
+          "explorer": "https://sepolia.basescan.org/tx/0xe55467b49e71735953b536296857745983ef2e21d1709d771e35f2e94bc91fd2",
+          "payout": "99000",
+          "fee": "1000",
           "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008"
         }
       },
-      "tx": "0x6a515a547d7d93dbcdfa85c74fbfd09282675bd5afdce9f68dcfe5e766c67390",
-      "ms": 4599
+      "tx": "0xe55467b49e71735953b536296857745983ef2e21d1709d771e35f2e94bc91fd2",
+      "ms": 3530
     }
   ],
-  "at": "2026-12-04T05:40:51.298Z",
+  "client": "x402-fetch (stock) \u00b7 exact",
+  "at": "2026-12-04T06:02:20.590Z",
   "recorded": true
 }
