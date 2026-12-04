@@ -59,7 +59,13 @@ async function agentIdOf(registry: string, who: string): Promise<number | null> 
   return null;
 }
 
-function registrationFile(ensName: string, description: string, base: { id: number; registry: string }, tachi: { id: number; registry: string }) {
+function registrationFile(
+  ensName: string,
+  description: string,
+  base: { id: number; registry: string },
+  tachi: { id: number; registry: string },
+  extraServices: { name: string; endpoint: string; version?: string; capabilities?: string[] }[] = [],
+) {
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: ensName,
@@ -67,6 +73,7 @@ function registrationFile(ensName: string, description: string, base: { id: numb
     services: [
       { name: "ENS", endpoint: ensName, version: "v1" },
       { name: "web", endpoint: `${SITE}/` },
+      ...extraServices,
     ],
     x402Support: true,
     active: true,
@@ -129,6 +136,11 @@ async function setup() {
       "Proof402 specialist B: sells a verified exploit audit; paid only when its proof verifies — USDC on Base, sats on Bitcoin (Tachi).",
       { id: baseReg.agentIds.SPECIALIST_B, registry: baseReg.address },
       { id: dep.agentIds.SPECIALIST_B!, registry: dep.address },
+      [
+        // x402 on Tachi (src/tachi/x402.ts): discovered by capability, paid in tUSD, held for an evaluator
+        { name: "x402", endpoint: `${SITE}/x402/tachi/btc-risk`, version: "1", capabilities: ["btc-risk-signal"] },
+        { name: "x402", endpoint: `${SITE}/x402/audit`, version: "1", capabilities: ["exploit-audit"] },
+      ],
     ),
   };
   for (const [n, f] of Object.entries(files)) writeFileSync(join(FILES_DIR, `${n}.json`), JSON.stringify(f, null, 2) + "\n");

@@ -11,6 +11,22 @@
     {
       "name": "web",
       "endpoint": "https://proof402.isworking.dev/"
+    },
+    {
+      "name": "x402",
+      "endpoint": "https://proof402.isworking.dev/x402/tachi/btc-risk",
+      "version": "1",
+      "capabilities": [
+        "btc-risk-signal"
+      ]
+    },
+    {
+      "name": "x402",
+      "endpoint": "https://proof402.isworking.dev/x402/audit",
+      "version": "1",
+      "capabilities": [
+        "exploit-audit"
+      ]
     }
   ],
   "x402Support": true,
