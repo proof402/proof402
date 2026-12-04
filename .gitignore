@@ -45,3 +45,4 @@ deploy/seed/
 # example clients: local payer keys
 examples/**/payer.key
 examples/**/node_modules/
+contracts/out-tachi/

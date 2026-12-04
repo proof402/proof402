@@ -14,3 +14,11 @@ runs = 512
 [profile.default.invariant]
 runs = 64
 depth = 32
+
+# Tachi caps a transaction at 1,000,000 gas, and code deposit is ~200 gas/byte, so the
+# Tachi-only contracts are deployed from a size-optimized build (tests use the default).
+[profile.tachi]
+src = "src"
+out = "out-tachi"
+via_ir = true
+optimizer_runs = 1

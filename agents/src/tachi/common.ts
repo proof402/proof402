@@ -202,7 +202,9 @@ export async function sendEvm(
       : { from: who.evmAddress, to: build.to, data: build.data },
   );
   if (simulated.status !== 1) throw new Error(`simulation failed: ${simulated.error}`);
-  const gasLimit = BigInt(Math.ceil(Number(simulated.gas_used) * 1.2));
+  // 20% headroom over the simulation, never above Tachi's per-tx cap (gas is
+  // deterministic for a given state, so a capped limit above gas_used is enough)
+  const gasLimit = BigInt(Math.min(Math.ceil(Number(simulated.gas_used) * 1.2), 1_000_000));
   const { ids, total } = await spendable(client, who.pubKey);
   if (ids.length === 0) throw new Error(`no spendable VTXOs for ${who.pubKey} — run tachi:setup`);
   const common = {
