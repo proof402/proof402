@@ -484,6 +484,37 @@ Counts: 91 Foundry tests, 7 Lean theorems, 13 Haskell tests, 35 Go tests, 25 Bun
 (inspector and agents), the C suite and the Rust simulator's tests. `scripts/test-all.sh`
 runs every suite whose tool is installed and fails if any fails.
 
+**Continuous integration** (`.github/workflows/ci.yml`) runs every suite on each push and
+pull request in parallel jobs, with coverage for the contracts (Foundry, about 90% of
+lines), the indexer (Go, about 64%) and the TypeScript, plus `gofmt`, `go vet`, the race
+detector, a benchmark smoke run, the site build and its link check, the C code under
+sanitizers and a 60-second fuzz run. `fuzz.yml` fuzzes the C parser for 15 minutes nightly,
+keeping its corpus. No job holds a key: the tests run against fakes and pinned fixtures.
+
+**Regression tests** (`scripts/regressions.sh`, its own CI job). Each pins a defect that was
+found and fixed; the script fails if a named test no longer exists.
+
+| Defect | Test |
+|---|---|
+| A rollback left the cursor past the gap, so the rows were never re-read | `TestRollbackRewindsCursorAtomically` |
+| A lagging node or a failed header read was treated as a reorg | `TestIngestNotAReorg`, `TestIngestRollsBackARealReorg` |
+| One bad RPC answer could roll the index back without limit | `TestIngestRefusesDeepRollback` (at most 1,000 blocks) |
+| A forged `X-Forwarded-For` let one client dodge the rate limit | `TestEdgeIgnoresForgedClientHeaders` |
+| One slow event-stream client stalled every other | `TestHubNeverBlocksOnASlowClient` |
+| A claimed name could be shown without checking it back | `TestAgentsTwoWayNameRule`, `TestCCIPReadResolvesThroughGateway` |
+| The signing keys were not readable from another origin | `TestAPIAnswersAreSigned` |
+| Pooled compressors must never mix two answers | `TestGzipAnswersDecompressToSignedBytes` |
+| `/x402` without a seller served the site's HTML | `TestMCPErrorsMirrorAPI` |
+| `read_doc` for a file the server lacks read a nil entry | `TestReadDocMissingFile` |
+| The MCP heist must count against the caller's own limit | `TestMCPHeistUsesTheGuard` |
+| Filters must not change the unfiltered task listing the site reads | `TestTaskFilters` |
+| Names did not resolve through the Basenames gateway (no ENSIP-10 `resolve`) | `test_ensip10Resolve` |
+| A verifier that burns its gas must not capture or block a task | `test_Fact3_gasHoggingVerifierIsNeutral`, `test_gasStarvedAttemptRevertsLoudlyAndRecordsNothing` |
+| Evidence replayed on a settled task | `test_replay_sameEvidenceCannotSettleTerminalTaskTwice` |
+| Intake refunds after a keeper reclaimed on the escrow; cancelled authorizations | `test_refundAfterThirdPartyReclaimedOnEscrow`, `test_cancelledAuthorizationCannotDrainPendingRefunds` |
+| Settled tasks were labeled "expired"; amounts truncated to cents; activity ages 10x off (0.2 s blocks) | inspector `test/units.test.ts` |
+| The heist endpoint's pinned evidence drifting from the agents' known-invalid proof; Hedera writes without a gas ceiling; stock x402 clients rejecting an offer with an unknown scheme or over their spend cap | agents `test/units.test.ts` ("regressions") |
+
 ## 13. Trust boundaries
 
 Contracts are the only settlement authority. Everything else observes or explains, and

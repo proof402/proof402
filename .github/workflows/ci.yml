@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Public addresses of the testnet agents (no keys: no test signs or sends anything).
+env:
+  PROOF402_DEPLOYER_ADDRESS: "0x531b08fAA85d2CeEe74356176dF30C5277ef3b37"
+  PROOF402_BUYER_ADDRESS: "0x1090551dc7c65d06E2119d2d20993D2fd0934324"
+  PROOF402_SPECIALIST_A_ADDRESS: "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba"
+  PROOF402_SPECIALIST_B_ADDRESS: "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008"
+
+jobs:
+  contracts:
+    name: Contracts (Foundry, with coverage)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: contracts } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+        with: { version: stable }
+      - run: forge build --sizes
+      - run: forge test
+      - name: Coverage
+        run: |
+          forge coverage --report summary --report lcov > coverage.txt
+          { echo '### Contracts coverage'; grep '^|' coverage.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: coverage-contracts, path: contracts/lcov.info }
+
+  indexer:
+    name: Indexer (Go, race detector, coverage)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: indexer } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: indexer/go.mod, cache-dependency-path: indexer/go.sum }
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - name: Test (includes the C differential test against native/)
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+      - name: Coverage
+        run: |
+          grep -v '/bindings/' coverage.out > coverage.own.out   # generated contract bindings left out
+          { echo '### Indexer coverage (hand-written code)'; echo '```'; go tool cover -func=coverage.own.out | tail -1; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Benchmarks (smoke)
+        run: go test -run '^$' -bench . -benchtime 200x . | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: coverage-indexer, path: indexer/coverage.own.out }
+
+  native:
+    name: Native C (sanitizers, short fuzz)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: native } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq clang-18 libclang-rt-18-dev
+      - name: Build (hardened, warnings are errors)
+        run: make CC=clang-18
+      - name: Tests under AddressSanitizer and UndefinedBehaviorSanitizer
+        run: make test CC=clang-18
+      - name: Fuzz for 60 s
+        run: make fuzz FUZZ_CC=clang-18 FUZZ_SECONDS=60
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: fuzz-crash, path: "native/crash-*" }
+
+  inspector:
+    name: Site (Bun tests, types, build, links)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: inspector } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: bun install --frozen-lockfile
+      - name: Tests (with coverage)
+        run: bun test --coverage --coverage-reporter=text --coverage-reporter=lcov
+      - run: bun run build
+      - run: bun run linkcheck
+
+  agents:
+    name: Agents (Bun tests, golden vector)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: agents } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: bun install --frozen-lockfile
+      - run: bun test --coverage
+      - run: bun run golden
+
+  simulator:
+    name: Simulator (Rust)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: simulator } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: simulator }
+      - run: cargo test --locked
+
+  policy:
+    name: Policy compiler (Haskell)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: policy } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        id: hs
+        with: { ghc-version: "9.14.1", cabal-version: latest }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.hs.outputs.cabal-store }}
+          key: cabal-${{ steps.hs.outputs.ghc-version }}-${{ hashFiles('policy/*.cabal') }}
+      - run: cabal update
+      - run: cabal test --test-show-details=direct
+
+  lean:
+    name: Lean model
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with: { lake-package-directory: lean, auto-config: false, build: true }
+
+  regressions:
+    name: Regression tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: indexer/go.mod, cache-dependency-path: indexer/go.sum }
+      - uses: foundry-rs/foundry-toolchain@v1
+        with: { version: stable }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: cd inspector && bun install --frozen-lockfile
+      - run: cd agents && bun install --frozen-lockfile
+      - run: scripts/regressions.sh
+        env: { CC: clang }

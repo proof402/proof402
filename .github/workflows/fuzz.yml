@@ -1,0 +1,32 @@
+name: Fuzz
+
+# The C policy parser under libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer,
+# for longer than CI's 60 seconds. The corpus carries over between runs.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long to fuzz
+        default: "900"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: native } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq clang-18 libclang-rt-18-dev
+      - uses: actions/cache@v4
+        with:
+          path: native/fuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - run: make fuzz FUZZ_CC=clang-18 FUZZ_SECONDS=${{ inputs.seconds || '900' }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: fuzz-crash, path: "native/crash-*" }
