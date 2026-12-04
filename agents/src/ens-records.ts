@@ -16,11 +16,12 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { concat, decodeAbiParameters, createWalletClient, encodeAbiParameters, encodeFunctionData, formatEther, http, keccak256, namehash, toBytes, type Hex } from "viem";
+import { toHex, concat, decodeAbiParameters, createWalletClient, encodeAbiParameters, encodeFunctionData, formatEther, http, keccak256, namehash, toBytes, type Hex } from "viem";
 import { base } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 import { BASE_REGISTRY, baseClient, loadOrCreateEnsOwnerKey, PARENT } from "./ens-owner";
 import { env, keyOf } from "./env";
+import { buyerContext, tachiMnemonic } from "./tachi/common";
 
 const STOCK_RESOLVER = "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD" as const; // Basenames L2 resolver (subnames)
 const AGENT_RESOLVER = (JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "deployments", "ens-resolver-base.json"), "utf8")) as { address: Hex }).address;
@@ -28,7 +29,8 @@ const RECORDS_CHAIN = 8453; // where the names' records live (ENSIP-28 domain ch
 const COIN_BASE = 0x80000000 + 8453; // ENSIP-11 coinType for Base
 const USDC_BASE_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as const;
 const TACHI_CHAIN = 0x54434849; // Tachi (Bitcoin signet) EVM chain id
-const TACHI_B_SELLER = "0xa0e7f26219eaec2385cc8f869a28c3eac4cdc69f"; // seller in receipts/receipt-tachi-five-facts.json
+// Tachi accounts must derive the wallets registered in deployments/registry-tachi.json
+const TACHI_EXPECTED = () => Object.values(tachiReg.wallets).map((w) => w.toLowerCase());
 const SITE = "https://proof402.isworking.dev";
 
 const registry = JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "deployments", "registry-basesepolia.json"), "utf8")) as {
@@ -48,6 +50,16 @@ export function erc7930(chainId: number, address: Hex): Hex {
 const REG = erc7930(registry.chainId, registry.address);
 const reg = (id: number) => `agent-registration[${REG}][${id}]`;
 
+// ERC-8004 identity on Tachi (Bitcoin Signet) — see src/tachi/registry.ts
+const tachiReg = JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "deployments", "registry-tachi.json"), "utf8")) as {
+  chainId: number;
+  address: Hex;
+  agentIds: { BUYER: number; SPECIALIST_B: number };
+  wallets: { BUYER: string; SPECIALIST_B: string };
+};
+const TREG = erc7930(tachiReg.chainId, tachiReg.address);
+const treg = (id: number) => `agent-registration[${TREG}][${id}]`;
+
 const context = (role: string, extra: Record<string, unknown> = {}) =>
   JSON.stringify({
     protocol: "proof402",
@@ -64,6 +76,7 @@ const RECORDS: Record<string, Record<string, string>> = {
     "agent-context": context("buyer", { hires: ["a.pay402.base.eth", "b.pay402.base.eth"] }),
     "agent-endpoint[web]": `${SITE}/`,
     [reg(registry.agentIds.BUYER)]: "1",
+    [treg(tachiReg.agentIds.BUYER)]: "1",
     avatar: `${SITE}/logo-192.png`,
     url: SITE,
   },
@@ -82,6 +95,7 @@ const RECORDS: Record<string, Record<string, string>> = {
     }),
     "agent-endpoint[web]": `${SITE}/#x402`,
     [reg(registry.agentIds.SPECIALIST_B)]: "1",
+    [treg(tachiReg.agentIds.SPECIALIST_B)]: "1",
     avatar: `${SITE}/logo-192.png`,
     url: SITE,
   },
@@ -89,7 +103,10 @@ const RECORDS: Record<string, Record<string, string>> = {
 
 // ENSIP-28 owned accounts: which chains each agent's own key has settled on.
 const OWNED: Record<string, { key: () => Hex; chains: number[] }[]> = {
-  buyer: [{ key: () => keyOf("BUYER"), chains: [84532, 296] }],
+  buyer: [
+    { key: () => keyOf("BUYER"), chains: [84532, 296] },
+    { key: () => toHex(buyerContext(tachiMnemonic()).privateKey), chains: [TACHI_CHAIN] },
+  ],
   a: [{ key: () => keyOf("SPECIALIST_A"), chains: [84532] }],
   b: [
     { key: () => keyOf("SPECIALIST_B"), chains: [84532, 296] },
@@ -116,8 +133,8 @@ async function dataRecords(label: string, node: Hex, expiresAt: bigint): Promise
   for (const { key, chains } of OWNED[label]) {
     if (!key()) continue;
     const acct = privateKeyToAccount(key());
-    if (chains.includes(TACHI_CHAIN) && acct.address.toLowerCase() !== TACHI_B_SELLER) {
-      console.log(`   ! tachi key does not derive the recorded seller — skipping that account`);
+    if (chains.includes(TACHI_CHAIN) && !TACHI_EXPECTED().includes(acct.address.toLowerCase())) {
+      console.log(`   ! tachi key does not derive a registered Tachi wallet — skipping that account`);
       continue;
     }
     for (const chainId of chains) {

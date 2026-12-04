@@ -1,0 +1,38 @@
+{
+  "schema": "proof402.receipt/1",
+  "network": {
+    "name": "tachi",
+    "chain_id": "0x54434849",
+    "explorer": "https://signet.tachibtcscan.com"
+  },
+  "identity": {
+    "registry": "0xd80643d3de075ad84d5c0cdbaa91b3f289b14f14",
+    "contract": "TachiAgentRegistry (ERC-8004 identity subset; full AgentRegistry exceeds the 1M-gas cap)",
+    "deploy": {
+      "tx": "561d413986147c258fa69cf24706831bebaf4c998499e8bec3532cb9185ed84e",
+      "gas_simulated": 804793
+    },
+    "agents": [
+      {
+        "ens": "buyer.pay402.base.eth",
+        "agentId": 1,
+        "agentWallet": "0xb5acd59d93132d9c088ca555a8dd47053910bbec",
+        "tx": "eb0e4eda4a68c3bd00e49e8e92050aed177395c2ba5afbdd809cefa9d457fe5f",
+        "agentURI": "https://proof402.isworking.dev/agents/buyer.json"
+      },
+      {
+        "ens": "b.pay402.base.eth",
+        "agentId": 2,
+        "agentWallet": "0xa0e7f26219eaec2385cc8f869a28c3eac4cdc69f",
+        "tx": "431e07eff3813e4dfda539df63d02a53601c2fdf022e6b39c67f3517202ffd53",
+        "agentURI": "https://proof402.isworking.dev/agents/b.json"
+      }
+    ]
+  },
+  "binding": {
+    "rule": "Tachi registry agentWallet == ENSIP-28 accounts[1413695561] on the ENS name (EIP-712 consent verified) == task-board seller; checked before any sats are earmarked",
+    "ens_records_tx": "0x5336d9bb29e7e8b3f5b5ce5406c9e6d3e57c3c245d50bd9ae26711759cb03827",
+    "check": "bun run tachi:registry check"
+  },
+  "generated_at": "2026-12-04T06:56:31.908412+00:00"
+}

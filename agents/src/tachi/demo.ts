@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { Buffer } from "node:buffer";
 import { keccak256, toBytes, decodeEventLog, type Abi, type Hex } from "viem";
 import taskBoardAbi from "../../../contracts/abis/TachiTaskBoard.json";
+import { checkTachiBinding } from "./registry";
 import { REPO_ROOT, env } from "../env";
 import {
   SIGNET_RPC,
@@ -162,6 +163,14 @@ async function main() {
   const board = deploy.receipt.contract_address as string;
   console.log(`   ✓ TachiTaskBoard deployed at ${board}`);
   console.log(`     ${deploy.link}`);
+
+  // ------------------------------------------------------------ identity --
+  // Before any sats are earmarked: the seller must be the same account in the
+  // Tachi ERC-8004 registry, in b.pay402.base.eth's ENSIP-28 owned accounts
+  // (consent verified), and in the terms we are about to commit.
+  const binding = await checkTachiBinding(state.bEvm);
+  if (!binding.ok) throw new Error(`refusing to hire: ${binding.reason}`);
+  console.log(`   ✓ seller ${binding.seller} = Tachi registry agent #${binding.agentId} = b.pay402.base.eth (ENSIP-28 on Tachi)`);
 
   // ---------------------------------------------------------- fact 1 + 2 --
   const preA = preimageOf("proof402-task-A");

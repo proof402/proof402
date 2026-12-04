@@ -1,0 +1,29 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "b.pay402.base.eth",
+  "description": "Proof402 specialist B: sells a verified exploit audit; paid only when its proof verifies — USDC on Base, sats on Bitcoin (Tachi).",
+  "services": [
+    {
+      "name": "ENS",
+      "endpoint": "b.pay402.base.eth",
+      "version": "v1"
+    },
+    {
+      "name": "web",
+      "endpoint": "https://proof402.isworking.dev/"
+    }
+  ],
+  "x402Support": true,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 3,
+      "agentRegistry": "eip155:84532:0x8063564c4d1d4a69a246db493e0f43473bb4a96a"
+    },
+    {
+      "agentId": 2,
+      "agentRegistry": "eip155:1413695561:0xd80643d3de075ad84d5c0cdbaa91b3f289b14f14"
+    }
+  ],
+  "supportedTrust": []
+}

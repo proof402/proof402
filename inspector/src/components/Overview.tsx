@@ -212,7 +212,7 @@ const LEGS = [
     asset: "sats via Tachi",
     status: "five facts ✓",
     tone: "amber",
-    detail: "A task board under Tachi's 1M-gas cap; capture is a cooperative VTXO payment to the recorded seller.",
+    detail: "A task board and an ERC-8004 registry under Tachi's 1M-gas cap; the buyer checks the seller against the registry and its ENS name, then pays by cooperative VTXO transfer.",
     link: { label: "payment on Tachi scan", href: "https://signet.tachibtcscan.com/tx/085fa498133048df665cbe220979042e02254af60ba1b2eb297dc6649a98d219" },
   },
 ] as const;
