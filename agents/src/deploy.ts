@@ -85,7 +85,7 @@ export async function deployAll(): Promise<DeploymentInfo> {
   }
 
   // 2) escrow adapter ---------------------------------------------------------
-  const escrow = await put("Proof402Escrow", escrowAbi, [token, treasury], "Proof402Escrow");
+  const escrow = await put("Proof402Escrow", escrowAbi, [token, treasury, 1n], "Proof402Escrow");
   log("Proof402Escrow", escrow);
 
   // 3) challenge family -------------------------------------------------------

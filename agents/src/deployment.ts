@@ -27,6 +27,11 @@ export interface DeploymentInfo {
   x402Intake?: { address: Address; price: string; holdSeconds: number; seller: Address; tx: Hex; eip712: { name: string; version: string } };
   template: Address;
   coin: Address;
+  /** block the current escrow was deployed in, and its first task id */
+  escrowBlock?: number;
+  escrowFirstTaskId?: number;
+  /** escrows this one replaced on the same chain; still indexed, their tasks stay readable */
+  previousEscrows?: { address: Address; fromBlock: number; lastTaskId: number; x402Intake?: Address; replacedAt: string }[];
   transactions: Record<string, Hex>;
 }
 

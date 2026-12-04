@@ -31,7 +31,7 @@ Static files are compressed at start-up (about 3–4 s); `/health` answers immed
 | Secrets | `PROOF402_{BUYER,SPECIALIST_A,SPECIALIST_B}_{ADDRESS,PRIVATE_KEY}`, `PROOF402_TACHI_B_KEY` |
 
 ```bash
-flyctl deploy --config deploy/fly.loop.toml --remote-only
+flyctl deploy --config deploy/fly.loop.toml --dockerfile deploy/loop.Dockerfile --remote-only
 flyctl logs --app proof402-loop
 ```
 
