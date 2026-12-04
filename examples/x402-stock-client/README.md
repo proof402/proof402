@@ -12,7 +12,7 @@ node pay.mjs https://proof402.isworking.dev/x402/audit payer.key
 What happens on chain:
 
 1. The 402 offers scheme `exact` with `payTo` = `Proof402X402Intake`
-   ([`0xc147…29f2`](https://sepolia.basescan.org/address/0xc147d65040882336707bC3711662a5cad1FD29f2)).
+   ([`0x9391…300c`](https://sepolia.basescan.org/address/0x9391c66cecb194fbf002a74b2fa03b298467300c)).
 2. The client signs its usual EIP-3009 `TransferWithAuthorization` to that address.
 3. The seller submits it to the intake, which opens a Proof402 escrow hold
    (seller, verifier, and a 10-minute window fixed in the contract).

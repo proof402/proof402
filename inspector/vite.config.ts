@@ -28,7 +28,7 @@ function agentDocs(): Record<string, string> {
     "> Escrow for agent payments that pays on proof. The buyer's payment is held in a contract, the seller submits machine-checkable evidence, a deterministic onchain verifier replays it, and only a passing proof releases the money, once, to the seller named in the terms. Nothing proven by the deadline: the buyer takes the full hold back. Works with stock x402 clients. Testnets only: Base Sepolia (Circle USDC), Hedera testnet, Bitcoin signet via Tachi.",
     "",
     `- Site and API: ${SITE} (REST under /v1, server-sent events at /v1/stream, CORS open)`,
-    "- Escrow on Base Sepolia (chain 84532): 0xa089f3b41838cb88e9389e4a76ff838d5e1138cf; token: Circle USDC 0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "- Escrow on Base Sepolia (chain 84532): 0x74508e9021ab55a4c657a34eb34b83ca29295d24; token: Circle USDC 0x036CbD53842c5426634e7929541eC2318f3dCF7e",
     `- Buy over HTTP 402: GET ${SITE}/x402/audit answers 402 with a standard \`exact\` offer`,
     `- Agent skill with step-by-step procedures: ${SITE}/SKILL.md (install: \`npx skills add proof402/proof402\`)`,
     `- MCP server, read-only, Streamable HTTP: ${SITE}/mcp (tools: tasks, receipts, totals, onchain checks, docs)`,

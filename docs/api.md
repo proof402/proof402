@@ -62,7 +62,7 @@ Ingestion status.
 ```json
 {
   "ok": true, "chain_id": 84532,
-  "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+  "escrow": "0x74508e9021ab55a4c657a34eb34b83ca29295d24",
   "latest_block": 67375454, "cursor_block": 67375452, "cursor_hash": "0x…",
   "blocks_behind": 2, "stale": false,
   "last_poll_age_ms": 1830, "cursor_age_ms": 1830,

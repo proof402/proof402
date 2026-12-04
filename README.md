@@ -161,14 +161,17 @@ names on Sepolia. The agent's registration file says which network its name live
 
 | | Base Sepolia | Hedera testnet | Tachi signet |
 |---|---|---|---|
-| Proof402Escrow | [0xa089f3b4…](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code) | [0xd3288cf7…](https://hashscan.io/testnet/contract/0xd3288cf7bcebaeec9dafa39f8d2576486dc663e1) | task board [0xd6e35a18…](https://signet.tachibtcscan.com/address/0xd6e35a18cb87ef1da3b152aa80fcdb5a4b875c90) |
+| Proof402Escrow | [0x74508e90…](https://sepolia.basescan.org/address/0x74508e9021ab55a4c657a34eb34b83ca29295d24#code) | [0xd3288cf7…](https://hashscan.io/testnet/contract/0xd3288cf7bcebaeec9dafa39f8d2576486dc663e1) | task board [0xd6e35a18…](https://signet.tachibtcscan.com/address/0xd6e35a18cb87ef1da3b152aa80fcdb5a4b875c90) |
 | VaultExploitVerifier | [0x984cf504…](https://sepolia.basescan.org/address/0x984cf504165c1be7c734a4bec527736bf0102084#code) | [0x87e0899e…](https://hashscan.io/testnet/contract/0x87e0899e7b11d592139e57257badf9a9602fd4ad) | — |
 | ChallengeVaultFactory | [0x270a0b95…](https://sepolia.basescan.org/address/0x270a0b959dd105fef178e46416478d810b33b327#code) | [0xc7d6e347…](https://hashscan.io/testnet/contract/0xc7d6e3471011cad04d412a158bb66b38171367cc) | — |
-| x402 intake / escrow | [0xc147d650…](https://sepolia.basescan.org/address/0xc147d65040882336707bC3711662a5cad1FD29f2#code) | — | [0x30bf5b3d…](https://signet.tachibtcscan.com/address/0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b) |
+| x402 intake / escrow | [0x9391c66c…](https://sepolia.basescan.org/address/0x9391c66cecb194fbf002a74b2fa03b298467300c#code) | — | [0x30bf5b3d…](https://signet.tachibtcscan.com/address/0x30bf5b3d4c64206d4ead95c4d6e9c646a7ea191b) |
 | ERC-8004 registry | [0x8063564c…](https://sepolia.basescan.org/address/0x8063564c4d1d4a69a246db493e0f43473bb4a96a#code) | — | [0xd80643d3…](https://signet.tachibtcscan.com/address/0xd80643d3de075ad84d5c0cdbaa91b3f289b14f14) |
 | Settlement token | Circle USDC | MockUSDC [0x96b56af7…](https://hashscan.io/testnet/contract/0x96b56af78038923fd7c005ddb695df9ab0af75af) | sats · tUSD [0xea9bc8f9…](https://signet.tachibtcscan.com/address/0xea9bc8f96092fc6d2fff175a1ae22ce3f284d3d7) |
 
-ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deployments/`](deployments/).
+Base Sepolia tasks 1 to 134 live in the escrow this one replaced,
+[0xa089f3b4…](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code)
+(with its intake 0xc147…29f2); the indexer still reads it, so those tasks stay on the site and
+checkable. Tasks from 1001 on are in the current escrow. ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deployments/`](deployments/).
 
 ---
 

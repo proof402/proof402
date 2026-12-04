@@ -23,9 +23,9 @@ tools for procedures 1 and 3: `list_tasks`, `get_task`, `get_receipt`, `get_stat
 |---|---|
 | Site and API | `https://proof402.isworking.dev` (CORS open, no key) |
 | Chain | Base Sepolia, chain id `84532`, public RPC `https://sepolia.base.org` |
-| Escrow | `0xa089f3b41838cb88e9389e4a76ff838d5e1138cf` |
+| Escrow | `0x74508e9021ab55a4c657a34eb34b83ca29295d24` |
 | Settlement token | Circle USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals) |
-| x402 intake (`payTo` of the `exact` offer) | `0xc147d65040882336707bC3711662a5cad1FD29f2` |
+| x402 intake (`payTo` of the `exact` offer) | `0x9391c66cecb194fbf002a74b2fa03b298467300c` |
 | Reference verifier | `0x984cf504165c1be7c734a4bec527736bf0102084` (`vault-exploit-v1`) |
 | Every address, every chain | https://github.com/proof402/proof402/tree/main/deployments |
 
@@ -127,7 +127,7 @@ Independently, with Foundry's `cast`:
 
 ```bash
 R=https://sepolia.base.org
-E=0xa089f3b41838cb88e9389e4a76ff838d5e1138cf
+E=0x74508e9021ab55a4c657a34eb34b83ca29295d24
 POLICY='(uint16,uint64,address,address,address,address,bytes32,uint256,uint64,uint256)'
 
 cast call $E "token()(address)" --rpc-url $R

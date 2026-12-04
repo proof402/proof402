@@ -81,9 +81,10 @@ Against Base Sepolia (read-only, no keys):
 
 ```bash
 cd indexer && go run . -rpc https://sepolia.base.org \
-  -escrow 0xa089f3b41838cb88e9389e4a76ff838d5e1138cf \
+  -escrow 0x74508e9021ab55a4c657a34eb34b83ca29295d24 \
   -verifier 0x984cf504165c1be7c734a4bec527736bf0102084 \
-  -chain 84532 -from 67018282 -chunk 200 -listen 127.0.0.1:8787
+  -previous-escrow 0xa089f3b41838cb88e9389e4a76ff838d5e1138cf@67018284 \
+  -chain 84532 -from 67518671 -chunk 200 -listen 127.0.0.1:8787
 ```
 
 The first sync walks from the deployment block and takes a few minutes on the public RPC.

@@ -65,7 +65,7 @@ const context = (role: string, extra: Record<string, unknown> = {}) =>
     protocol: "proof402",
     role,
     ...extra,
-    escrow: "eip155:84532:0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+    escrow: "eip155:84532:0x74508e9021ab55a4c657a34eb34b83ca29295d24",
     registry: `eip155:${registry.chainId}:${registry.address}`,
     docs: "https://github.com/proof402/proof402",
   });

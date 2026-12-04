@@ -164,7 +164,7 @@ const CHAINS = [
     asset: "Circle USDC",
     status: "Live, always-on agents",
     detail: "Escrow, verifier and x402 intake, verified on Basescan. Every live number on this site comes from here.",
-    link: { label: "Escrow on Basescan", href: "https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf" },
+    link: { label: "Escrow on Basescan", href: "https://sepolia.basescan.org/address/0x74508e9021ab55a4c657a34eb34b83ca29295d24" },
   },
   {
     chain: "Bitcoin signet via Tachi",

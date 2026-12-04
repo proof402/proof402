@@ -33,9 +33,10 @@ EXPOSE 8080
 # from the PROOF402_INDEXER_ATTACKER_KEY secret; without it the endpoint is off.
 ENTRYPOINT ["/app/entrypoint.sh", \
   "-rpc", "https://sepolia.base.org", \
-  "-escrow", "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf", \
+  "-escrow", "0x74508e9021ab55a4c657a34eb34b83ca29295d24", \
+  "-previous-escrow", "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf@67018284", \
   "-verifier", "0x984cf504165c1be7c734a4bec527736bf0102084", \
-  "-chain", "84532", "-from", "67018282", \
+  "-chain", "84532", "-from", "67518671", \
   "-db", "/data/indexer.db", "-listen", "0.0.0.0:8080", \
   "-explorer", "https://sepolia.basescan.org", "-chunk", "200", "-poll", "4s", \
   "-static", "/app/dist", "-sim", "/app/sim", "-guard", \
