@@ -53,6 +53,8 @@ export function NamePanel() {
   const [sent, setSent] = useState<{ title: string; hash: string }[]>([]);
   const [checks, setChecks] = useState<Check[] | null>(null);
   const [packInfo, setPackInfo] = useState<number | null>(null);
+  const [usePack, setUsePack] = useState(false);
+  const [estimate, setEstimate] = useState<string | null>(null);
 
   const members: FleetMember[] = useMemo(
     () =>
@@ -104,9 +106,15 @@ export function NamePanel() {
       splitAgentName(`x.${p}`);
       if (!members.length) throw new Error("pick at least one agent");
       setBusy("reading your name onchain…");
-      const pack = (await fetch(`/ensv2/${p}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as RecordPack | null;
+      const pack = usePack ? ((await fetch(`/ensv2/${p}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as RecordPack | null) : null;
       setPackInfo(pack ? Object.values(pack.names).reduce((n, x) => n + Object.keys(x.data).filter((k) => /^accounts\[\d+\]\[/.test(k)).length, 0) : 0);
-      setPlan(await planFleet(pc, p, account!, applyPack(members, pack)));
+      const steps = await planFleet(pc, p, account!, applyPack(members, pack));
+      setPlan(steps);
+      // Gas measured on a mainnet fork (ensv2:fleet); the resolver step grows with the signed record pack.
+      const GAS: Record<string, number> = { subregistry: 260_000, attach: 60_000, resolver: pack ? 1_550_000 : 670_000, register: 152_000, delegate: 150_000 };
+      const gas = steps.filter((s) => !s.done).reduce((n, s) => n + (GAS[s.id.split(":")[1]] ?? 150_000), 0);
+      const gp = await pc.getGasPrice();
+      setEstimate(`≈ ${(gas / 1e6).toFixed(2)}M gas · ≈ ${((gas * Number(gp)) / 1e18).toFixed(5)} ETH at ${(Number(gp) / 1e9).toFixed(2)} gwei now`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -260,6 +268,10 @@ export function NamePanel() {
               </label>
             ))}
           </div>
+          <label className="mt-2 flex items-center gap-1.5 text-xs text-zinc-400">
+            <input type="checkbox" checked={usePack} onChange={(e) => setUsePack(e.target.checked)} />
+            also write the agents' signed owned-account consents (ENSIP-28) and payment preferences (ENSIP-31) — roughly doubles the gas
+          </label>
           <p className="mt-1 text-[11px] text-zinc-500">Everything else on the name (address, ENSIP-25 link, description) stays yours alone.</p>
         </div>
 
@@ -290,7 +302,10 @@ export function NamePanel() {
             {pending.length > 0 && <span className="ml-2 font-normal text-zinc-500">{batch ? "· one signature" : `· ${pending.length} signatures`}</span>}
           </h3>
           <p className="mt-1 text-xs text-zinc-500">
-            {packInfo
+            {estimate && <span className="mr-2 text-zinc-300">{estimate}.</span>}
+            {!usePack
+              ? "Lean setup: address, ENSIP-25 link, endpoint, context, description."
+              : packInfo
               ? `Includes the agents' signed record pack: ${packInfo} owned-account consents (ENSIP-28), payment preferences (ENSIP-31), links to both agent registries.`
               : "No signed record pack for this name: owned accounts (ENSIP-28) and payment preferences (ENSIP-31) need each account's own signature — the agents' operator publishes them."}
           </p>
