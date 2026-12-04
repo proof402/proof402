@@ -16,6 +16,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math/big"
 	"os"
 	"os/signal"
 	"time"
@@ -39,6 +40,13 @@ func main() {
 		attacker = flag.String("attacker-key", "", "demo attacker private key for /v1/heist (or PROOF402_INDEXER_ATTACKER_KEY env); empty disables the endpoint")
 		poll     = flag.Duration("poll", 2*time.Second, "poll interval")
 		explorer = flag.String("explorer", "https://sepolia.basescan.org", "explorer base URL for receipts")
+		static   = flag.String("static", "", "serve the built inspector from this dir (public deploy)")
+		simDir   = flag.String("sim", "", "serve simulator output under /sim/ from this dir")
+		guarded  = flag.Bool("guard", false, "rate-limit /v1/heist for public exposure")
+		coolDown = flag.Duration("heist-cooldown", 20*time.Second, "min gap between one client's heist attempts")
+		perHour  = flag.Int("heist-per-hour", 8, "heist attempts per client per hour")
+		dailyCap = flag.Int("heist-daily-cap", 300, "heist attempts per UTC day, all clients")
+		gasFloor = flag.Float64("heist-gas-floor-eth", 0.0003, "refuse heists below this attacker ETH balance")
 	)
 	flag.Parse()
 
@@ -107,6 +115,14 @@ func main() {
 		VerifierVersion: verVersion,
 		Explorer:        *explorer,
 		Heist:           heist,
+		StaticDir:       *static,
+		SimDir:          *simDir,
+	}
+	if *guarded {
+		floor, _ := new(big.Float).Mul(big.NewFloat(*gasFloor), big.NewFloat(1e18)).Int(nil)
+		api.Guard = NewHeistGuard(*coolDown, *perHour, *dailyCap, floor)
+		fmt.Printf("proof402-indexer: heist guard on (cooldown %s, %d/h per client, %d/day, floor %.4f ETH)\n",
+			*coolDown, *perHour, *dailyCap, *gasFloor)
 	}
 	fmt.Printf("proof402-indexer: chain=%d escrow=%s verifier=%s rpc=%s verifierVersion=%s\n",
 		*chain, escAddr.Hex(), verAddr.Hex(), *rpc, verVersion)

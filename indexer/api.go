@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +20,9 @@ type APIServer struct {
 	VerifierVersion string
 	Explorer        string
 	Heist           *HeistServer
+	Guard           *HeistGuard // nil = unguarded (local dev)
+	StaticDir       string      // inspector build to serve (public deploy); empty = API only
+	SimDir          string      // simulator output served under /sim/ (SIMULATED data only)
 }
 
 func (a *APIServer) Handler() http.Handler {
@@ -27,7 +32,17 @@ func (a *APIServer) Handler() http.Handler {
 	mux.HandleFunc("/v1/tasks/", a.handleTaskSubroutes)
 	mux.HandleFunc("/v1/stats", a.handleStats)
 	if a.Heist != nil {
-		mux.HandleFunc("/v1/heist", a.Heist.handleHeist)
+		if a.Guard != nil {
+			mux.HandleFunc("/v1/heist", guardedHeist(a.Heist, a.Guard))
+		} else {
+			mux.HandleFunc("/v1/heist", a.Heist.handleHeist)
+		}
+	}
+	if a.SimDir != "" {
+		mux.Handle("/sim/", http.StripPrefix("/sim/", http.FileServer(http.Dir(a.SimDir))))
+	}
+	if a.StaticDir != "" {
+		mux.Handle("/", spa(a.StaticDir))
 	}
 	return cors(mux)
 }
@@ -81,17 +96,17 @@ func (a *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 	stale := pollAgeMS < 0 || pollAgeMS > 30_000 || (!caughtUp && !makingProgress)
 
 	writeJSON(w, 200, map[string]any{
-		"ok":                true,
-		"chain_id":          a.ChainID,
-		"escrow":            a.EscrowHex,
-		"latest_block":      st.Head,
-		"cursor_block":      st.Cursor,
-		"cursor_hash":       cursorHash,
-		"blocks_behind":     behind,
-		"stale":             stale,
-		"last_poll_age_ms":  pollAgeMS,
-		"cursor_age_ms":     cursorAgeMS,
-		"verifier_version":  a.VerifierVersion,
+		"ok":               true,
+		"chain_id":         a.ChainID,
+		"escrow":           a.EscrowHex,
+		"latest_block":     st.Head,
+		"cursor_block":     st.Cursor,
+		"cursor_hash":      cursorHash,
+		"blocks_behind":    behind,
+		"stale":            stale,
+		"last_poll_age_ms": pollAgeMS,
+		"cursor_age_ms":    cursorAgeMS,
+		"verifier_version": a.VerifierVersion,
 	})
 }
 
@@ -186,4 +201,21 @@ func orEmpty(m map[string]int64) map[string]int64 {
 func serve(addr string, handler http.Handler) {
 	log.Printf("[api] listening on %s", addr)
 	_ = http.ListenAndServe(addr, handler)
+}
+
+// spa serves the built inspector; unknown paths fall back to index.html so
+// client-side deep links (#/task/…) and reloads work.
+func spa(dir string) http.Handler {
+	fs := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
+		if st, err := os.Stat(p); err != nil || st.IsDir() && r.URL.Path != "/" {
+			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		fs.ServeHTTP(w, r)
+	})
 }
