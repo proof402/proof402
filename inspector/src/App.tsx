@@ -9,17 +9,16 @@ import { AgentsPage } from "./components/AgentsPage";
 import { useAgents } from "./agents";
 import { PageBoundary } from "./components/PageBoundary";
 import { ThemePicker } from "./components/ThemePicker";
+import { Wordmark } from "./components/Wordmark";
+import { fromLegacyHash, isConsoleLink, parse, pathFor, type Route, type Tab } from "./routes";
+
+export type { Tab } from "./routes";
 
 // Heavier, less-visited pages load on demand (the naming page pulls in viem).
 const X402Panel = lazy(() => import("./components/X402Panel").then((m) => ({ default: m.X402Panel })));
 const HeistPanel = lazy(() => import("./components/HeistPanel").then((m) => ({ default: m.HeistPanel })));
 const SimPanel = lazy(() => import("./components/SimPanel").then((m) => ({ default: m.SimPanel })));
 const NamePanel = lazy(() => import("./components/NamePanel").then((m) => ({ default: m.NamePanel })));
-
-export type Tab = "overview" | "live" | "x402" | "heist" | "agents" | "name" | "sim";
-const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#x402": "x402", "#heist": "heist", "#agents": "agents", "#name": "name", "#sim": "sim" };
-const tabFromHash = (h: string): Tab => (/^#task-\d+$/.test(h) ? "live" : HASH_TABS[h] || "overview");
-const hashFor = (t: Tab) => (t === "overview" ? "" : t === "live" ? "#tasks" : `#${t}`);
 
 const PAGES: Record<Tab, { title: string; blurb: string }> = {
   overview: { title: "Overview", blurb: "Agents pay only for work the chain can verify." },
@@ -46,36 +45,56 @@ const NAV: NavItem[][] = [
   [{ tab: "sim", label: "Simulation", icon: <IconSim /> }],
 ];
 
+/** The current address, after moving any old hash address (#task-76) to its path. */
+function initialRoute(): Route {
+  const legacy = fromLegacyHash(window.location.hash);
+  if (legacy) history.replaceState(null, "", legacy);
+  return parse(window.location.pathname);
+}
+
 export function App() {
   useAgents(); // live registry → ENS discovery; names appear everywhere once it lands
-  const [tab, setTab] = useState<Tab>(() => (typeof window !== "undefined" ? tabFromHash(window.location.hash) : "overview"));
-  const [openId, setOpenId] = useState<number | null>(() => {
-    const m = typeof window !== "undefined" ? window.location.hash.match(/^#task-(\d+)$/) : null;
-    return m ? Number(m[1]) : null;
-  });
+  const [route, setRoute] = useState<Route>(initialRoute);
   const [compare, setCompare] = useState(false);
   const feed = useFeed();
+  const tab = route.tab;
+  const openId = route.taskId;
 
+  // Every page is a real address: Back and Forward move between them, and any plain
+  // same-site link to a console page stays in the app instead of reloading it.
   useEffect(() => {
-    const onHash = () => {
-      setTab(tabFromHash(window.location.hash));
-      const m = window.location.hash.match(/^#task-(\d+)$/);
-      setOpenId(m ? Number(m[1]) : null);
+    const sync = () => {
+      const legacy = fromLegacyHash(window.location.hash);
+      if (legacy) history.replaceState(null, "", legacy);
+      setRoute(parse(window.location.pathname));
     };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a");
+      if (!a || !isConsoleLink(a, e)) return;
+      e.preventDefault();
+      visit(a.pathname + a.hash);
+    };
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
 
-  const go = (t: Tab) => {
-    setTab(t);
-    setOpenId(null);
-    history.replaceState(null, "", hashFor(t) || window.location.pathname);
+  const visit = (href: string) => {
+    if (href !== window.location.pathname + window.location.hash) history.pushState(null, "", href);
+    setRoute(parse(new URL(href, window.location.origin).pathname));
     window.scrollTo({ top: 0 });
   };
-  const open = (id: number | null) => {
-    setOpenId(id);
-    history.replaceState(null, "", id === null ? "#tasks" : `#task-${id}`);
-  };
+  const go = (t: Tab) => visit(pathFor(t));
+  const open = (id: number | null) => visit(pathFor("live", id));
+
+  useEffect(() => {
+    document.title = route.unknown ? "Not found · Proof402" : tab === "overview" ? "Proof402 — payments that wait for proof" : `${openId !== null ? `Task ${openId}` : PAGES[tab].title} · Proof402`;
+  }, [route, tab, openId]);
 
   const { tasks, stats, health } = feed;
   const chainId = health?.chain_id ?? 84532;
@@ -88,7 +107,7 @@ export function App() {
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="border-b border-zinc-800 bg-crust lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">
         <div className="flex items-center gap-2.5 px-5 py-4 lg:py-5">
-          <a href="#" onClick={(e) => (e.preventDefault(), go("overview"))} className="flex items-center gap-2.5">
+          <a href="/" className="flex items-center gap-2.5">
             <Wordmark />
           </a>
           <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="text-xs text-zinc-500 hover:text-zinc-200 lg:hidden">
@@ -101,20 +120,30 @@ export function App() {
             <ul key={gi} className="flex gap-1 lg:block lg:space-y-0.5">
               {group.map((n) => (
                 <li key={n.tab} className={n.sub ? "lg:pl-5" : ""}>
-                  <button
-                    onClick={() => go(n.tab)}
-                    aria-current={tab === n.tab ? "page" : undefined}
+                  <a
+                    href={pathFor(n.tab)}
+                    aria-current={tab === n.tab && !route.unknown && (n.tab !== "live" || openId === null) ? "page" : undefined}
                     className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors ${
                       tab === n.tab ? "bg-zinc-800/80 text-zinc-50" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                     } ${n.sub ? "text-[13px]" : ""}`}
                   >
                     <span className={tab === n.tab ? "text-cyan-400" : "text-zinc-500"}>{n.icon}</span>
                     {n.label}
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>
           ))}
+          <ul className="flex gap-1 lg:block">
+            <li>
+              <a href="/docs/" className="flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-100">
+                <span className="text-zinc-500">
+                  <IconBook />
+                </span>
+                Docs
+              </a>
+            </li>
+          </ul>
         </nav>
         <div className="absolute bottom-0 hidden w-60 border-t border-zinc-800 px-5 py-4 text-xs leading-relaxed text-zinc-500 lg:block">
           <ThemePicker className="mb-3" />
@@ -131,8 +160,8 @@ export function App() {
         <header className="sticky top-0 z-10 border-b border-zinc-800 bg-zinc-950/85 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 sm:px-8">
             <div className="min-w-0">
-              <h1 className="text-[15px] font-semibold text-zinc-50">{page.title}</h1>
-              <p className="truncate text-[13px] text-zinc-400">{page.blurb}</p>
+              <h1 className="text-[15px] font-semibold text-zinc-50">{route.unknown ? "Not found" : page.title}</h1>
+              {!route.unknown && <p className="truncate text-[13px] text-zinc-400">{page.blurb}</p>}
             </div>
             <SyncStatus feed={feed} simulated={tab === "sim"} />
           </div>
@@ -146,7 +175,15 @@ export function App() {
           )}
           <PageBoundary resetKey={tab}>
           <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
-            {tab === "overview" ? (
+            {route.unknown ? (
+              <div className="max-w-prose space-y-3 text-sm text-zinc-300">
+                <p>There's no page at this address.</p>
+                <p>
+                  <a href="/" className="text-cyan-300 underline underline-offset-2">Go to the overview</a> or{" "}
+                  <a href="/docs/" className="text-cyan-300 underline underline-offset-2">read the docs</a>.
+                </p>
+              </div>
+            ) : tab === "overview" ? (
               <Overview stats={stats} tasks={tasks} health={health} go={go} />
             ) : tab === "sim" ? (
               <SimPanel />
@@ -160,9 +197,9 @@ export function App() {
               <NamePanel />
             ) : openTask ? (
               <div className="space-y-4">
-                <button onClick={() => open(null)} className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-900">
+                <a href="/tasks" className="inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-900">
                   All tasks
-                </button>
+                </a>
                 <TaskDetail chainId={chainId} task={openTask} explorer={explorer} />
               </div>
             ) : (
@@ -384,26 +421,11 @@ function IconPay() {
 function IconShield() {
   return <Svg><path d="M8 1.8l5 2v4c0 3.2-2.2 5.3-5 6.4-2.8-1.1-5-3.2-5-6.4v-4z" /><path d="M8 5.5v3.2M8 10.7v.1" /></Svg>;
 }
+function IconBook() {
+  return <Svg><path d="M3 2.5h7.5a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2z" /><path d="M3 11.5a2 2 0 0 1 2-2h7.5" /></Svg>;
+}
+
 function IconSim() {
   return <Svg><path d="M2 13.5h12" /><path d="M3.5 11l3-4 2.5 2.5L13 4" /></Svg>;
 }
 
-/**
- * The Proof402 wordmark (assets/logo-wordmark.svg), inlined so the lettering follows the
- * theme: "Proof" in the text colour, "402" in the accent. The tile keeps its own fixed
- * colours, as in the logo file.
- */
-function Wordmark() {
-  return (
-    <svg viewBox="22 22 984 256" className="h-7 w-auto" role="img" aria-label="Proof402">
-      <g transform="translate(22 22) scale(0.5)">
-        <rect width="512" height="512" rx="112" fill="#0a0a0c" />
-        <path d="M 100 220 V 100 H 220 M 412 292 V 412 H 292" fill="none" stroke="#22d3ee" strokeWidth="36" />
-        <path d="M 158 268 L 226 336 L 360 180" fill="none" stroke="#f4f4f5" strokeWidth="46" />
-      </g>
-      <text x="330" y="196" fontSize="150" fontWeight="700" letterSpacing="-3" className="fill-zinc-50" style={{ fontFamily: "inherit" }}>
-        proof<tspan className="fill-cyan-400">402</tspan>
-      </text>
-    </svg>
-  );
-}

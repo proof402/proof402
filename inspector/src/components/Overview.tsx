@@ -89,7 +89,7 @@ function Activity({ tasks, health }: { tasks: Task[] | null; health: Health | nu
     <section className="h-full rounded-2xl border border-zinc-800 bg-zinc-900/50">
       <header className="flex items-baseline justify-between gap-4 border-b border-zinc-800 px-5 py-4">
         <h2 className="text-[15px] font-semibold text-zinc-50">Latest events</h2>
-        <a href="#tasks" className="text-[13px] text-cyan-300 hover:underline">
+        <a href="/tasks" className="text-[13px] text-cyan-300 hover:underline">
           All tasks
         </a>
       </header>
@@ -97,7 +97,7 @@ function Activity({ tasks, health }: { tasks: Task[] | null; health: Health | nu
         {tasks === null && <li className="px-5 py-4 text-sm text-zinc-500">Loading…</li>}
         {evs.slice(0, 8).map((e) => (
           <li key={`${e.task.task_id}-${e.kind}`}>
-            <a href={`#task-${e.task.task_id}`} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px] hover:bg-zinc-800/40">
+            <a href={`/tasks/${e.task.task_id}`} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px] hover:bg-zinc-800/40">
               <span className={`h-2 w-2 shrink-0 rounded-full ${e.kind === "captured" ? "bg-paid" : e.kind === "opened" ? "bg-held" : "bg-returned"}`} aria-hidden />
               <span className="flex-1 truncate text-zinc-300">{describe(e)}</span>
               <span className="shrink-0 text-xs tabular-nums text-zinc-500">{latest ? ago((latest - e.block) * BLOCK_S) : ""}</span>

@@ -149,7 +149,7 @@ function TapeRow({ row, x, head, delay }: { row: Row; x: (b: number) => string; 
   return (
     <li>
       <a
-        href={`#task-${t.task_id}`}
+        href={`/tasks/${t.task_id}`}
         aria-label={label}
         className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-2 hover:bg-zinc-800/40 sm:grid-cols-[15rem_1fr_9.5rem]"
       >
