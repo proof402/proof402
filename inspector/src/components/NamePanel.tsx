@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPublicClient, createWalletClient, custom, http, type Address, type Hex } from "viem";
 import { mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
@@ -6,6 +6,7 @@ import { useAgents } from "../agents";
 import {
   ENSV2,
   delegatedKeys,
+  labelId,
   erc7930,
   applyPack,
   planFleet,
@@ -55,6 +56,38 @@ export function NamePanel() {
   const [packInfo, setPackInfo] = useState<number | null>(null);
   const [usePack, setUsePack] = useState(false);
   const [estimate, setEstimate] = useState<string | null>(null);
+  const [primary, setPrimary] = useState<string | null>(null);
+  const [owner, setOwner] = useState<{ name: string; status: "checking" | "yours" | "other" | "none" | "invalid"; who?: string } | null>(null);
+
+  // The name typed in: is it a .eth name in ENSv2, and does the connected wallet own it?
+  useEffect(() => {
+    const raw = parent.trim().replace(/^\.+/, "");
+    if (!raw) return setOwner(null);
+    let name: string;
+    try {
+      name = normalize(raw);
+    } catch {
+      return setOwner({ name: raw, status: "invalid" });
+    }
+    const parts = name.split(".");
+    if (parts.length !== 2 || parts[1] !== "eth") return setOwner({ name, status: "invalid" });
+    setOwner({ name, status: "checking" });
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const who = (await pc.readContract({ address: ENSV2.ethRegistry, abi: registryAbi, functionName: "getOwner", args: [labelId(parts[0])] })) as Address;
+        if (!live) return;
+        if (/^0x0{40}$/i.test(who)) setOwner({ name, status: "none" });
+        else setOwner({ name, status: account && who.toLowerCase() === account.toLowerCase() ? "yours" : "other", who });
+      } catch {
+        if (live) setOwner({ name, status: "none" });
+      }
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [parent, account]);
 
   const members: FleetMember[] = useMemo(
     () =>
@@ -88,6 +121,11 @@ export function NamePanel() {
     const chain = (await eth()!.request({ method: "eth_chainId" })) as string;
     if (chain !== "0x1") await eth()!.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
     setAccount(a);
+    // The wallet's primary name (ENS reverse record, through the Universal Resolver) is offered
+    // as a suggestion; any other .eth name can be typed in.
+    pc.getEnsName({ address: a })
+      .then((n) => setPrimary(n && /^[^.]+\.eth$/.test(n) ? n : null))
+      .catch(() => setPrimary(null));
     try {
       const caps = (await wallet().getCapabilities({ account: a })) as Record<string, { atomic?: { status?: string } }>;
       const c = caps?.[1] ?? caps?.["0x1" as unknown as number];
@@ -228,15 +266,42 @@ export function NamePanel() {
           </p>
         )}
 
-        <label className="block text-sm text-zinc-300">
-          Your ENSv2 name
+        <div>
+          <label htmlFor="ens-parent" className="block text-sm text-zinc-300">
+            Your ENSv2 name
+          </label>
           <input
+            id="ens-parent"
             value={parent}
             onChange={(e) => setParent(e.target.value)}
             placeholder="yourname.eth"
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="ens-parent-status"
             className="mt-1 w-full rounded-lg bg-black/50 px-3 py-2 font-mono text-sm text-zinc-100 ring-1 ring-zinc-700 focus:outline-none focus:ring-cyan-500"
           />
-        </label>
+          <p id="ens-parent-status" className="mt-1 min-h-4 text-xs" aria-live="polite">
+            {owner?.status === "checking" && <span className="text-zinc-500">Checking {owner.name} in ENSv2…</span>}
+            {owner?.status === "yours" && <span className="text-emerald-300">✓ {owner.name} is owned by your connected wallet</span>}
+            {owner?.status === "other" && (
+              <span className="text-amber-300">
+                {owner.name} is owned by {owner.who!.slice(0, 8)}…{owner.who!.slice(-4)}
+                {account ? ", not your connected wallet: only its owner can add agent names under it" : ". Connect that wallet to add agent names under it"}
+              </span>
+            )}
+            {owner?.status === "none" && <span className="text-zinc-400">{owner.name} is not registered in ENSv2 on Ethereum mainnet</span>}
+            {owner?.status === "invalid" && <span className="text-rose-300">Enter a .eth name with one label, like yourname.eth</span>}
+          </p>
+          {primary && primary !== owner?.name && (
+            <button
+              type="button"
+              onClick={() => setParent(primary)}
+              className="mt-1 rounded-md px-2 py-1 text-xs text-cyan-300 ring-1 ring-cyan-500/30 hover:bg-cyan-500/10"
+            >
+              Use your primary name, {primary}
+            </button>
+          )}
+        </div>
 
         <div>
           <p className="text-sm text-zinc-300">Agents (from the live ERC-8004 registry)</p>
@@ -277,7 +342,7 @@ export function NamePanel() {
 
         <div className="flex flex-wrap gap-2">
           <button
-            disabled={!account || !parent || !!busy}
+            disabled={!account || !parent || !!busy || owner?.status === "invalid"}
             onClick={review}
             className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-zinc-100 ring-1 ring-zinc-700 hover:bg-zinc-700 disabled:opacity-40"
           >

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import type { Health, Stats, Task } from "./types";
 import { TaskCard } from "./components/TaskCard";
+import { STATES, applyFilter, filterQuery, isAddress, readFilter, type TaskFilter } from "./taskFilter";
 import { TaskDetail } from "./components/TaskDetail";
 import { StatsBar } from "./components/StatsBar";
 import { Overview } from "./components/Overview";
@@ -56,6 +57,12 @@ export function App() {
   useAgents(); // live registry → ENS discovery; names appear everywhere once it lands
   const [route, setRoute] = useState<Route>(initialRoute);
   const [compare, setCompare] = useState(false);
+  const [filter, setFilterState] = useState<TaskFilter>(() => readFilter(location.search));
+  const [addrDraft, setAddrDraft] = useState(filter.address);
+  const setFilter = (f: TaskFilter) => {
+    setFilterState(f);
+    history.replaceState(history.state, "", location.pathname + filterQuery(f));
+  };
   const feed = useFeed();
   const tab = route.tab;
   const openId = route.taskId;
@@ -97,6 +104,7 @@ export function App() {
   }, [route, tab, openId]);
 
   const { tasks, stats, health } = feed;
+  const shown = useMemo(() => (tasks ? applyFilter(tasks, filter) : null), [tasks, filter]);
   const chainId = health?.chain_id ?? 84532;
   const explorer = health && health.chain_id !== 84532 ? "http://localhost:8545" : "https://sepolia.basescan.org";
   const openTask = tasks?.find((t) => t.task_id === openId) ?? null;
@@ -225,14 +233,77 @@ export function App() {
                 ) : tasks.length === 0 ? (
                   <p className="text-sm text-zinc-400">No tasks indexed yet. The agent loop opens one every 20 minutes.</p>
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {tasks
-                      .slice()
-                      .reverse()
-                      .map((t) => (
-                        <TaskCard key={t.task_id} task={t} onOpen={open} />
-                      ))}
-                  </div>
+                  <>
+                    <form
+                      role="search"
+                      aria-label="Filter tasks"
+                      className="flex flex-wrap items-end gap-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setFilter({ ...filter, address: isAddress(addrDraft.trim()) ? addrDraft.trim() : "" });
+                      }}
+                    >
+                      <label className="text-xs text-zinc-400">
+                        State
+                        <select
+                          value={filter.state}
+                          onChange={(e) => setFilter({ ...filter, state: e.target.value })}
+                          className="mt-1 block rounded-lg bg-black/50 px-2 py-1.5 text-sm text-zinc-100 ring-1 ring-zinc-700 focus:outline-none focus:ring-cyan-500"
+                        >
+                          <option value="">Any</option>
+                          {STATES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="min-w-0 flex-1 text-xs text-zinc-400 sm:max-w-md">
+                        Buyer or seller address
+                        <input
+                          value={addrDraft}
+                          onChange={(e) => setAddrDraft(e.target.value)}
+                          onBlur={() => setFilter({ ...filter, address: isAddress(addrDraft.trim()) ? addrDraft.trim() : "" })}
+                          placeholder="0x…"
+                          spellCheck={false}
+                          aria-invalid={addrDraft.trim() !== "" && !isAddress(addrDraft.trim())}
+                          className="mt-1 block w-full rounded-lg bg-black/50 px-2 py-1.5 font-mono text-sm text-zinc-100 ring-1 ring-zinc-700 focus:outline-none focus:ring-cyan-500 aria-[invalid=true]:ring-rose-500/60"
+                        />
+                      </label>
+                      {(filter.state || filter.address) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddrDraft("");
+                            setFilter({ state: "", address: "" });
+                          }}
+                          className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-900"
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                      <p className="w-full text-xs text-zinc-500" aria-live="polite">
+                        {shown!.length} of {tasks.length} tasks
+                        {filter.state || filter.address ? (
+                          <>
+                            {" · same as "}
+                            <a className="font-mono text-zinc-400 underline decoration-zinc-700" href={`/v1/tasks${filterQuery(filter)}${filterQuery(filter) ? "&" : "?"}limit=100`}>
+                              GET /v1/tasks{filterQuery(filter)}
+                            </a>
+                          </>
+                        ) : null}
+                      </p>
+                    </form>
+                    {shown!.length === 0 ? (
+                      <p className="text-sm text-zinc-400">No task matches these filters.</p>
+                    ) : (
+                      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        {shown!.map((t) => (
+                          <TaskCard key={t.task_id} task={t} onOpen={open} />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

@@ -3,6 +3,7 @@ import type { Attempt, ReceiptV1, Task } from "../types";
 import { copy, ensName, explorerTx, fmt6, short, shortHash } from "../format";
 import { PassedBadge, StateBadge } from "./Badges";
 import { VerifyPanel } from "./VerifyPanel";
+import { SignaturePanel } from "./SignaturePanel";
 
 /** Shows an agent address with its ENS name (display metadata only). */
 function AgentWithEns({ address }: { address: string }) {
@@ -136,6 +137,7 @@ export function TaskDetail({
       {err && <p className="px-5 pt-3 text-sm text-rose-400">{err}</p>}
 
       <VerifyPanel task={task} attempts={attempts} />
+      <SignaturePanel chainId={chainId} taskId={task.task_id} version={`${task.state}:${task.attempts}`} />
 
       <div className="grid lg:grid-cols-2">
         <section className="border-zinc-800 px-5 py-4 lg:border-r">

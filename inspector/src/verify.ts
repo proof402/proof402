@@ -36,7 +36,7 @@ const DEPLOYMENTS_URL = "https://raw.githubusercontent.com/proof402/proof402/mai
 const CIRCLE_USDC = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
 const STATES = ["None", "Open", "Captured", "Reclaimed", "Voided"] as const;
 
-const POLICY = {
+export const POLICY = {
   name: "policy",
   type: "tuple",
   components: [
