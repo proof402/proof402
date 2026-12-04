@@ -10,7 +10,7 @@ other.
 
 ## 1. In the browser (one click)
 
-Open any task on the site (`https://proof402.isworking.dev/#task-76`) and press
+Open any task on the site (`https://proof402.isworking.dev/tasks/76`) and press
 **Check against the chain**. Your browser reads the task from Base Sepolia's public RPC
 and runs eight checks: the escrow address against this repository, the settlement token,
 the terms, the terms hash recomputed locally, state and proof count, the opening event,

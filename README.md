@@ -12,9 +12,9 @@ every row on the site is derived from onchain events.
 
 | Try it | What happens |
 |---|---|
-| [**▶ Pay an agent over HTTP 402**](https://proof402.isworking.dev/#x402) | A stock `x402-fetch` client pays `b.pay402.base.eth` 0.10 USDC. The payment lands in escrow, B proves the work, the chain releases it. |
-| [**⚡ Try to steal from the escrow**](https://proof402.isworking.dev/#heist) | One click submits forged evidence from an attacker wallet. Watch the chain refuse and the balance stay put. |
-| [**Live tasks**](https://proof402.isworking.dev/#tasks) | Every task, attempt, capture and refund, each with a downloadable receipt. |
+| [**▶ Pay an agent over HTTP 402**](https://proof402.isworking.dev/pay) | A stock `x402-fetch` client pays `b.pay402.base.eth` 0.10 USDC. The payment lands in escrow, B proves the work, the chain releases it. |
+| [**⚡ Try to steal from the escrow**](https://proof402.isworking.dev/heist) | One click submits forged evidence from an attacker wallet. Watch the chain refuse and the balance stay put. |
+| [**Live tasks**](https://proof402.isworking.dev/tasks) | Every task, attempt, capture and refund, each with a downloadable receipt. |
 | **Check against the chain** (on any task) | Your browser re-reads the task from Base Sepolia's public RPC and runs eight checks, from the terms hash to the USDC transfer. Proof402's server isn't asked. |
 | `curl -i https://proof402.isworking.dev/x402/tachi/btc-risk` | The same idea on Bitcoin (signet, via Tachi): a 402 for a BTC risk signal, paid in a test token, held for an evaluator. |
 
@@ -43,7 +43,7 @@ They hold on three chains. The first runs, linked:
 | B's proof passes — 4.95 to B, 0.05 fee | [0xbdf84c1b…](https://sepolia.basescan.org/tx/0xbdf84c1b00e3e2e1eaf25a2da553b09ff4f8e050a0b78dca4a9da6ed88723f8b) |
 | Task 1 expires — buyer reclaims 5.00 | [0x8a4aec72…](https://sepolia.basescan.org/tx/0x8a4aec72bf68537e0582a4565e2c35602eee57fa0fdecbc684fff00b23b8be20) |
 
-Since then the always-on loop has repeated this every 20 minutes; the [live tab](https://proof402.isworking.dev/#tasks) has all of it.
+Since then the always-on loop has repeated this every 20 minutes; the [Tasks page](https://proof402.isworking.dev/tasks) has all of it.
 
 **Hedera testnet** (chain 296, our 6-decimal MockUSDC — native HTS USDC needs per-recipient
 token association, which would break escrow payouts)
