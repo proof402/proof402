@@ -345,6 +345,17 @@ poll; the client re-fetches only when `changed` is true. A slow client never blo
 publisher: each client has a one-slot mailbox that keeps the newest event and carries a
 missed `changed` forward.
 
+**MCP** (`mcp.go`). The same data for agents at `POST /mcp`: a stateless Streamable HTTP
+server with read-only tools (tasks, receipts, totals, the docs) and `check_task_onchain`,
+which reads the escrow and the settlement transaction through the indexer's RPC client and
+compares them with the index, recomputing the terms hash. Nothing in it can sign; buying
+stays with the agent's own x402 client. Reference: [`agents.md`](agents.md).
+
+**Site.** Each console page has its own path, served by the console; each document is a
+static page under `/docs/`, prerendered at build time from the repository's Markdown
+(`inspector/scripts/prerender-docs.tsx`), with the raw Markdown, `llms.txt` and the agent
+skill served beside it.
+
 ### 9.3 Edge
 
 One wrapper (`edge.go`) fronts every route:
@@ -356,8 +367,8 @@ One wrapper (`edge.go`) fronts every route:
 - **Per-IP token buckets**, separate for the API, the x402 proxy and static files, with
   bounded memory. On Fly the client IP comes from `Fly-Client-IP`; elsewhere forwarding
   headers are ignored, so they cannot be forged to dodge limits.
-- **Method allow-list** (POST only on `/v1/heist`, `/v1/csp-report`, `/x402*`), 64 KiB body
-  cap, CORS only on machine endpoints (`/v1`, `/health`, `/x402`).
+- **Method allow-list** (POST only on `/v1/heist`, `/v1/csp-report`, `/mcp`, `/x402*`),
+  64 KiB body cap, CORS only on machine endpoints (`/v1`, `/health`, `/mcp`, `/x402`).
 - **Transfer.** JSON carries a strong ETag and revalidates to `304`; static files are
   compressed once at start-up (brotli 11, gzip 9) and served from memory.
 
@@ -505,6 +516,8 @@ and implementing under review. Superseded entries stay, marked as such.
 | 34 | Agent | Exact amounts everywhere (BigInt, no float rounding), after the in-browser check caught 0.099 shown as 0.09 |
 | 35 | Owner | Apache-2.0 licence |
 | 36 | Owner | Identity is the account (CAIP-10); names are opt-in claims, never assumed from configuration. Post-quantum safety belongs to the signing scheme (a smart-account wallet verifying a PQ signature), not to re-hashing the identifier |
+| 37 | Owner | Real addresses, not one hash-routed page: every console page has its own path, and the docs are static pages built from the repository's Markdown (old `#…` links redirect) |
+| 38 | Owner | Agents get Proof402 as an installable skill (`npx skills`, a Claude Code plugin) and a read-only remote MCP server; nothing an agent installs can sign or spend |
 
 ### Change control for contract fixes
 

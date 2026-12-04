@@ -236,8 +236,19 @@ Keys go in a repo-root `.env` (never committed; `agents/src/env.ts` names each o
 
 ## Documentation
 
-[`docs/README.md`](docs/README.md) indexes everything: the architecture and decision log,
-getting started, integration, the API, independent verification, and operations.
+The documentation is at <https://proof402.isworking.dev/docs/> (the same Markdown as
+[`docs/`](docs/README.md)): the architecture and decision log, getting started,
+integration, the API, independent verification, and operations.
+
+For agents: an installable skill and a read-only MCP server ([`docs/agents.md`](docs/agents.md)).
+
+```bash
+npx skills add proof402/proof402                                       # any harness
+/plugin install proof402 --marketplace proof402/proof402               # Claude Code: skill + MCP
+claude mcp add --transport http proof402 https://proof402.isworking.dev/mcp   # MCP only
+```
+
+Models can read <https://proof402.isworking.dev/llms.txt>.
 
 ## On Tachi: what runs on its own, what is mocked
 
