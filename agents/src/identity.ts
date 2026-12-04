@@ -27,7 +27,12 @@ export const BASE_MAINNET = defineChain({
 });
 
 const ENS_REGISTRY = "0xb94704422c2a1e396835a571837aa5ae53285a95" as const;
+// Stock Basenames L2 resolver — only a fallback; the name's resolver is read from the registry.
 const ENS_RESOLVER = "0xC6d566A56A1aFf6508b41f6c90ff131615583BCD" as const;
+
+const RESOLVER_ABI = [
+  { type: "function", name: "resolver", inputs: [{ type: "bytes32" }], outputs: [{ type: "address" }], stateMutability: "view" },
+] as const;
 
 const ADDR_ABI = [
   {
@@ -84,10 +89,11 @@ export async function resolveName(name: string): Promise<EnsProof> {
   const node = namehash(name);
   try {
     const pc = mainnetClient();
-    const [address, resolvedAtBlock] = await Promise.all([
-      pc.readContract({ address: ENS_RESOLVER, abi: ADDR_ABI, functionName: "addr", args: [node] }),
-      pc.getBlockNumber(),
-    ]);
+    // follow the registry: a name may point at a resolver other than the stock one
+    const resolvedAtBlock = await pc.getBlockNumber();
+    const set = await pc.readContract({ address: ENS_REGISTRY, abi: RESOLVER_ABI, functionName: "resolver", args: [node], blockNumber: resolvedAtBlock });
+    const resolver = set === "0x0000000000000000000000000000000000000000" ? ENS_RESOLVER : set;
+    const address = await pc.readContract({ address: resolver, abi: ADDR_ABI, functionName: "addr", args: [node], blockNumber: resolvedAtBlock });
     return {
       name,
       node,
