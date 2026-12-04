@@ -70,7 +70,7 @@ contract Handler {
 
     constructor() {
         payToken = new MockUSDC();
-        escrow = new Proof402Escrow(IERC20(address(payToken)), address(0xC0FFEE));
+        escrow = new Proof402Escrow(IERC20(address(payToken)), address(0xC0FFEE), 1);
         falseV = new AlwaysFalseVerifier();
         trueV = new AlwaysTrueVerifier();
         revertV = new RevertingVerifier();

@@ -29,7 +29,7 @@ contract Proof402X402IntakeTest is Test {
         vm.warp(1_800_000_000);
         payer = vm.addr(payerKey);
         token = new Mock3009();
-        escrow = new Proof402Escrow(IERC20(address(token)), treasury);
+        escrow = new Proof402Escrow(IERC20(address(token)), treasury, 1);
         trueV = new AlwaysTrueVerifier();
         falseV = new AlwaysFalseVerifier();
         intake = new Proof402X402Intake(IEIP3009(address(token)), escrow, seller, address(trueV), target, bytes32("inv"), PRICE, WINDOW);

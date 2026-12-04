@@ -22,7 +22,8 @@ import {ReentrancyGuard} from "./ReentrancyGuard.sol";
 ///
 /// @dev Invariants (covered by the Foundry suite in `test/`):
 ///      solvency, single terminal transition, no early reclaim, fixed recipient,
-///      policy binding, invalid-proof neutrality, replay resistance, reentrancy safety.
+///      policy binding, invalid-proof neutrality, replay resistance, reentrancy safety,
+///      and no submitter can use up another's attempts.
 contract Proof402Escrow is ReentrancyGuard {
     using Proof402Types for Proof402Types.Policy;
 
@@ -31,7 +32,8 @@ contract Proof402Escrow is ReentrancyGuard {
     uint16 public constant POLICY_VERSION = 1;
     /// @notice Protocol fee, taken on captured tasks only (100 bps = 1%).
     uint16 public constant FEE_BPS = 100;
-    /// @notice Retry cap before the deadline (gas-griefing bound).
+    /// @notice Proofs one address may submit for one task. The cap is per submitter, so no
+    ///         address's failing proofs can use up another's attempts (the seller's above all).
     uint16 public constant MAX_ATTEMPTS = 1000;
     /// @notice Gas cap for a single verification call. A verifier that burns the cap
     ///         is treated as a NEUTRAL failure — the task stays open and reclaimable.
@@ -48,15 +50,19 @@ contract Proof402Escrow is ReentrancyGuard {
         Proof402Types.Policy policy;     // committed terms (fact 1)
         bytes32 policyHash;             // canonical hash of the policy
         Proof402Types.TaskState state;  // lifecycle state
-        uint16 attemptCount;           // evidence attempts so far
+        uint16 attemptCount;           // evidence attempts so far, all submitters (saturates)
     }
 
-    uint256 public nextTaskId = 1;
+    /// @notice Starts at the constructor's `firstTaskId`, so a successor escrow on the
+    ///         same chain can number its tasks after its predecessor's.
+    uint256 public nextTaskId;
     mapping(uint256 => Task) public tasks;
     /// @notice Sum of `maxAmount` over Open tasks (solvency tracking, O(1)).
     uint256 public openObligations;
     /// @notice Fees accrued from captures, held until the treasury sweeps.
     uint256 public accruedFees;
+    /// @notice Proofs submitted per task by each address; each is capped at MAX_ATTEMPTS.
+    mapping(uint256 => mapping(address => uint16)) public attemptsBy;
 
     // --------------------------------------------------------------------- events
     /// @notice Fact 1: terms fixed before any execution.
@@ -71,11 +77,13 @@ contract Proof402Escrow is ReentrancyGuard {
     event FeesWithdrawn(address indexed treasury, uint256 amount);
 
     // ------------------------------------------------------------------- constructor
-    constructor(IERC20 token_, address treasury_) {
+    constructor(IERC20 token_, address treasury_, uint256 firstTaskId_) {
         require(address(token_) != address(0), "P402: zero token");
         require(treasury_ != address(0), "P402: zero treasury");
+        require(firstTaskId_ != 0, "P402: task id 0 is reserved");
         token = token_;
         treasury = treasury_;
+        nextTaskId = firstTaskId_;
     }
 
     // ------------------------------------------------------------------- lifecycle
@@ -120,7 +128,7 @@ contract Proof402Escrow is ReentrancyGuard {
         Task storage t = tasks[taskId];
         require(t.state == Proof402Types.TaskState.Open, "P402: task not open");
         require(block.timestamp <= t.policy.deadline, "P402: deadline passed");
-        require(t.attemptCount < MAX_ATTEMPTS, "P402: attempts exhausted");
+        require(attemptsBy[taskId][msg.sender] < MAX_ATTEMPTS, "P402: attempts exhausted");
 
         // Adjudication needs its full, fixed gas budget. Without this floor, a
         // gas-starved call would revert inside the verifier, be caught below,
@@ -130,7 +138,8 @@ contract Proof402Escrow is ReentrancyGuard {
         require(gasleft() >= VERIFY_GAS_CAP + 100_000, "P402: insufficient adjudication gas");
 
         unchecked {
-            ++t.attemptCount; // bounded by MAX_ATTEMPTS
+            ++attemptsBy[taskId][msg.sender]; // bounded by MAX_ATTEMPTS
+            if (t.attemptCount < type(uint16).max) ++t.attemptCount; // a total: saturates, never wraps
         }
 
         // Adjudicate under a gas cap; a reverting or gas-hogging verifier is a

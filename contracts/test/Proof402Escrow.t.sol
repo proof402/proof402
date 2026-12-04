@@ -6,7 +6,7 @@ import {Proof402Escrow} from "../src/Proof402Escrow.sol";
 import {Proof402Types} from "../src/Proof402Types.sol";
 import {MockUSDC} from "../src/MockUSDC.sol";
 import {IERC20} from "../src/IERC20.sol";
-import {AlwaysFalseVerifier, AlwaysTrueVerifier, RevertingVerifier, GasHogVerifier, MaliciousVerifier} from "./mocks/TestVerifiers.sol";
+import {AlwaysFalseVerifier, AlwaysTrueVerifier, RevertingVerifier, GasHogVerifier, MaliciousVerifier, PassOn02Verifier} from "./mocks/TestVerifiers.sol";
 
 /// @title Proof402Escrow test suite — the five facts + security invariants.
 contract Proof402EscrowTest is Test {
@@ -31,7 +31,7 @@ contract Proof402EscrowTest is Test {
 
     function setUp() public {
         token = new MockUSDC();
-        escrow = new Proof402Escrow(IERC20(address(token)), treasury);
+        escrow = new Proof402Escrow(IERC20(address(token)), treasury, 1);
         falseV = new AlwaysFalseVerifier();
         trueV = new AlwaysTrueVerifier();
         revertV = new RevertingVerifier();
@@ -394,6 +394,36 @@ contract Proof402EscrowTest is Test {
         vm.prank(seller);
         vm.expectRevert("P402: attempts exhausted");
         escrow.submitEvidence(id, hex"ff");
+    }
+
+    /// @notice A successor escrow numbers its tasks from the id it was given; 0 stays unused.
+    function test_firstTaskIdIsConfigurable() public {
+        Proof402Escrow next = new Proof402Escrow(IERC20(address(token)), treasury, 1001);
+        assertEq(next.nextTaskId(), 1001);
+        vm.expectRevert("P402: task id 0 is reserved");
+        new Proof402Escrow(IERC20(address(token)), treasury, 0);
+    }
+
+    /// @notice The cap is per submitter: a stranger filling its own attempts with failing
+    ///         proofs cannot stop the seller from submitting the proof that pays it.
+    function test_strangerCannotUseUpTheSellersAttempts() public {
+        address stranger = address(0xBAD);
+        uint256 id = _create(address(new PassOn02Verifier()));
+        for (uint256 i = 0; i < escrow.MAX_ATTEMPTS(); ++i) {
+            vm.prank(stranger);
+            escrow.submitEvidence(id, hex"ff"); // fails in the verifier: neutral
+        }
+        vm.prank(stranger);
+        vm.expectRevert("P402: attempts exhausted");
+        escrow.submitEvidence(id, hex"ff");
+        assertEq(escrow.attemptsBy(id, stranger), escrow.MAX_ATTEMPTS());
+        assertEq(escrow.attemptsBy(id, seller), 0);
+
+        vm.prank(seller);
+        assertTrue(escrow.submitEvidence(id, hex"02"));
+        assertEq(uint8(escrow.taskState(id)), uint8(Proof402Types.TaskState.Captured));
+        (,,, uint16 total) = escrow.tasks(id);
+        assertEq(total, escrow.MAX_ATTEMPTS() + 1);
     }
 
     /// @notice A gas-starved attempt must revert LOUDLY (not be caught as a

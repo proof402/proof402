@@ -83,3 +83,14 @@ contract MaliciousVerifier is IProof402Verifier {
 interface Proof402EscrowLike {
     function submitEvidence(uint256 taskId, bytes calldata evidence) external returns (bool);
 }
+
+/// @notice Passes only the one-byte evidence 0x02: a stranger's other bytes fail neutrally.
+contract PassOn02Verifier is IProof402Verifier {
+    function verifierVersion() external pure returns (string memory) {
+        return "pass-on-02-v0";
+    }
+
+    function verify(Proof402Types.Policy calldata, bytes calldata evidence) external pure returns (bool) {
+        return evidence.length == 1 && evidence[0] == 0x02;
+    }
+}
