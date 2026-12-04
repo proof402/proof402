@@ -4,7 +4,7 @@ package main
 //
 // POST /v1/heist {taskId} submits a forged withdrawal-evidence composition
 // from a designated demo attacker key and reports the verdict. It exists so
-// anyone — judges included — can try to steal from the escrow in one click
+// anyone can try to steal from the escrow in one click
 // and watch the chain refuse.
 //
 // Why this cannot become a real exploit, structurally:

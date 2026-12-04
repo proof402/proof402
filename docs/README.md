@@ -15,4 +15,3 @@
 | [`tachi-mapping.md`](tachi-mapping.md) | see how the Bitcoin signet (Tachi) leg maps x402 and ERC-8004 onto Tachi |
 | [`tachi-fact4-refund.md`](tachi-fact4-refund.md) | follow the refund path on Tachi in detail |
 | [`hedera-deployment.md`](hedera-deployment.md) | see the Hedera testnet deployment and its HCS books |
-| [`demo-script.md`](demo-script.md) | walk through the live demo |

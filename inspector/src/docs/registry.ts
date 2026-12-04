@@ -30,7 +30,6 @@ export const DOCS: DocPage[] = [
   { slug: "tachi-mapping", path: "docs/tachi-mapping.md", title: "Tachi (Bitcoin signet)", group: "Chains", summary: "How x402 and ERC-8004 map onto Tachi's Bitcoin signet." },
   { slug: "tachi-fact4-refund", path: "docs/tachi-fact4-refund.md", title: "Tachi refund path", group: "Chains", summary: "The refund path on Tachi, step by step." },
   { slug: "hedera-deployment", path: "docs/hedera-deployment.md", title: "Hedera testnet", group: "Chains", summary: "The Hedera deployment and its HCS books." },
-  { slug: "demo-script", path: "docs/demo-script.md", title: "Demo walkthrough", group: "Chains", summary: "A guided walk through the live demo." },
 ];
 
 export const DOC_BY_PATH = new Map(DOCS.map((d) => [d.path, d]));

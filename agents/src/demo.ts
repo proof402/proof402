@@ -1,5 +1,5 @@
 /**
- * The end-to-end demo choreography — the fallback video script.
+ * The end-to-end run of the five facts.
  *
  *   anvil mode:      fully self-contained on a local Base Sepolia fork
  *                    (cheat-funds the wallets, warps past the deadline, reclaims)

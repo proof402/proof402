@@ -93,9 +93,8 @@ const raw = finalizeRefundPsbt(built.psbt, vault, opts);
 const sent = await client.bitcoinRPC({ method: "sendrawtransaction", params: [raw] });
 ```
 
-`docs/demo-script.md` should then describe fact 4 as: *the valid reveal moves 990
-sats to the recorded seller on Bitcoin signet, and the buyer's remainder returns
-to a CSV-gated commitment they alone can exit.*
+Fact 4 then reads: *the valid reveal moves 990 sats to the recorded seller on Bitcoin
+signet, and the buyer's remainder returns to a CSV-gated commitment they alone can exit.*
 
 ## Failure modes to expect, in order
 
