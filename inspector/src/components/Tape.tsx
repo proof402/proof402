@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { ensName } from "../format";
+import { ensName, usdc } from "../format";
 import type { Attempt, Task } from "../types";
 
 /**
@@ -133,13 +133,13 @@ function TapeRow({ row, x, head, delay }: { row: Row; x: (b: number) => string; 
   const t = row.task;
   const open = t.state === "Open";
   const paid = t.state === "Captured";
-  const amt = (Number(t.max_amount) / 1e6).toFixed(2);
+  const amt = usdc(t.max_amount);
   const seller = ensName(t.seller) ?? `${t.seller.slice(0, 6)}…${t.seller.slice(-4)}`;
   const dur = fmtDur((row.end - t.created_block) * BLOCK_S);
   const outcome = open
     ? `held ${dur}${row.refused.length ? `, ${row.refused.length} refused` : ""}`
     : paid
-      ? `paid ${(Number(t.payout ?? 0) / 1e6).toFixed(3)} in ${dur}`
+      ? `paid ${usdc(t.payout ?? "0")} in ${dur}`
       : t.state === "Voided"
         ? "cancelled, refunded"
         : `returned after ${dur}`;

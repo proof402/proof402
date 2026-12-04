@@ -19,11 +19,22 @@ export function shortHash(h: string, n = 8): string {
 /** 6-decimal atomic units → human string. */
 export function fmt6(units: string | null | undefined, symbol = "USDC"): string {
   if (units === null || units === undefined) return "—";
+  // Exact: at least two decimals, more when the amount has them (0.099 stays 0.099;
+  // truncating to cents would misstate what was paid).
   const v = BigInt(units);
-  const whole = v / 1_000_000n;
-  const frac = (v % 1_000_000n).toString().padStart(6, "0").slice(0, 2);
-  return `${whole}.${frac} ${symbol}`;
+  const neg = v < 0n;
+  const a = neg ? -v : v;
+  const whole = a / 1_000_000n;
+  const frac = (a % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "").padEnd(2, "0");
+  return `${neg ? "-" : ""}${whole}.${frac} ${symbol}`;
 }
+
+/** Exact USDC amount without the symbol (atomic units, 6 dp). */
+export const usdc = (units: string | bigint | number | null | undefined): string =>
+  units === null || units === undefined ? "—" : fmt6(String(units), "").trim();
+
+/** Exact sum of atomic amounts. */
+export const sumUnits = (xs: (string | null | undefined)[]): bigint => xs.reduce((n, x) => n + BigInt(x ?? "0"), 0n);
 
 export function explorerTx(base: string, hash: string | null | undefined): string | null {
   if (!hash || !base) return null;

@@ -1,6 +1,6 @@
 import type { Health, Stats, Task } from "../types";
 import type { Tab } from "../App";
-import { ensName } from "../format";
+import { usdc, sumUnits, ensName } from "../format";
 import { BLOCK_S, Tape, fmtDur } from "./Tape";
 
 type Go = (tab: Tab) => void;
@@ -51,14 +51,14 @@ function Intro({ go }: { go: Go }) {
 function Kpis({ stats, tasks }: { stats: Stats | null; tasks: Task[] | null }) {
   const captured = stats?.by_state?.Captured ?? 0;
   const refused = stats ? Math.max(0, stats.attempts_total - captured) : 0;
-  const released = stats ? Number(stats.captures_payout_sum) / 1e6 : 0;
-  const returned = (tasks ?? []).filter((t) => t.state !== "Open" && t.state !== "Captured").reduce((n, t) => n + Number(t.refunded ?? t.max_amount), 0) / 1e6;
-  const heldNow = (tasks ?? []).filter((t) => t.state === "Open").reduce((n, t) => n + Number(t.max_amount), 0) / 1e6;
+  const released = stats ? BigInt(stats.captures_payout_sum) : 0n;
+  const returned = sumUnits((tasks ?? []).filter((t) => t.state !== "Open" && t.state !== "Captured").map((t) => t.refunded ?? t.max_amount));
+  const heldNow = sumUnits((tasks ?? []).filter((t) => t.state === "Open").map((t) => t.max_amount));
   const items: { v: string; l: string; c: string }[] = [
-    { v: stats ? heldNow.toFixed(2) : "—", l: "USDC held in escrow now", c: "text-held" },
-    { v: stats ? released.toFixed(2) : "—", l: `USDC paid on ${captured} verified proofs`, c: "text-paid" },
+    { v: stats ? usdc(heldNow) : "—", l: "USDC held in escrow now", c: "text-held" },
+    { v: stats ? usdc(released) : "—", l: `USDC paid on ${captured} verified proofs`, c: "text-paid" },
     { v: stats ? String(refused) : "—", l: "invalid proofs refused, nothing paid", c: "text-refused" },
-    { v: stats ? returned.toFixed(2) : "—", l: "USDC returned to buyers at the deadline", c: "text-returned" },
+    { v: stats ? usdc(returned) : "—", l: "USDC returned to buyers at the deadline", c: "text-returned" },
   ];
   return (
     <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-800 lg:grid-cols-4" style={{ gap: 1 }}>
@@ -110,14 +110,14 @@ function Activity({ tasks, health }: { tasks: Task[] | null; health: Health | nu
 }
 
 function describe(e: Ev): string {
-  const amt = (Number(e.task.max_amount) / 1e6).toFixed(2);
+  const amt = usdc(e.task.max_amount);
   const who = ensName(e.task.seller) ?? `${e.task.seller.slice(0, 6)}…${e.task.seller.slice(-4)}`;
   const id = `#${e.task.task_id}`;
   switch (e.kind) {
     case "opened":
       return `${id}: buyer held ${amt} USDC for ${who}`;
     case "captured":
-      return `${id}: ${who}'s proof verified, paid ${(Number(e.task.payout ?? 0) / 1e6).toFixed(3)} USDC${e.task.attempts > 1 ? ` after ${e.task.attempts - 1} refused` : ""}`;
+      return `${id}: ${who}'s proof verified, paid ${usdc(e.task.payout ?? "0")} USDC${e.task.attempts > 1 ? ` after ${e.task.attempts - 1} refused` : ""}`;
     case "reclaimed":
       return `${id}: no valid proof by the deadline, ${amt} USDC back to the buyer`;
     default:

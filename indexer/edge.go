@@ -36,6 +36,7 @@ import (
 // the Basenames CCIP-Read gateway that *.base.eth names resolve through (ENSIP-10/EIP-3668).
 var browserRPCs = []string{
 	"https://api.coinbase.com",
+	"https://raw.githubusercontent.com", // in-browser verification anchors the escrow address to the public repo
 	"https://ethereum-rpc.publicnode.com",
 	"https://ethereum-sepolia-rpc.publicnode.com",
 	"https://sepolia.base.org",

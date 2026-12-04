@@ -1,3 +1,4 @@
+import { usdc } from "../format";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Task } from "../types";
@@ -214,5 +215,5 @@ function Countdown({ deadline }: { deadline: number }) {
 }
 
 function formatUnits(v: string | number): string {
-  return (Number(v) / 1e6).toFixed(2);
+  return usdc(v);
 }

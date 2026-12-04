@@ -1,3 +1,4 @@
+import { usdc } from "../format";
 import { useState } from "react";
 import { api } from "../api";
 
@@ -178,7 +179,7 @@ function StepRow({ n, s }: { n: number; s: Step }) {
           <dt className="text-zinc-500">scheme</dt>
           <dd className="text-zinc-300">{req.scheme}</dd>
           <dt className="text-zinc-500">price</dt>
-          <dd className="text-zinc-300">{(Number(req.maxAmountRequired) / 1e6).toFixed(2)} USDC (held, not sent)</dd>
+          <dd className="text-zinc-300">{usdc(req.maxAmountRequired)} USDC (held, not sent)</dd>
           <dt className="text-zinc-500">payTo</dt>
           <dd className="truncate text-zinc-300">
             {req.scheme === "exact" ? "Proof402 intake" : req.extra?.sellerName} · {req.payTo}
