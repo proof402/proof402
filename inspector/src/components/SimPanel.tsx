@@ -11,9 +11,9 @@ import { SimBadge } from "./Badges";
  * on verified outcomes finds good sellers and adapts when they change.
  */
 
-// Seller identity colours: validated categorical set for the dark surface
-// (dataviz validator: lightness band, chroma, CVD ΔE ≥ 10 adjacent, contrast ≥ 3:1).
-const SELLER = ["#338ced", "#e76624", "#00a888", "#9887ef"] as const;
+// Seller identity colours: theme tokens (index.css), validated per Catppuccin flavour for
+// lightness band, chroma, CVD separation and contrast against that flavour's panel.
+const SELLER = ["var(--seller-a)", "var(--seller-b)", "var(--seller-c)", "var(--seller-d)"] as const;
 
 export function SimPanel() {
   const [run, setRun] = useState<SimRun | null>(null);
@@ -233,12 +233,12 @@ function WasteChart({ run }: { run: SimRun }) {
           onMouseLeave={() => setHover(null)}
         >
           {ticks.map((v) => (
-            <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} stroke="#222b3f" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} stroke="var(--line-1)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
-          <path d={path("uniform_routing")} fill="none" stroke="#b8c1d3" strokeWidth={2} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
-          <path d={path("same_routing")} fill="none" stroke="#b8c1d3" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="#22d3ee" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
-          {hp && <line x1={x(hp.task)} x2={x(hp.task)} y1={0} y2={H} stroke="#6c7a94" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+          <path d={path("uniform_routing")} fill="none" stroke="var(--ink-3)" strokeWidth={2} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+          <path d={path("same_routing")} fill="none" stroke="var(--ink-2)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+          {hp && <line x1={x(hp.task)} x2={x(hp.task)} y1={0} y2={H} stroke="var(--ink-5)" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
         </svg>
         {ticks.map((v) => (
           <span key={v} className="absolute left-0 -translate-y-1/2 text-[11px] tabular-nums text-zinc-500" style={{ top: `${(y(v) / H) * 100}%` }}>

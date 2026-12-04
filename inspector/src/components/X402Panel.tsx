@@ -104,7 +104,7 @@ export function X402Panel() {
           <button
             onClick={() => go(false)}
             disabled={busy}
-            className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-black hover:bg-cyan-400 disabled:opacity-50"
+            className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:opacity-90 disabled:opacity-50"
           >
             {busy ? "buying… (≈6 s, real transactions)" : "Buy from the agent with a stock x402 client"}
           </button>
@@ -123,11 +123,11 @@ export function X402Panel() {
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
           <div className="flex flex-wrap items-center gap-2">
             {run.recorded ? (
-              <span className="rounded bg-zinc-700 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-zinc-200">
-                recorded run · {run.at?.slice(0, 16).replace("T", " ")} UTC
+              <span className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-300">
+                Recorded run, {run.at?.slice(0, 16).replace("T", " ")} UTC
               </span>
             ) : (
-              <span className="rounded bg-emerald-500 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-black">
+              <span className="rounded bg-emerald-500 px-2 py-0.5 text-xs font-semibold text-zinc-950">
                 live
               </span>
             )}

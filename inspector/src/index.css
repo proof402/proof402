@@ -1,47 +1,99 @@
-@import "@fontsource-variable/instrument-sans";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 @import "tailwindcss";
 
 /*
-  Proof402 console palette.
-  The neutral scale is a cool graphite-blue (remapped onto `zinc` so every panel adopts it);
-  four state colours carry meaning everywhere and are never decorative:
-    held     amber  — funds locked in escrow
-    paid     green  — a proof verified, seller paid
-    refused  rose   — an invalid proof, nothing moved
-    returned slate  — no proof by the deadline, buyer refunded
-  Brand cyan (from the logo's hold brackets) marks what you can act on.
+  Proof402 console theme: Catppuccin (https://catppuccin.com), three flavours.
+    mocha  — default dark        frappe — softer dark        latte — light
+  Components keep Tailwind's colour names; each name is bound to a Catppuccin role here,
+  so switching flavour is one attribute on <html data-theme>:
+    zinc-50 … zinc-950   strongest ink … page ground (text, subtext, overlay, surface, base, mantle)
+    cyan                 the accent: what you can act on (sky)
+    held/paid/refused/returned   money states (yellow, green, red, blue); never decorative
+    emerald/rose/amber/fuchsia/sky   green/red/yellow/mauve/sapphire
+  Latte's pastels are too light for text on a light ground, so its text steps are the same
+  hues darkened to 4.5:1. Chart series (seller-a…d) are validated per flavour for CVD
+  separation and contrast; they use Catppuccin's hue families at chart-safe lightness.
 */
-@theme {
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
 
-  --color-zinc-50: #f6f8fb;
-  --color-zinc-100: #eaeef5;
-  --color-zinc-200: #d6dce8;
-  --color-zinc-300: #b8c1d3;
-  --color-zinc-400: #93a0b8;
-  --color-zinc-500: #6c7a94;
-  --color-zinc-600: #4b5871;
-  --color-zinc-700: #323d55;
-  --color-zinc-800: #222b3f;
-  --color-zinc-900: #161d2d;
-  --color-zinc-950: #0c111c;
+  --color-zinc-50: var(--ink-1);
+  --color-zinc-100: var(--ink-1);
+  --color-zinc-200: var(--ink-2);
+  --color-zinc-300: var(--ink-2);
+  --color-zinc-400: var(--ink-3);
+  --color-zinc-500: var(--ink-4);
+  --color-zinc-600: var(--ink-5);
+  --color-zinc-700: var(--line-2);
+  --color-zinc-800: var(--line-1);
+  --color-zinc-900: var(--panel);
+  --color-zinc-950: var(--ground);
+  --color-crust: var(--crust);
+  --color-white: var(--ink-1);
+  --color-black: var(--crust);
 
-  --color-held: #e9b44c;
-  --color-paid: #4fd18b;
-  --color-refused: #f2727f;
-  --color-returned: #8ea2d0;
+  --color-cyan-200: var(--accent);
+  --color-cyan-300: var(--accent);
+  --color-cyan-400: var(--accent);
+  --color-cyan-500: var(--accent);
+  --color-cyan-800: var(--accent-dim);
+  --color-sky-300: var(--sapphire);
+  --color-emerald-300: var(--green);
+  --color-emerald-400: var(--green);
+  --color-emerald-500: var(--green);
+  --color-rose-300: var(--red);
+  --color-rose-400: var(--red);
+  --color-rose-500: var(--red);
+  --color-amber-300: var(--yellow);
+  --color-amber-400: var(--yellow);
+  --color-amber-500: var(--yellow);
+  --color-fuchsia-300: var(--mauve);
+  --color-fuchsia-400: var(--mauve);
+  --color-fuchsia-500: var(--mauve);
+
+  --color-held: var(--yellow);
+  --color-paid: var(--green);
+  --color-refused: var(--red);
+  --color-returned: var(--blue);
+
+  --color-seller-a: var(--seller-a);
+  --color-seller-b: var(--seller-b);
+  --color-seller-c: var(--seller-c);
+  --color-seller-d: var(--seller-d);
 }
 
-:root {
+:root,
+[data-theme="mocha"] {
   color-scheme: dark;
+  --ink-1: #cdd6f4; --ink-2: #bac2de; --ink-3: #a6adc8; --ink-4: #9399b2; --ink-5: #6c7086;
+  --line-2: #45475a; --line-1: #313244; --panel: #1e1e2e; --ground: #181825; --crust: #11111b;
+  --accent: #89dceb; --accent-dim: #3d5a66; --sapphire: #74c7ec;
+  --green: #a6e3a1; --red: #f38ba8; --yellow: #f9e2af; --blue: #89b4fa; --mauve: #cba6f7;
+  --seller-a: #338ced; --seller-b: #e76624; --seller-c: #00a888; --seller-d: #9887ef;
+}
+[data-theme="frappe"] {
+  color-scheme: dark;
+  --ink-1: #c6d0f5; --ink-2: #b5bfe2; --ink-3: #a5adce; --ink-4: #949cbb; --ink-5: #737994;
+  --line-2: #51576d; --line-1: #414559; --panel: #303446; --ground: #292c3c; --crust: #232634;
+  --accent: #99d1db; --accent-dim: #4a6670; --sapphire: #85c1dc;
+  --green: #a6d189; --red: #e78284; --yellow: #e5c890; --blue: #8caaee; --mauve: #ca9ee6;
+  --seller-a: #338ced; --seller-b: #e76624; --seller-c: #00a888; --seller-d: #9887ef;
+}
+[data-theme="latte"] {
+  color-scheme: light;
+  --ink-1: #4c4f69; --ink-2: #5c5f77; --ink-3: #64667b; --ink-4: #656774; --ink-5: #8c8fa1;
+  --line-2: #bcc0cc; --line-1: #ccd0da; --panel: #eff1f5; --ground: #e6e9ef; --crust: #dce0e8;
+  --accent: #036e98; --accent-dim: #9fc6d8; --sapphire: #166e7d;
+  --green: #2e731f; --red: #ca0e37; --yellow: #8e5b13; --blue: #1c5ee2; --mauve: #8337e5;
+  --seller-a: #1e66f5; --seller-b: #d95a12; --seller-c: #00897a; --seller-d: #8839ef;
 }
 
 body {
   @apply bg-zinc-950 font-sans text-zinc-100 antialiased;
-  font-feature-settings: "ss01", "tnum";
+  font-feature-settings: "tnum";
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 ::selection {

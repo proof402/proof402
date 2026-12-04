@@ -46,3 +46,4 @@ deploy/seed/
 examples/**/payer.key
 examples/**/node_modules/
 contracts/out-tachi/
+inspector/.taste-skill/

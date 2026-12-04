@@ -26,9 +26,9 @@ function AgentWithEns({ address }: { address: string }) {
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[110px_1fr] items-baseline gap-3 py-1 text-sm">
-      <span className="text-zinc-500">{k}</span>
-      <span className="min-w-0 break-all">{children}</span>
+    <div className="grid grid-cols-[8.5rem_1fr] items-baseline gap-3 py-2 text-sm">
+      <dt className="text-zinc-500">{k}</dt>
+      <dd className="min-w-0 break-all">{children}</dd>
     </div>
   );
 }
@@ -37,7 +37,7 @@ function HashValue({ value, display }: { value: string; display: string }) {
   return (
     <button
       onClick={() => copy(value)}
-      className="font-mono text-xs text-cyan-300/90 hover:text-cyan-200"
+      className="font-mono text-xs text-cyan-300 hover:underline"
       title={`${value} (click to copy)`}
     >
       {display}
@@ -50,7 +50,7 @@ function TxLink({ explorer, hash }: { explorer: string; hash: string | null }) {
   if (!hash) return <span className="text-zinc-600">—</span>;
   return url ? (
     <a href={url} target="_blank" rel="noreferrer" className="font-mono text-xs text-cyan-400 underline decoration-cyan-800 hover:text-cyan-300">
-      {shortHash(hash)} ↗
+      {shortHash(hash)}
     </a>
   ) : (
     <span className="font-mono text-xs text-cyan-300/90" title={hash}>
@@ -83,7 +83,7 @@ export function TaskDetail({
         setReceipt(rc);
         setErr(null);
       } catch {
-        if (alive) setErr("failed to load attempts/receipt");
+        if (alive) setErr("Couldn't load the proofs and receipt. Retrying every 4 seconds.");
       }
     };
     load();
@@ -104,97 +104,94 @@ export function TaskDetail({
     URL.revokeObjectURL(a.href);
   };
 
+  const outcome =
+    task.state === "Captured"
+      ? { tone: "text-paid", text: `Paid ${fmt6(task.payout)} to the seller after a proof verified` }
+      : task.state === "Reclaimed"
+        ? { tone: "text-returned", text: `No valid proof by the deadline: ${fmt6(task.refunded)} returned to the buyer` }
+        : task.state === "Voided"
+          ? { tone: "text-zinc-300", text: `Cancelled before any proof: ${fmt6(task.refunded)} returned to the buyer` }
+          : { tone: "text-held", text: `${fmt6(task.max_amount)} held. The seller can keep submitting proofs until the deadline` };
+
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-mono text-lg text-zinc-100">
-          task #{task.task_id}
-          <span className="ml-3 text-sm text-zinc-500">chain {chainId} · escrow {short(task.escrow)}</span>
-        </h2>
-        <div className="flex items-center gap-2">
-          <StateBadge state={task.state} />
-          <button
-            onClick={download}
-            disabled={!receipt}
-            className="rounded-lg bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-300 ring-1 ring-cyan-500/30 hover:bg-cyan-500/20 disabled:opacity-40"
-          >
-            ⤓ receipt (proof402.receipt/1)
-          </button>
-        </div>
-      </div>
-
-      {err && <p className="mt-3 text-sm text-rose-400">{err}</p>}
-
-      <div className="mt-5 grid gap-6 lg:grid-cols-2">
-        {/* ---- commitment: terms fixed before execution ---- */}
-        <section>
-          <h3 className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">commitment — terms fixed pre-execution</h3>
-          <div className="mt-2">
-            <Row k="policy hash"><HashValue value={task.policy_hash} display={task.policy_hash} /></Row>
-            <Row k="buyer"><AgentWithEns address={task.buyer} /></Row>
-            <Row k="seller"><AgentWithEns address={task.seller} /></Row>
-            <Row k="verifier"><span className="font-mono text-xs">{task.verifier}</span></Row>
-            <Row k="target (factory)"><span className="font-mono text-xs">{task.target}</span></Row>
-            <Row k="invariant"><HashValue value={task.invariant_id} display={task.invariant_id} /></Row>
-            <Row k="max amount"><span className="font-medium">{fmt6(task.max_amount)}</span> <span className="font-mono text-xs text-zinc-500">({task.max_amount} atomic, 6 dp)</span></Row>
-            <Row k="deadline"><span className="font-mono text-xs">{new Date(task.deadline * 1000).toISOString()}</span></Row>
-            <Row k="created"><TxLink explorer={explorer} hash={task.created_tx} /> <span className="text-zinc-500">block {task.created_block}</span></Row>
+    <article className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-800 px-5 py-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-semibold tracking-tight text-zinc-50">Task {task.task_id}</h2>
+            <StateBadge state={task.state} />
           </div>
+          <p className={`mt-1 text-sm ${outcome.tone}`}>{outcome.text}.</p>
+        </div>
+        <button
+          onClick={download}
+          disabled={!receipt}
+          className="rounded-lg bg-zinc-800 px-3 py-1.5 text-[13px] text-zinc-100 ring-1 ring-zinc-700 transition hover:bg-zinc-700 active:translate-y-px disabled:opacity-40"
+        >
+          Download receipt (JSON)
+        </button>
+      </header>
+
+      {err && <p className="px-5 pt-3 text-sm text-rose-400">{err}</p>}
+
+      <div className="grid lg:grid-cols-2">
+        <section className="border-zinc-800 px-5 py-4 lg:border-r">
+          <h3 className="text-[13px] font-medium text-zinc-300">Terms, fixed before the work started</h3>
+          <dl className="mt-2 divide-y divide-zinc-800/70">
+            <Row k="Terms hash"><HashValue value={task.policy_hash} display={shortHash(task.policy_hash, 18)} /></Row>
+            <Row k="Buyer"><AgentWithEns address={task.buyer} /></Row>
+            <Row k="Seller"><AgentWithEns address={task.seller} /></Row>
+            <Row k="Verifier"><span className="font-mono text-xs text-zinc-300">{task.verifier}</span></Row>
+            <Row k="Target"><span className="font-mono text-xs text-zinc-300">{task.target}</span></Row>
+            <Row k="Rule checked"><HashValue value={task.invariant_id} display={shortHash(task.invariant_id, 18)} /></Row>
+            <Row k="Amount held"><span className="font-medium text-zinc-100">{fmt6(task.max_amount)}</span></Row>
+            <Row k="Deadline"><span className="text-zinc-300">{new Date(task.deadline * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC</span></Row>
+            <Row k="Opened in"><TxLink explorer={explorer} hash={task.created_tx} /> <span className="text-xs text-zinc-500">block {task.created_block}</span></Row>
+          </dl>
         </section>
 
-        {/* ---- outcome: what the contracts decided ---- */}
-        <section>
-          <h3 className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">outcome — contract-decided</h3>
-          <div className="mt-2">
+        <section className="border-t border-zinc-800 px-5 py-4 lg:border-t-0">
+          <h3 className="text-[13px] font-medium text-zinc-300">What the contract decided</h3>
+          <dl className="mt-2 divide-y divide-zinc-800/70">
             {task.state === "Captured" && (
               <>
-                <Row k="payout"><span className="font-medium text-emerald-300">{fmt6(task.payout)}</span> <span className="font-mono text-xs text-zinc-500">→ recorded seller, exactly once</span></Row>
-                <Row k="fee"><span className="text-zinc-300">{fmt6(task.fee)}</span> <span className="text-zinc-500">1% capture-only</span></Row>
+                <Row k="Paid to seller"><span className="font-medium text-paid">{fmt6(task.payout)}</span> <span className="text-xs text-zinc-500">once, to the seller named in the terms</span></Row>
+                <Row k="Fee"><span className="text-zinc-300">{fmt6(task.fee)}</span> <span className="text-xs text-zinc-500">1%, charged only on paid tasks</span></Row>
               </>
             )}
-            {task.state === "Reclaimed" && (
-              <Row k="refunded"><span className="font-medium text-sky-300">{fmt6(task.refunded)}</span> <span className="font-mono text-xs text-zinc-500">→ buyer, full hold</span></Row>
+            {(task.state === "Reclaimed" || task.state === "Voided") && (
+              <Row k="Returned"><span className="font-medium text-returned">{fmt6(task.refunded)}</span> <span className="text-xs text-zinc-500">to the buyer, in full</span></Row>
             )}
-            {task.state === "Voided" && (
-              <Row k="refunded"><span className="font-medium text-zinc-300">{fmt6(task.refunded)}</span> <span className="font-mono text-xs text-zinc-500">→ buyer</span></Row>
-            )}
-            {task.state === "Open" && (
-              <Row k="state"><span className="text-zinc-400">open — retries allowed until deadline</span></Row>
-            )}
-            <Row k="settlement"><TxLink explorer={explorer} hash={task.terminal_tx} /> {task.terminal_block != null && <span className="text-zinc-500">block {task.terminal_block}</span>}</Row>
-            {receipt && (
-              <Row k="verifier"><span className="font-mono text-xs">{receipt.evidence.verifier_version}</span></Row>
-            )}
-            {receipt && (
-              <Row k="commit digest"><HashValue value={receipt.metadata.commitment_sha256} display={shortHash(receipt.metadata.commitment_sha256, 18)} /></Row>
-            )}
-          </div>
+            {task.state === "Open" && <Row k="Status"><span className="text-held">Waiting for a valid proof</span></Row>}
+            <Row k="Settled in"><TxLink explorer={explorer} hash={task.terminal_tx} /> {task.terminal_block != null && <span className="text-xs text-zinc-500">block {task.terminal_block}</span>}</Row>
+            {receipt && <Row k="Verifier version"><span className="font-mono text-xs text-zinc-300">{receipt.evidence.verifier_version}</span></Row>}
+            {receipt && <Row k="Receipt digest"><HashValue value={receipt.metadata.commitment_sha256} display={shortHash(receipt.metadata.commitment_sha256, 18)} /></Row>}
+          </dl>
         </section>
       </div>
 
-      {/* ---- attempts: every adjudication, with sandbox balances ---- */}
-      <section className="mt-6">
-        <h3 className="text-xs font-semibold tracking-widest text-zinc-500 uppercase">
-          evidence — adjudication attempts (fresh sandbox per attempt)
-        </h3>
+      <section className="border-t border-zinc-800 px-5 py-4">
+        <h3 className="text-[13px] font-medium text-zinc-300">Proofs submitted</h3>
+        <p className="mt-0.5 text-xs text-zinc-500">Each proof is re-run on a fresh copy of the target. A failed proof moves no money.</p>
         {attempts === null ? (
-          <p className="mt-2 text-sm text-zinc-600">loading attempts…</p>
+          <p className="mt-3 text-sm text-zinc-500">Loading proofs…</p>
         ) : attempts.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600">no evidence submitted yet</p>
+          <p className="mt-3 text-sm text-zinc-500">No proof submitted yet.</p>
         ) : (
-          <ol className="mt-2 space-y-2">
+          <ol className="mt-3 space-y-2">
             {attempts.map((a) => (
-              <li key={`${a.tx_hash}-${a.log_index}`} className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="font-mono text-xs text-zinc-400">attempt #{a.attempt}</span>
+              <li key={`${a.tx_hash}-${a.log_index}`} className="rounded-xl bg-zinc-950/70 px-4 py-3 ring-1 ring-zinc-800">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  <span className="text-sm text-zinc-200">Proof {a.attempt}</span>
                   <PassedBadge passed={a.passed} />
                   <span className="font-mono text-xs text-zinc-500">evidence {shortHash(a.evidence_hash, 10)}</span>
                   <TxLink explorer={explorer} hash={a.tx_hash} />
                 </div>
                 {a.sandbox && (
-                  <p className="mt-1.5 font-mono text-[11px] text-zinc-500">
-                    sandbox {short(a.sandbox, 6)} · pool {fmt6(a.pre_balance, "CCOIN")} → <span className={a.passed ? "text-rose-300" : "text-zinc-400"}>{fmt6(a.post_balance, "CCOIN")}</span>
-                    {a.passed ? " · invariant broken (drained below floor)" : " · invariant held"}
+                  <p className="mt-1.5 text-xs text-zinc-500">
+                    Copy {short(a.sandbox, 6)}: pool {fmt6(a.pre_balance, "CCOIN")} →{" "}
+                    <span className={a.passed ? "text-refused" : "text-zinc-300"}>{fmt6(a.post_balance, "CCOIN")}</span>
+                    {a.passed ? ", drained below its floor, so the rule broke" : ", the rule held"}
                   </p>
                 )}
               </li>
@@ -202,6 +199,6 @@ export function TaskDetail({
           </ol>
         )}
       </section>
-    </div>
+    </article>
   );
 }

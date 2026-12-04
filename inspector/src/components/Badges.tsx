@@ -43,11 +43,12 @@ export function StateBadge({ state }: { state: Task["state"] }) {
 export function PassedBadge({ passed }: { passed: boolean }) {
   return (
     <span
-      className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ring-1 ${
-        passed ? "bg-emerald-500/15 text-emerald-300 ring-emerald-500/40" : "bg-rose-500/10 text-rose-300 ring-rose-500/30"
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ring-1 ${
+        passed ? "bg-paid/10 text-paid ring-paid/30" : "bg-refused/10 text-refused ring-refused/30"
       }`}
     >
-      {passed ? "passed=true" : "passed=false"}
+      <span className={`h-1.5 w-1.5 rounded-full ${passed ? "bg-paid" : "bg-refused"}`} aria-hidden />
+      {passed ? "Verified" : "Refused"}
     </span>
   );
 }

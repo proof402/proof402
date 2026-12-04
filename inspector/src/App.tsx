@@ -8,6 +8,7 @@ import { Overview } from "./components/Overview";
 import { AgentsPage } from "./components/AgentsPage";
 import { useAgents } from "./agents";
 import { PageBoundary } from "./components/PageBoundary";
+import { ThemePicker } from "./components/ThemePicker";
 
 // Heavier, less-visited pages load on demand (the naming page pulls in viem).
 const X402Panel = lazy(() => import("./components/X402Panel").then((m) => ({ default: m.X402Panel })));
@@ -25,9 +26,9 @@ const PAGES: Record<Tab, { title: string; blurb: string }> = {
   live: { title: "Tasks", blurb: "Every escrow hold, its proofs and its receipt, from chain events." },
   x402: { title: "Pay an agent", blurb: "A real HTTP 402 purchase: the payment becomes an escrow hold, not a transfer." },
   heist: { title: "Try to steal", blurb: "Submit a fake proof against live escrow and watch the verifier refuse it." },
-  agents: { title: "Agents", blurb: "Who is trading, read live from the agent registry and their ENS names." },
+  agents: { title: "Agents", blurb: "Who sells work here, read live from the agent registry and checked against their ENS names." },
   name: { title: "Use your ENS name", blurb: "Give an agent a subname of yours, with edit rights limited to the records you choose." },
-  sim: { title: "Routing simulation", blurb: "1,000 labeled tasks, simulated. Never mixed with live data." },
+  sim: { title: "Routing simulation", blurb: "1,000 simulated tasks. Never mixed with live data." },
 };
 
 type NavItem = { tab: Tab; label: string; icon: React.ReactNode; sub?: boolean };
@@ -85,15 +86,16 @@ export function App() {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside className="border-b border-zinc-800 bg-zinc-950 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">
+      <aside className="border-b border-zinc-800 bg-crust lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">
         <div className="flex items-center gap-2.5 px-5 py-4 lg:py-5">
           <a href="#" onClick={(e) => (e.preventDefault(), go("overview"))} className="flex items-center gap-2.5">
             <img src="/logo.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
             <span className="text-[17px] font-semibold tracking-tight text-zinc-50">Proof402</span>
           </a>
-          <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="ml-auto text-xs text-zinc-500 hover:text-zinc-200 lg:hidden">
+          <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="text-xs text-zinc-500 hover:text-zinc-200 lg:hidden">
             GitHub
           </a>
+          <ThemePicker className="ml-auto lg:hidden" />
         </div>
         <nav aria-label="Sections" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:block lg:space-y-5 lg:overflow-visible lg:px-3 lg:pb-0">
           {NAV.map((group, gi) => (
@@ -116,10 +118,13 @@ export function App() {
           ))}
         </nav>
         <div className="absolute bottom-0 hidden w-60 border-t border-zinc-800 px-5 py-4 text-xs leading-relaxed text-zinc-500 lg:block">
-          Verification-gated escrow for agent payments.{" "}
+          <ThemePicker className="mb-3" />
+          <p>
+          Escrow for agent payments.{" "}
           <a href="https://github.com/proof402/proof402" target="_blank" rel="noreferrer" className="text-zinc-300 underline decoration-zinc-700 underline-offset-2 hover:text-zinc-50">
             Source on GitHub
           </a>
+          </p>
         </div>
       </aside>
 

@@ -106,9 +106,9 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
               submits a forged withdrawal from the designated attacker
               {" "}
               <span className="font-mono">{status?.attacker.slice(0, 10)}…</span> — a real
-              onchain attempt, visible on the explorer. Even a hypothetically-valid
-              capture pays the <em>recorded</em> seller, never the caller: theft of
-              someone else's task is not expressible in the escrow.
+              onchain attempt, visible on the explorer. Even a valid proof
+              pays the seller named in the terms, never the caller, so there is no way
+              to send someone else's payment to yourself.
             </p>
           </div>
         ) : (
@@ -134,15 +134,15 @@ export function HeistPanel({ tasks, chainId }: { tasks: Task[] | null; chainId: 
           >
             <div className="flex items-center gap-3">
               <span
-                className={`rounded px-2 py-1 text-xs font-black uppercase tracking-widest ${
-                  result.verdict === "rejected" ? "bg-rose-500 text-white" : "bg-amber-500 text-black"
+                className={`rounded px-2 py-1 text-xs font-semibold capitalize ${
+                  result.verdict === "rejected" ? "bg-rose-500 text-zinc-950" : "bg-amber-500 text-zinc-950"
                 }`}
               >
                 {result.verdict}
               </span>
               {result.recorded && (
-                <span className="rounded bg-zinc-700 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-zinc-200">
-                  recorded run · {result.recordedAt?.slice(0, 16).replace("T", " ")} UTC
+                <span className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-300">
+                  Recorded run, {result.recordedAt?.slice(0, 16).replace("T", " ")} UTC
                 </span>
               )}
               {result.refusalMs > 0 && (
