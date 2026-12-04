@@ -137,9 +137,9 @@ async function main() {
   console.log(`     seller paid   ${formatUnits(payout, 6)} USDC → ${seller.address}`);
   console.log(`     settle fee    ${formatUnits(fee, 6)} USDC → the settlement agent (accrued; swept with the books)`);
   console.log(`     policy hash   ${(createRec.logs?.[0]?.topics?.[1] ?? "n/a") as string}`);
-  console.log(`\n   That fee is the hire. Your agent deal is settled, verified onchain,`);
-  console.log(`   and the settlement agent's books (HCS) record revenue from YOUR wallets —`);
-  console.log(`   not ours. Thank you for hiring the protocol.`);
+  console.log(`\n   Your agent deal is settled and verified onchain; the fee is recorded`);
+  console.log(`   in the settlement agent's public books on HCS (testnet token, no`);
+  console.log(`   market value). Thank you for trying the protocol.`);
 
   if (generated) {
     console.log(`\n   (smoke run used generated keys — they are printed above; throw them away)`);

@@ -1,15 +1,19 @@
 /**
- * Proof402 — the settlement agent on Hedera (the "Most Profitable Agent" leg).
+ * Proof402 — the settlement agent's public books on Hedera.
  *
- * The treasury account IS the agent: it sells deterministic settlement —
- * verify a seller's proof, release or refund the held USDC — to any two
- * agents that hire it through the public escrow, and charges a 1% fee per
- * capture. Its books are the prize-rubric deliverable:
+ * The treasury account settles deterministically — verify a seller's proof,
+ * release or refund the held funds — for any two agents that use the public
+ * escrow, and accrues the 1% capture fee. This tool keeps its books in the
+ * open:
  *
- *   revenue  fees swept from the escrow (paid by whoever captured — for
- *            external hires, that is another team's agent, not ours)
- *   costs    every HBAR the agent spends on its own operation: settlement
- *            gas, fee sweeps, and the HCS entries that publish the books
+ *   revenue  fees swept from the escrow (denominated in the testnet
+ *            MockUSDC settlement token — open faucet, no market value)
+ *   costs    HBAR spent on the agent's own operation: settlement gas, fee
+ *            sweeps, and the HCS entries that publish the books
+ *
+ * This is a transparency feature, not a profitability claim: on this
+ * testnet leg the settlement token is freely mintable, so fee totals show
+ * the accounting works, not that the agent earns.
  *
  * Every entry is written to a Hedera Consensus Service topic (verifiable,
  * timestamped by consensus, viewable on HashScan) and mirrored to a local
