@@ -1,0 +1,106 @@
+# Verify it yourself
+
+Nothing Proof402's server says needs to be trusted. Each claim on the site and in the
+receipts can be checked against the chain with public tools. This page shows how, three
+ways, from easiest to most independent.
+
+All examples use Base Sepolia (chain `84532`), the escrow
+`0xa089f3b41838cb88e9389e4a76ff838d5e1138cf` and task `76`. Replace the task id with any
+other.
+
+## 1. In the browser (one click)
+
+Open any task on the site (`https://proof402.isworking.dev/#task-76`) and press
+**Check against the chain**. Your browser reads the task from Base Sepolia's public RPC
+and runs eight checks: the escrow address against this repository, the settlement token,
+the terms, the terms hash recomputed locally, state and proof count, the opening event,
+every proof's verdict, and the settlement event plus the token's own `Transfer`. The
+summary says how many reads it made; none go to Proof402's server. The code is
+`inspector/src/verify.ts`.
+
+## 2. With Foundry's `cast`
+
+```bash
+R=https://sepolia.base.org
+E=0xa089f3b41838cb88e9389e4a76ff838d5e1138cf
+POLICY='(uint16,uint64,address,address,address,address,bytes32,uint256,uint64,uint256)'
+```
+
+**Is this the escrow the project published?** Compare `E` with
+[`deployments/basesepolia.json`](../deployments/basesepolia.json), and its source with
+[Basescan](https://sepolia.basescan.org/address/0xa089f3b41838cb88e9389e4a76ff838d5e1138cf#code)
+(verified).
+
+**Does it settle in real testnet USDC?**
+
+```bash
+cast call $E "token()(address)" --rpc-url $R
+# 0x036CbD53842c5426634e7929541eC2318f3dCF7e  (Circle's USDC on Base Sepolia)
+```
+
+**What are the task's terms, hash, state and proof count?**
+
+```bash
+cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 76 --rpc-url $R
+# (1, 84532, buyer, seller, verifier, target, invariantId, maxAmount, deadline, salt)
+# 0xa69c126f…44ad        policyHash
+# 2                      state: 0 None, 1 Open, 2 Captured, 3 Reclaimed, 4 Voided
+# 1                      attempts
+```
+
+**Does the hash really commit to those terms?** Recompute it:
+
+```bash
+P=$(cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 76 --rpc-url $R --json \
+  | python3 -c 'import json,sys; print("(" + ",".join(map(str, json.load(sys.stdin)[0])) + ")")')
+cast keccak $(cast abi-encode "f($POLICY)" "$P")
+# must equal the policyHash above
+```
+
+**Did the money move as claimed?** Take the settlement transaction from the site or the
+API (`terminal_tx`) and list its USDC transfers:
+
+```bash
+USDC=0x036cbd53842c5426634e7929541ec2318f3dcf7e
+cast receipt <terminal_tx> --rpc-url $R --json | python3 -c '
+import json, sys
+TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+for l in json.load(sys.stdin)["logs"]:
+    if l["address"].lower() == "'$USDC'" and l["topics"][0] == TRANSFER:
+        print("0x" + l["topics"][1][-40:], "->", "0x" + l["topics"][2][-40:], int(l["data"], 16))'
+# 0xa089…38cf -> 0x1254…d008 99000      (0.099 USDC from the escrow to the seller)
+```
+
+The transaction also contains `ChallengeCoin` transfers inside the verifier's sandbox;
+those are worthless sandbox tokens, which is why the filter above keeps only USDC.
+
+**Who was paid?** The recipient must equal the `seller` in the terms. A capture can pay no
+one else: the escrow reads the payee from the stored policy, never from the caller.
+
+## 3. From a receipt
+
+Each receipt (`receipts/*.json`, or `GET /v1/tasks/{chain}/{id}/receipt`) names the
+transactions it was built from: `outcome.tx` and `evidence.attempts[].tx`. Open them on
+the explorer in `network.explorer`, or check them with section 2. A receipt is a pointer
+to evidence, not evidence by itself.
+
+## Other chains
+
+| Chain | Explorer | Contracts |
+|---|---|---|
+| Hedera testnet (296) | <https://hashscan.io/testnet> | [`deployments/hedera.json`](../deployments/hedera.json) |
+| Bitcoin signet via Tachi | <https://signet.tachibtcscan.com> | [`deployments/x402-tachi.json`](../deployments/x402-tachi.json), [`receipts/receipt-tachi-*.json`](../receipts/) |
+
+The same `cast` commands work on Hedera with `--rpc-url https://testnet.hashio.io/api`.
+
+## Checking the names
+
+```bash
+cd agents && bun run ens:check b.pay402.base.eth    # resolver, address, agent records, ENSIP-25 link
+bun run ens:verify                                  # ENSIP-28 consents, each signed by the account's own key
+bun run tachi:registry check                        # Tachi registry wallet == ENS consent == seller
+```
+
+A name is only meaningful if it resolves to the same wallet the registry lists and carries
+the ENSIP-25 record pointing back; without that, the agent's identity is its account
+(`ARCHITECTURE.md` §7.3).

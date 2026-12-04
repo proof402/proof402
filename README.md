@@ -15,6 +15,7 @@ every row on the site is derived from onchain events.
 | [**▶ Pay an agent over HTTP 402**](https://proof402.isworking.dev/#x402) | A stock `x402-fetch` client pays `b.pay402.base.eth` 0.10 USDC. The payment lands in escrow, B proves the work, the chain releases it. |
 | [**⚡ Try to steal from the escrow**](https://proof402.isworking.dev/#heist) | One click submits forged evidence from an attacker wallet. Watch the chain refuse and the balance stay put. |
 | [**Live tasks**](https://proof402.isworking.dev/#tasks) | Every task, attempt, capture and refund, each with a downloadable receipt. |
+| **Check against the chain** (on any task) | Your browser re-reads the task from Base Sepolia's public RPC and runs eight checks, from the terms hash to the USDC transfer. Proof402's server isn't asked. |
 | `curl -i https://proof402.isworking.dev/x402/tachi/btc-risk` | The same idea on Bitcoin (signet, via Tachi): a 402 for a BTC risk signal, paid in a test token, held for an evaluator. |
 
 ---
@@ -175,7 +176,8 @@ ENS resolver on Base mainnet: `AgentNameResolver` above. Full manifests: [`deplo
 | Solidity, 91 tests | `cd contracts && forge test` | five facts, invariant fuzzing (solvency, single capture), x402 intake, resolver auth, Tachi escrow conservation fuzz |
 | Lean 4 proofs | `cd lean && lake build` | single terminal transition, reclaim only after deadline, invalid attempts keep the task Open, solvency |
 | Policy-hash parity | `cd agents && bun run golden` · `cd policy && cabal run proof402-policy -- check` | Solidity = TypeScript = Haskell on golden vectors and live tasks |
-| Indexer | `cd indexer && go test ./...` | heist guard limits (cooldown, hourly, daily, gas floor) |
+| Indexer | `cd indexer && go test -race ./...` | reorg rollback, CSP and Trusted Types, per-IP limits, live-push backpressure, caching, heist guard |
+| Anyone, any task | the site's "Check against the chain", or [`docs/verify.md`](docs/verify.md) | terms, hash, proofs and the token transfer, read from the chain without this project's server |
 | Live identity | `bun run ens:verify` · `bun run tachi:registry check` | ENSIP-28 consents; registry ⇄ ENS ⇄ seller binding |
 
 ## Architecture
@@ -215,21 +217,27 @@ flowchart LR
 One repository on purpose: a contract change, its bindings, the policy vectors and the proofs
 land in the same commit, and the checks in [Assurance](#assurance) run against that commit.
 
-Design notes and the decision log: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Engineering state: [`PLAN.md`](PLAN.md).
+Design and the decision log: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Goals, status and open questions: [`PLAN.md`](PLAN.md).
 
 ## Run it
 
 ```bash
 # Prerequisites: Foundry, Bun, Go; optional: GHC/cabal, Lean (elan), Rust
 cd contracts && forge test                          # 91 tests
-cd agents && bun install
-PROOF402_NETWORK=anvil bun run demo                 # full five-fact run against a local anvil
-cd examples/x402-stock-client && npm i && npm run pay   # stock x402-fetch pays the live seller (needs a key with test USDC)
-bun run tachi:x402                                  # x402 on Tachi signet: setup, honest + faulty purchase
-cd inspector && bun install && bun run dev          # the site, against the public API
+cd agents && bun install && bun run golden          # TypeScript policy hash == Solidity
+cd indexer && go test -race ./...
 ```
 
+The five facts on a local chain with throwaway wallets, step by step:
+[`docs/getting-started.md`](docs/getting-started.md#2-the-five-facts-on-a-local-chain-no-funds-no-project-keys).
+Paying the live seller with a stock x402 client: [`docs/integrate.md`](docs/integrate.md).
+
 Keys go in a repo-root `.env` (never committed; `agents/src/env.ts` names each one it needs). Deployment manifests in `deployments/` are public.
+
+## Documentation
+
+[`docs/README.md`](docs/README.md) indexes everything: the architecture and decision log,
+getting started, integration, the API, independent verification, and operations.
 
 ## On Tachi: what runs on its own, what is mocked
 
@@ -290,4 +298,6 @@ Only `forge-std` is vendored (`contracts/lib/`). Everything else is a pinned dep
 
 ---
 
-Built at ETHGlobal Agentic Markets, December 2026. Built with AI coding assistance; what was decided, by whom, and what was checked is recorded in [`PLAN.md`](PLAN.md) and the decision log in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Built at ETHGlobal Agentic Markets, December 2026, by its owner directing an AI coding agent: the owner frames and decides, the agent drafts, and tests, proofs, onchain runs and browser checks decide what is accepted. How that works and what it caught: [`PLAN.md` §3](PLAN.md#3-how-this-is-built); who made each decision: [`docs/ARCHITECTURE.md` §15](docs/ARCHITECTURE.md#15-decision-log).
+
+Licensed under [Apache-2.0](LICENSE).

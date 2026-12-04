@@ -1,0 +1,191 @@
+# API reference
+
+The indexer (`indexer/`) serves a read-only view of the escrow, built from chain events.
+It has no settlement authority: everything it returns can be checked against the chain
+([`verify.md`](verify.md)).
+
+Base URL of the public deployment: `https://proof402.isworking.dev` (Base Sepolia,
+chain `84532`). Locally: `http://127.0.0.1:8787`.
+
+## Conventions
+
+- **JSON.** Amounts are strings of token units (USDC has 6 decimals: `"990000"` = 0.99 USDC).
+  Addresses and hashes are hex strings. Times are unix seconds.
+- **Caching.** Every JSON response carries a strong `ETag` and `Cache-Control: no-cache`.
+  Send `If-None-Match` to get `304 Not Modified` with no body when nothing changed. Bodies
+  over 1 KiB are gzip-compressed when the client accepts it.
+- **CORS** is open on `/v1/*`, `/health` and `/x402*`, so browser agents can call them.
+- **Rate limits** are per client IP, in token buckets: about 10 requests/s with bursts of 60
+  for the API, and 1 request every 2 s with bursts of 10 for `/x402*`. Over the limit:
+  `429` with `Retry-After` and `{"error": "rate limited", "retry_after_sec": n}`.
+- **Methods.** `GET` and `HEAD` everywhere; `POST` only on `/v1/heist`, `/v1/csp-report` and
+  `/x402*`. Request bodies are capped at 64 KiB.
+- **Errors.** `{"error": "<message>"}` with a 4xx or 5xx status.
+
+## `GET /health`
+
+Ingestion status.
+
+```json
+{
+  "ok": true, "chain_id": 84532,
+  "escrow": "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf",
+  "latest_block": 67375454, "cursor_block": 67375452, "cursor_hash": "0x…",
+  "blocks_behind": 2, "stale": false,
+  "last_poll_age_ms": 1830, "cursor_age_ms": 1830,
+  "verifier_version": "vault-exploit-v1"
+}
+```
+
+`stale` is true when the indexer has fallen behind or stopped polling; treat its data as
+possibly old.
+
+## `GET /v1/tasks`
+
+All tasks on this escrow, oldest first: `{"tasks": [Task, …], "count": n}`.
+
+**Task**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `chain_id`, `escrow`, `task_id` | number, string, number | identity of the task |
+| `policy_hash` | string | `keccak256(abi.encode(policy))` as stored on chain |
+| `buyer`, `seller`, `verifier`, `target`, `invariant_id` | string | committed terms |
+| `max_amount` | string | the hold, in token units |
+| `deadline` | number | unix seconds |
+| `version` | number | policy schema version |
+| `created_tx`, `created_block` | string, number | the `TaskCreated` transaction |
+| `state` | `"Open" \| "Captured" \| "Reclaimed" \| "Voided"` | lifecycle state |
+| `terminal_tx`, `terminal_block` | string or null | the settling transaction |
+| `payout`, `fee` | string or null | on `Captured` |
+| `refunded` | string or null | on `Reclaimed` or `Voided` |
+| `attempts` | number | proofs submitted |
+
+## `GET /v1/tasks/{chainId}/{taskId}`
+
+One Task. `404` if unknown.
+
+## `GET /v1/tasks/{chainId}/{taskId}/attempts`
+
+`{"task_id": n, "attempts": [Attempt, …], "count": n}`
+
+**Attempt**
+
+| Field | Meaning |
+|---|---|
+| `tx_hash`, `log_index`, `block_number` | where the `EvidenceSubmitted` event is |
+| `attempt` | 1-based attempt number |
+| `evidence_hash` | `keccak256(evidence)` |
+| `passed` | the verifier's verdict |
+| `sandbox`, `pre_balance`, `post_balance` | the fresh `ChallengeVault` and its pool before and after (vault verifier only) |
+
+## `GET /v1/tasks/{chainId}/{taskId}/receipt`
+
+A portable evidence receipt (`proof402.receipt/1`) for the task. Every field comes from
+chain data; amounts carry a `_human` twin.
+
+```json
+{
+  "schema": "proof402.receipt/1",
+  "network": { "chain_id": 84532, "name": "basesepolia", "explorer": "https://sepolia.basescan.org" },
+  "task": { "id": 2, "policy_hash": "0x…",
+            "terms": { "seller": "0x…", "buyer": "0x…", "verifier": "0x…", "target": "0x…",
+                       "invariant_id": "0x…", "max_amount": "5000000", "max_amount_human": "5.00 USDC",
+                       "deadline": 1796327337, "deadline_human": "2026-12-03T19:48:57.000Z" } },
+  "evidence": { "hash": "0x…", "verifier_version": "vault-exploit-v1",
+                "attempts": [{ "attempt": 1, "hash": "0x…", "passed": true, "tx": "0x…" }] },
+  "outcome": { "event": "TaskCaptured", "tx": "0x…", "block": 67018407, "timestamp": 1796325550,
+               "payout": "4950000", "payout_human": "4.95 USDC", "fee": "50000", "fee_human": "0.05 USDC",
+               "refunded": null, "refunded_human": null },
+  "participants": { "buyer": { "address": "0x…", "ens": null }, "seller": { "address": "0x…", "ens": null } },
+  "generated_at": "2026-12-03T19:19:16.548Z"
+}
+```
+
+## `GET /v1/stats`
+
+```json
+{ "tasks_total": 120, "by_state": { "Captured": 60, "Reclaimed": 59, "Open": 1 },
+  "attempts_total": 121, "captures_payout_sum": "59400000", "fees_sum": "600000",
+  "unique_sellers": 2 }
+```
+
+## `GET /v1/stream`
+
+Server-sent events. On connect the server sends the current state immediately, then one
+event per indexer poll:
+
+```
+id: 412
+event: state
+data: {"ok":true,"latest_block":67375454,"cursor_block":67375452,…,"changed":true}
+```
+
+The payload is the `/health` object plus `changed`: true when tasks or attempts changed since
+the client's last event. Clients re-fetch `/v1/tasks` only on `changed`. A heartbeat comment
+keeps idle connections open. On reconnect, send `Last-Event-ID`; if a change happened while
+you were away, the first event has `changed: true`. Limits: 6 streams per IP, 400 in total.
+
+## `POST /v1/heist`
+
+Submits known-invalid evidence to the Open heist target from a gas-only demo wallet, to
+show that the escrow refuses it.
+
+Request: `{"taskId": 7}` (required; the site uses the loop's 24-hour Open task).
+
+Response:
+
+```json
+{ "ok": true, "taskId": 7, "chainId": 84532, "verdict": "rejected",
+  "reason": "EvidenceSubmitted(passed=false) — neutral failure, retries remain open",
+  "txHash": "0x…", "explorerUrl": "https://sepolia.basescan.org/tx/0x…",
+  "balanceBefore": "5000000", "balanceAfter": "5000000",
+  "refusalMs": 2610, "attacker": "0x3E2D…60B3" }
+```
+
+`verdict` is `rejected` when the attempt landed and failed, when the transaction reverted,
+or when it was refused before broadcast (`note` then says so); `error` for infrastructure
+failures. A pass would be reported as an `error` naming a vulnerability; it has never
+happened. On the public deployment the guard adds a per-client cooldown (20 s), hourly (8)
+and daily (200) caps, and a 0.0001 ETH gas floor for the demo wallet. When the guard
+refuses, the response says so and the site shows a recorded run.
+
+## `/x402/*` (proxied to the seller)
+
+| Route | Answers |
+|---|---|
+| `GET /x402/audit` | `402` with an x402 `exact` offer (`payTo` = `Proof402X402Intake`, 0.10 USDC). Retry with `X-PAYMENT` to buy. Send `X-PROOF402-SCHEMES: proof402-escrow` to be offered the native scheme as well |
+| `POST /x402/demo` | runs one live purchase with a stock client and returns the transcript (rate-limited, 45 s cooldown) |
+| `GET /x402/tachi/btc-risk` | `402` for the Bitcoin signet risk signal, paid in `TachiTestUSD` |
+
+How to pay these from an agent: [`integrate.md`](integrate.md).
+
+## Other routes
+
+| Route | Serves |
+|---|---|
+| `GET /sim/latest.json` | the simulator's output (`proof402.sim/2`), always labeled simulated |
+| `GET /agents/{buyer,a,b}.json` | ERC-8004 registration files |
+| `POST /v1/csp-report` | browser CSP violation reports (logged, not stored) |
+| everything else | the inspector (single-page app; unknown paths fall back to `index.html`, missing hashed assets are `404`) |
+
+## Running the indexer
+
+```
+go run ./indexer -rpc <url> -escrow <addr> -verifier <addr> -chain <id> [flags]
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-from` | `0` | deployment block (ingestion starts here) |
+| `-chunk` | `200` | max blocks per `eth_getLogs` |
+| `-poll` | `2s` | poll interval |
+| `-db` | `runtime/indexer.db` | SQLite path |
+| `-listen` | `127.0.0.1:8787` | HTTP address |
+| `-explorer` | `https://sepolia.basescan.org` | explorer base for receipts |
+| `-static` | | serve the built inspector from this directory |
+| `-sim` | | serve simulator output under `/sim/` |
+| `-attacker-key` | | heist wallet key (or `PROOF402_INDEXER_ATTACKER_KEY`); empty disables `/v1/heist` |
+| `-guard` | `false` | enable the heist guard |
+| `-heist-cooldown`, `-heist-per-hour`, `-heist-daily-cap`, `-heist-gas-floor-eth` | `20s`, `8`, `300`, `0.0003` | guard settings |
+| `-x402-upstream` | | proxy `/x402*` to this seller |
