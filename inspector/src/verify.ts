@@ -166,9 +166,12 @@ export async function verifyTask(
       return { skip: "Couldn't reach GitHub." };
     }
     if (!res.ok) return { skip: `The public repo isn't reachable (HTTP ${res.status}).` };
-    const d = (await res.json()) as { escrow?: string };
-    must(lc(d.escrow) === lc(escrow), `This page reads ${shortAddr(escrow)}, the repo publishes ${shortAddr(d.escrow ?? "none")}.`);
-    return `${shortAddr(escrow)}, as in deployments/basesepolia.json`;
+    const d = (await res.json()) as { escrow?: string; previousEscrows?: { address?: string; replacedAt?: string }[] };
+    if (lc(d.escrow) === lc(escrow)) return `${shortAddr(escrow)}, as in deployments/basesepolia.json`;
+    // A replaced escrow stays listed, so its tasks remain checkable.
+    const prev = (d.previousEscrows ?? []).find((p) => lc(p.address) === lc(escrow));
+    must(!!prev, `This page reads ${shortAddr(escrow)}, the repo publishes ${shortAddr(d.escrow ?? "none")}.`);
+    return `${shortAddr(escrow)}, listed in deployments/basesepolia.json as the escrow before ${shortAddr(d.escrow ?? "")}`;
   });
 
   await run("token", async () => {

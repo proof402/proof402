@@ -50,7 +50,7 @@ const SCAN_BACK = 60n; // how many recent task ids to inspect each cycle
 
 enum State { None, Open, Captured, Reclaimed, Voided }
 
-type TaskRow = { id: bigint; buyer: string; seller: string; deadline: number; state: State };
+type TaskRow = { id: bigint; escrow: `0x${string}`; buyer: string; seller: string; deadline: number; state: State };
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 
@@ -69,14 +69,14 @@ function ctx(net: Network) {
 }
 type Ctx = ReturnType<typeof ctx>;
 
-async function recentTasks(c: Ctx): Promise<TaskRow[]> {
-  const next = (await c.pc.readContract({ address: c.dep.escrow, abi: escrowAbi, functionName: "nextTaskId" })) as bigint;
-  const from = next > SCAN_BACK ? next - SCAN_BACK : 1n;
+async function recentTasks(c: Ctx, escrow: `0x${string}` = c.dep.escrow, first = BigInt(c.dep.escrowFirstTaskId ?? 1)): Promise<TaskRow[]> {
+  const next = (await c.pc.readContract({ address: escrow, abi: escrowAbi, functionName: "nextTaskId" })) as bigint;
+  const from = next - first > SCAN_BACK ? next - SCAN_BACK : first;
   const rows: TaskRow[] = [];
   for (let id = from; id < next; id++) {
-    const t = (await c.pc.readContract({ address: c.dep.escrow, abi: escrowAbi, functionName: "tasks", args: [id] })) as any;
+    const t = (await c.pc.readContract({ address: escrow, abi: escrowAbi, functionName: "tasks", args: [id] })) as any;
     const p = t[0];
-    rows.push({ id, buyer: p.buyer ?? p[2], seller: p.seller ?? p[3], deadline: Number(p.deadline ?? p[8]), state: Number(t[2]) as State });
+    rows.push({ id, escrow, buyer: p.buyer ?? p[2], seller: p.seller ?? p[3], deadline: Number(p.deadline ?? p[8]), state: Number(t[2]) as State });
   }
   return rows;
 }
@@ -155,11 +155,14 @@ export async function cycle(net: Network): Promise<void> {
   const now = Number((await c.pc.getBlock()).timestamp);
   const tasks = (await recentTasks(c)).filter((t) => t.buyer.toLowerCase() === c.addr.buyer.toLowerCase());
 
-  // fact 5 — reclaim everything that expired
+  // fact 5 — reclaim everything that expired, including the buyer's tasks in escrows this one replaced
+  const earlier: TaskRow[] = [];
+  for (const p of c.dep.previousEscrows ?? [])
+    earlier.push(...(await recentTasks(c, p.address, 1n)).filter((t) => t.buyer.toLowerCase() === c.addr.buyer.toLowerCase()));
   if (await hasGas(c, "buyer")) {
-    for (const t of tasks.filter((t) => t.state === State.Open && t.deadline < now)) {
+    for (const t of [...earlier, ...tasks].filter((t) => t.state === State.Open && t.deadline < now)) {
       const tx = await withSigner("BUYER", () => c.buyer.writeContract({
-        address: c.dep.escrow, abi: escrowAbi, functionName: "reclaim", chain: c.chain, account: c.buyer.account!,
+        address: t.escrow, abi: escrowAbi, functionName: "reclaim", chain: c.chain, account: c.buyer.account!,
         args: [t.id], ...gasCeiling(c.net),
       }).then(async (h) => (await c.pc.waitForTransactionReceipt({ hash: h }), h)));
       log(`✓ reclaimed expired #${t.id} — full hold back to the buyer (tx ${shortHash(tx)})`);
