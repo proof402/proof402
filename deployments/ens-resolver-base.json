@@ -1,0 +1,9 @@
+{
+  "network": "base",
+  "chainId": 8453,
+  "address": "0xa665f45104353cf74a5d30b8bd06856cb5dae2ae",
+  "registry": "0xb94704422c2a1e396835a571837aa5ae53285a95",
+  "deployer": "0x965328924A9f37d8e166e9E4c7dc9ee9B5B62B47",
+  "deployTx": "0xcdf5d2368e93d5bdd55d4f123e1c975dd114950fba2b761869a4700526c17d30",
+  "deployedAt": "2026-12-04T06:28:48.459Z"
+}
