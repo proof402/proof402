@@ -241,7 +241,7 @@ export async function resolveSpecialistForHire(
   who: "SPECIALIST_A" | "SPECIALIST_B",
 ): Promise<HireIdentity> {
   const expected = addressOf(who);
-  const name = AGENT_NAMES[who];
+  let name: string = AGENT_NAMES[who]; // used only where no registry is deployed on this chain
   const out: HireIdentity = { address: expected, ensName: name, ensResolved: null, ensBlock: "0" };
 
   if (existsSync(DEPLOYMENT_PATH(net))) {
@@ -259,6 +259,20 @@ export async function resolveSpecialistForHire(
           `ERC-8004 registry MISMATCH for ${who}: agentWallet ${wallet} != configured ${expected} — refusing to hire`,
         );
       }
+      // the ENS name comes from the agent's own registration file (tokenURI), not from config
+      const uri = (await publicClient(net).readContract({
+        address: dep.address as `0x${string}`,
+        abi: registryAbi,
+        functionName: "tokenURI",
+        args: [BigInt(id)],
+      })) as string;
+      const file = uri.startsWith("data:application/json;base64,")
+        ? (JSON.parse(Buffer.from(uri.slice(29), "base64").toString("utf8")) as RegistrationFile)
+        : null;
+      const listed = file?.services.find((s) => s.name === "ENS")?.endpoint;
+      if (!listed) throw new Error(`ERC-8004 agent #${id} lists no ENS service in its registration file — refusing to hire`);
+      name = listed;
+      out.ensName = name;
       out.registry = { address: dep.address, agentId: id, agentWallet: wallet };
     } else {
       out.note = `registry deployed on ${net} but ${who} not registered`;

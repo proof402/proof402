@@ -9,12 +9,14 @@ import { SimPanel } from "./components/SimPanel";
 import { HeistPanel } from "./components/HeistPanel";
 import { X402Panel } from "./components/X402Panel";
 import { Overview } from "./components/Overview";
+import { useAgents } from "./agents";
 
 type Tab = "overview" | "live" | "sim" | "heist" | "x402";
 const HASH_TABS: Record<string, Tab> = { "#tasks": "live", "#sim": "sim", "#heist": "heist", "#x402": "x402" };
 const tabFromHash = (h: string): Tab => (/^#task-\d+$/.test(h) ? "live" : HASH_TABS[h] || "overview");
 
 export function App() {
+  useAgents(); // live ERC-8004 → ENS discovery; re-renders names everywhere when it lands
   const [tab, setTab] = useState<Tab>(() => (typeof window !== "undefined" ? tabFromHash(window.location.hash) : "overview"));
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);

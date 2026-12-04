@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Health, Stats, Task } from "../types";
+import { ensName } from "../format";
+import { AGENT_SOURCES, useAgents } from "../agents";
 
 const BLOCK_S = 0.2; // Base Sepolia block interval (measured: 3,399 blocks in 680 s), for "≈ n min ago"
 
@@ -17,6 +19,7 @@ export function Overview({ stats, tasks, health, go }: { stats: Stats | null; ta
           <HowItWorks />
         </div>
       </div>
+      <Agents />
       <Legs />
     </div>
   );
@@ -138,10 +141,7 @@ function describe(e: Ev): string {
 }
 
 function sellerName(addr: string): string {
-  const a = addr.toLowerCase();
-  if (a === "0x1254205b25b8fa17546ed70add7b7e1e9a7cd008") return "b.pay402.base.eth";
-  if (a === "0xd06d3c60fb0a60b9526f53409482d1fc9b53d5ba") return "a.pay402.base.eth";
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+  return ensName(addr) ?? `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
 function Dot({ kind }: { kind: Ev["kind"] }) {
@@ -216,6 +216,64 @@ const LEGS = [
     link: { label: "x402 verdict on Tachi scan", href: "https://signet.tachibtcscan.com/tx/7c4a0f42677ebed1442d4132c21e0f0374fcc7bdc035d1aec2a62e1c005b1997" },
   },
 ] as const;
+
+// ---------------------------------------------------------------- agents
+
+/** Live: every agent in the ERC-8004 registry, its ENS name, and both directions of the check. */
+function Agents() {
+  const { status, agents, error } = useAgents();
+  const reg = AGENT_SOURCES.registry.address;
+  const ok = (b: boolean) => (b ? <span className="text-emerald-400">✓</span> : <span className="text-rose-400">✗</span>);
+  return (
+    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-zinc-200">Agents, discovered live</h3>
+        <p className="text-[11px] text-zinc-500">
+          read in your browser just now:{" "}
+          <a className="underline decoration-zinc-700 hover:text-zinc-300" href={`https://sepolia.basescan.org/address/${reg}#readContract`} target="_blank" rel="noreferrer">
+            ERC-8004 registry
+          </a>{" "}
+          → registration file → ENS name → resolver (Base mainnet)
+        </p>
+      </div>
+      {status === "loading" && <p className="mt-3 text-xs text-zinc-500">resolving…</p>}
+      {status === "error" && <p className="mt-3 text-xs text-rose-300">discovery failed: {error}</p>}
+      {status === "ready" && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-zinc-500">
+              <tr>
+                <th className="py-1 pr-3 font-medium">agent</th>
+                <th className="py-1 pr-3 font-medium">ENS name</th>
+                <th className="py-1 pr-3 font-medium">registry wallet</th>
+                <th className="py-1 pr-3 font-medium" title="the name's addr record equals the registry wallet">name → wallet</th>
+                <th className="py-1 pr-3 font-medium" title="ENSIP-25: agent-registration[registry][id] = 1 on the name">ENSIP-25</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono text-zinc-300">
+              {agents.map((a) => (
+                <tr key={a.agentId} className="border-t border-zinc-800/70">
+                  <td className="py-1.5 pr-3 text-zinc-500">#{a.agentId}</td>
+                  <td className="py-1.5 pr-3">
+                    <a className="text-cyan-300 hover:underline" href={`https://app.ens.domains/${a.name}`} target="_blank" rel="noreferrer">
+                      {a.name || "—"}
+                    </a>
+                  </td>
+                  <td className="py-1.5 pr-3" title={a.wallet}>{`${a.wallet.slice(0, 8)}…${a.wallet.slice(-6)}`}</td>
+                  <td className="py-1.5 pr-3">{ok(!!a.resolved && a.resolved.toLowerCase() === a.wallet.toLowerCase())}</td>
+                  <td className="py-1.5 pr-3">{ok(a.ensip25)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] text-zinc-500">
+            A name appears anywhere on this site only when both checks pass; otherwise you see the raw address.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function Legs() {
   return (

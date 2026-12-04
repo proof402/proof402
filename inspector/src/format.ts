@@ -1,12 +1,8 @@
-/** Maps a wallet address to its ENS name (display metadata only, never settlement identity). */
-const ENS_NAMES: Record<string, string> = {
-  "0x1090551dc7c65d06E2119d2d20993D2fd0934324": "buyer.pay402.base.eth",
-  "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba": "a.pay402.base.eth",
-  "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008": "b.pay402.base.eth",
-};
+import { verifiedName } from "./agents";
 
+/** Verified ENS name for an address — discovered live from the ERC-8004 registry and checked both ways (agents.ts). */
 export function ensName(address: string): string | null {
-  return ENS_NAMES[address] ?? null;
+  return address ? verifiedName(address) : null;
 }
 
 export function short(addr: string, n = 4): string {
