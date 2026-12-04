@@ -25,7 +25,8 @@
     "hedera:fund": "bun run src/hedera-fund.ts",
     "tachi:topup": "bun run src/tachi/topup.ts",
     "hire": "bun run src/hire-proof402.ts",
-    "hedera:agent": "bun run src/hedera-agent.ts"
+    "hedera:agent": "bun run src/hedera-agent.ts",
+    "heist:key": "bun run src/heist-key.ts"
   },
   "dependencies": {
     "@hashgraph/sdk": "^2.81.0",

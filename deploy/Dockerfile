@@ -1,0 +1,38 @@
+# Proof402 public demo: the evidence indexer (Go) serving its REST API, the
+# guarded heist endpoint, and the built inspector (React) from one origin.
+
+FROM oven/bun:1 AS inspector
+WORKDIR /src/inspector
+COPY inspector/package.json inspector/bun.lock ./
+RUN bun install --frozen-lockfile
+COPY inspector/ ./
+RUN bunx --bun vite build
+
+FROM golang:1.27-alpine AS indexer
+WORKDIR /src/indexer
+COPY indexer/go.mod indexer/go.sum ./
+RUN go mod download
+COPY indexer/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/proof402-indexer .
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates && adduser -D -u 10001 app && mkdir -p /data && chown app /data
+WORKDIR /app
+COPY --from=indexer /out/proof402-indexer /app/proof402-indexer
+COPY --from=inspector /src/inspector/dist /app/dist
+COPY simulator/out/latest.json /app/sim/latest.json
+COPY deploy/seed/indexer.db /app/seed/indexer.db
+COPY deploy/entrypoint.sh /app/entrypoint.sh
+USER app
+EXPOSE 8080
+# Base Sepolia deployment (deployments/basesepolia.json). The heist key comes
+# from the PROOF402_INDEXER_ATTACKER_KEY secret; without it the endpoint is off.
+ENTRYPOINT ["/app/entrypoint.sh", \
+  "-rpc", "https://sepolia.base.org", \
+  "-escrow", "0xa089f3b41838cb88e9389e4a76ff838d5e1138cf", \
+  "-verifier", "0x984cf504165c1be7c734a4bec527736bf0102084", \
+  "-chain", "84532", "-from", "67018282", \
+  "-db", "/data/indexer.db", "-listen", "0.0.0.0:8080", \
+  "-explorer", "https://sepolia.basescan.org", "-chunk", "200", "-poll", "4s", \
+  "-static", "/app/dist", "-sim", "/app/sim", "-guard", \
+  "-heist-daily-cap", "200", "-heist-gas-floor-eth", "0.0001"]

@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/.git
+.local
+.env
+**/*.env
+runtime
+receipts/*.log
+contracts/out
+contracts/cache
+contracts/lib
+policy/dist-newstyle
+simulator/target
+lean
+graphify-out
+**/tsconfig.tsbuildinfo
+indexer/bin

@@ -40,3 +40,4 @@ policy/dist-newstyle/
 
 # private notes (strategy, schedule) — never committed
 .local/
+deploy/seed/
