@@ -23,6 +23,8 @@ export interface DeploymentInfo {
     invariantId: Hex;
   };
   factory: Address;
+  /** standard x402 `exact` payments → Proof402 holds (Proof402X402Intake) */
+  x402Intake?: { address: Address; price: string; holdSeconds: number; seller: Address; tx: Hex; eip712: { name: string; version: string } };
   template: Address;
   coin: Address;
   transactions: Record<string, Hex>;

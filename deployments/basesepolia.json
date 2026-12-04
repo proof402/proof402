@@ -29,5 +29,16 @@
     "ChallengeVaultFactory": "0x55eb375605382c4fab5a882fea0cf15722bd2a629bfe1ea4647b65b4cc89ac21",
     "VaultExploitVerifier": "0x779011039cb953cfbd08df747fa587e5775efe7a3e8d9608a9e8c33aae3eb451",
     "ChallengeCoin_mint_verifier": "0xd4a0f47164595e680045b7dc2f7a4b9afa2e0e3a57a0ac4056589fe152eb5d92"
+  },
+  "x402Intake": {
+    "address": "0xc147d65040882336707bC3711662a5cad1FD29f2",
+    "price": "100000",
+    "holdSeconds": 600,
+    "seller": "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008",
+    "tx": "0x9790f370bc216229e5a60d83145feccf33280bdf2692fc1a33cb10942bfd6971",
+    "eip712": {
+      "name": "USDC",
+      "version": "2"
+    }
   }
 }
