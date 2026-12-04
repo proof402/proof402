@@ -88,8 +88,11 @@ export function App() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <header className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
-          Proof402 <span className="font-normal text-zinc-500">· task inspector</span>
+        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-zinc-50">
+          <img src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9 rounded-lg ring-1 ring-zinc-800" />
+          <span>
+            Proof<span className="text-cyan-400">402</span> <span className="font-normal text-zinc-500">· task inspector</span>
+          </span>
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">
           Verification-gated USDC settlement for agent work. x402 defines the payment
