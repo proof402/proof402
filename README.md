@@ -126,17 +126,22 @@ injected fault [rejected and refunded](https://signet.tachibtcscan.com/tx/372d46
 
 ### Agent names (ENS)
 
-The agents are `buyer`, `a` and `b` `.pay402.base.eth`. Names are inputs to settlement, not labels.
-Every lookup goes through the ENS Universal Resolver, so any ENS name works as an agent name:
-ENSv1 `.eth`, L2 names through CCIP-Read (ours resolve from Ethereum mainnet this way), and ENSv2
-names on Sepolia. The agent's registration file says which network its name lives on.
+The agents are `buyer`, `a` and `b` `.pay402.base.eth`. A name is optional: an agent's identity
+is its account, and a name is a claim on top of it that is checked before it is used. A name
+never decides who is paid; the escrow always pays the seller in the stored terms. Every lookup
+goes through the ENS Universal Resolver, so any ENS name can be claimed: ENSv1 `.eth`, L2 names
+through CCIP-Read (ours are Basenames, resolved from Ethereum mainnet this way), and ENSv2 names
+on Sepolia's test deployment (supported; none of ours is there). The agent's registration file
+says which network its name lives on.
 `bun run ens:check <name> [--sepolia]` shows whether a name qualifies.
 
-- **The hire flow resolves them.** The loop reads the seller's ERC-8004 registration file,
-  takes its ENS name, resolves it, and refuses to open a task if the name, the registry wallet
-  and the configured seller disagree.
+- **The hire flow checks them.** The loop reads the seller's ERC-8004 entry and refuses to open
+  a task if the registry wallet and the configured seller disagree. If the registration file
+  claims a name, the loop resolves it and also refuses if the name points elsewhere; if the
+  name cannot be resolved right then, it hires by the account and records why. With no name
+  claimed, it hires by the account.
 - **The site resolves them in your browser.** No address-to-name table exists. The Overview
-  reads every agent from the registry, resolves its name on Base, and shows the name only if it
+  reads every agent from the registry, resolves its name through ENS, and shows the name only if it
   points back to the registry wallet *and* carries the ENSIP-25 record.
 - **The API resolves them too.** `GET /v1/agents` applies the same rule on the server, with
   CCIP-Read implemented in Go, so an agent without a browser gets checked names

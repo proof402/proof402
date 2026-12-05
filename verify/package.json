@@ -1,6 +1,6 @@
 {
   "name": "proof402-verify",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Check a Proof402 escrow task against Base Sepolia without trusting Proof402: terms, terms hash, proofs and token transfers, plus the API's secp256k1 and ML-DSA-65 signatures.",
   "license": "Apache-2.0",
   "type": "module",

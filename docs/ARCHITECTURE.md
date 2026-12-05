@@ -312,7 +312,8 @@ A claimed name is shown or trusted only if all three agree: the name resolves to
 registration file names the ENS name. Every lookup goes through the ENS Universal
 Resolver, so any ENS name works (ENSv1 `.eth`, L2 names via CCIP-Read, ENSv2 on Sepolia);
 the network comes from the registration file, never from a guess. The loop refuses to open
-a task if the name, the registry wallet and the configured seller disagree. The inspector
+a task if the registry wallet or a claimed name disagrees with the configured seller; an
+unresolvable name or no name at all leaves the hire to the account. The inspector
 applies the same rule in the visitor's browser, and `/v1/agents` applies it on the server
 (CCIP-Read in Go) for agents that cannot run a browser; there is no address-to-name table
 anywhere.

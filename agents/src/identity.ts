@@ -1,12 +1,10 @@
 /**
  * Proof402 — ENS identity resolution (any ENS name, via the Universal Resolver).
  *
- * The deep-integration gate this module exists to pass: if ENS is removed, the
- * hire flow itself must break, not just the display layer. So the buyer agent
- * resolves seller names ONCHAIN through the same L2 registry + resolver pair
- * that registered them (extracted from ens/index.html, which is the proven
- * path), and the settlement pipeline commits the resolved address. Names are
- * inputs to settlement, never labels.
+ * A name is an optional claim on top of an agent's account. Before a hire, the
+ * buyer resolves a claimed name onchain and refuses if it points at a wallet
+ * other than the configured seller. The name never supplies the payee: the
+ * escrow pays the seller stored in the task's terms.
  *
  *   registry  0xb94704422c2a1e396835a571837aa5ae53285a95   (Base L2 ENS registry)
  *   resolver  0xC6d566A56A1aFf6508b41f6c90ff131615583BCD   (addr(bytes32) resolver)

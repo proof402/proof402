@@ -282,13 +282,21 @@ export async function resolveSpecialistForHire(
         ? (JSON.parse(Buffer.from(uri.slice(29), "base64").toString("utf8")) as RegistrationFile)
         : null;
       const listed = ensRefFromServices(file?.services);
-      if (!listed) throw new Error(`ERC-8004 agent #${id} lists no ENS service in its registration file — refusing to hire`);
+      out.registry = { address: dep.address, agentId: id, agentWallet: wallet };
+      if (!listed) {
+        // A name is an optional claim. The registry wallet already matched, so the
+        // agent is hired by its account (CAIP-10), which is what the escrow pays.
+        out.ensName = `eip155:${await publicClient(net).getChainId()}:${expected}`;
+        out.note = `ERC-8004 agent #${id} claims no ENS name: identity is the account`;
+        return out;
+      }
       name = listed.name;
       ensChain = listed.chainId;
       out.ensName = name;
-      out.registry = { address: dep.address, agentId: id, agentWallet: wallet };
     } else {
-      out.note = `registry deployed on ${net} but ${who} not registered`;
+      out.ensName = `eip155:${await publicClient(net).getChainId()}:${expected}`;
+      out.note = `registry deployed on ${net} but ${who} not registered: no name claimed; identity is the account`;
+      return out;
     }
   } else {
     // Names are claimed, never assumed. Without a registry there is no registration
