@@ -3,9 +3,10 @@
 A review of everything in this repository: the contracts deployed on Base Sepolia, the
 indexer (REST API, site, MCP server, heist endpoint), the agent loop and its x402 seller,
 the `proof402-verify` package, CI, and the hosting configuration. It was done in two passes;
-the second went deeper into the contracts, the seller and the hosting. Each finding names
-the fix that landed, with its commit, and the alternatives that were weighed. Two findings
-remain open by design (8, and the residue of 1 in the replaced escrow).
+the second went deeper into the contracts, the seller and the hosting. A third pass (#6)
+re-read the repository and its full history, pull request refs included, and found 15.
+Each finding names the fix that landed, with its commit, and the alternatives that were
+weighed. Two findings remain open by design (8, and the residue of 1 in the replaced escrow).
 
 ## Method
 
@@ -45,6 +46,7 @@ remain open by design (8, and the residue of 1 in the replaced escrow).
 | 12 | operations | The documented deploy of the agent loop built nothing and exited 0 | Low | Fixed, `7629f4a` |
 | 13 | indexer dependencies | GO-2026-6278 (gorilla/websocket), GO-2026-6974 (OpenTelemetry) | Low | Fixed, `b3ddab7` |
 | 14 | `agents/` dependencies | 58 advisories in transitive packages | Info | Not reachable in production |
+| 15 | `hedera-setup` | Other web pages could overwrite the Hedera credentials in `.env` | Low | Fixed, #6 |
 
 ### 1. Anyone could use up a task's proof attempts
 
@@ -259,6 +261,23 @@ none of them. Of the flagged packages it includes three, none reachable:
 The packages that pin the vulnerable versions run only in local scripts. `bun audit fix`
 within the declared ranges raised the count, so the lockfile is unchanged. `inspector/` and
 `verify/` have no advisories.
+
+### 15. Other web pages could overwrite the Hedera credentials
+
+`hedera-setup/server.ts` binds `127.0.0.1`, but any page the developer's browser opens
+while it runs can still POST to `/api/save-hedera`. A `text/plain` body is a CORS simple
+request: no preflight runs, the browser only hides the response, and the server parsed
+the body anyway. So a hostile page, or a DNS-rebound name, could replace the Hedera account
+and private key in `.env` with a testnet account it controls. That erased the developer's
+key, and later Hedera deploys would have run from the attacker's.
+
+**Fix.** The save answers 403 unless `Origin` is the page's own (`127.0.0.1` or
+`localhost`, port 4310); requests without one (curl) still work. Verified live: a POST
+from another origin, or from `null`, is refused before its body is read.
+
+**Alternative.** Requiring `Content-Type: application/json` forces a preflight that the
+server never answers, which stops other sites. But a rebound page is same-origin to the
+browser and needs no preflight, while it still carries its own `Origin`.
 
 ## Informational
 
