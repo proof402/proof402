@@ -46,7 +46,7 @@ weighed. Two findings remain open by design (8, and the residue of 1 in the repl
 | 12 | operations | The documented deploy of the agent loop built nothing and exited 0 | Low | Fixed, `7629f4a` |
 | 13 | indexer dependencies | GO-2026-6278 (gorilla/websocket), GO-2026-6974 (OpenTelemetry) | Low | Fixed, `b3ddab7` |
 | 14 | `agents/` dependencies | 58 advisories in transitive packages | Info | Not reachable in production |
-| 15 | `hedera-setup` | Other web pages could overwrite the Hedera credentials in `.env` | Low | Fixed, #6 |
+| 15 | `hedera-setup` | Other web pages could overwrite the Hedera credentials in `.env` | Low | Fixed, `1c01d7f` |
 
 ### 1. Anyone could use up a task's proof attempts
 
