@@ -1,6 +1,11 @@
 import { Fragment, type ReactNode } from "react";
 import { Lexer, type Token, type Tokens } from "marked";
 import { resolveLink, slugify } from "./registry";
+import { FLAVOURS, diagramId, diagramSrc } from "./diagram";
+import { DIAGRAMS } from "./diagrams.gen";
+
+/** The smallest a drawn diagram is shown, so its 15 px labels stay at least ~10 px. */
+const DIAGRAM_MIN_SCALE = 0.68;
 
 /**
  * Markdown → React elements, rendered to static HTML at build time
@@ -91,6 +96,28 @@ function block(t: Token, ctx: Ctx): ReactNode {
       return <blockquote>{blocks((t as Tokens.Blockquote).tokens, ctx)}</blockquote>;
     case "code": {
       const c = t as Tokens.Code;
+      const drawn = c.lang === "mermaid" ? DIAGRAMS[diagramId(c.text)] : undefined;
+      if (drawn) {
+        const id = diagramId(c.text);
+        const size = { width: `max(100%, ${Math.round(drawn.w * DIAGRAM_MIN_SCALE)}px)`, maxWidth: `${drawn.w}px` };
+        return (
+          <figure className="diagram">
+            <div className="diagram-scroll" tabIndex={0}>
+              {FLAVOURS.map((f) => (
+                <a key={f} data-flavour={f} href={diagramSrc(id, f)} target="_blank" rel="noreferrer" title="Open the diagram at full size">
+                  <img src={diagramSrc(id, f)} width={drawn.w} height={drawn.h} style={size} loading="lazy" decoding="async" alt="Diagram; its Mermaid source is below." />
+                </a>
+              ))}
+            </div>
+            <details>
+              <summary>Mermaid source</summary>
+              <pre tabIndex={0}>
+                <code>{c.text}</code>
+              </pre>
+            </details>
+          </figure>
+        );
+      }
       return (
         <figure className="code">
           {c.lang && <figcaption>{c.lang === "mermaid" ? "Diagram (Mermaid source)" : c.lang}</figcaption>}

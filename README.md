@@ -196,24 +196,27 @@ contracts' code differs. ENS resolver on Base mainnet: `AgentNameResolver` above
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph AGENTS["Agents (Bun + viem), always on"]
     BUY["Buyer"] ; A["Specialist A"] ; B["Specialist B<br/>+ x402 seller"]
   end
-  subgraph BASE["Base Sepolia — settlement"]
-    ESC["Proof402Escrow"] --> VER["VaultExploitVerifier"] --> VAULT["sandbox ChallengeVault"]
-    INT["x402 intake"] --> ESC
+  subgraph BASE["Base Sepolia: settlement"]
+    INT["x402 intake"] --> ESC["Proof402Escrow"] --> VER["VaultExploitVerifier"] --> VAULT["sandbox ChallengeVault"]
     REG["ERC-8004 registry"]
   end
   ENS["ENS names on Base<br/>AgentNameResolver"]
   BUY -->|hold| ESC
-  A & B -->|evidence| ESC
-  BUY -->|"hire: registry → name → resolve"| REG & ENS
-  IDX["Go indexer + API"] -->|events| UI["Inspector (React)"]
-  ESC --> IDX
-  UI -->|"names, live in browser"| REG & ENS
+  A -->|evidence| ESC
+  B -->|evidence| ESC
+  BUY -->|"hire: registry → name → resolve"| REG
+  BUY --> ENS
+  ESC --> IDX["Go indexer + API"] -->|events| UI["Inspector (React)"]
+  REG -->|"names, read live in the browser"| UI
+  ENS --> UI
   HED["Hedera 296: same contracts + HCS books"]
   TACHI["Tachi signet: task board, x402 escrow, registry"]
+  UI ~~~ HED
+  UI ~~~ TACHI
 ```
 
 | Part | Language | Role | Depends on (change together) |

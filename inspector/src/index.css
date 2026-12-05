@@ -159,6 +159,17 @@ body {
 .doc figure.code figcaption { font-size: 12px; color: var(--ink-4); padding: 0.4rem 0.85rem; border-bottom: 1px solid var(--line-1); }
 .doc figure.code pre { margin: 0; padding: 0.85rem; overflow-x: auto; font-size: 13px; line-height: 1.6; }
 .doc figure.code code { background: none; padding: 0; font-size: inherit; color: var(--ink-2); overflow-wrap: normal; }
+.doc figure.diagram { border: 1px solid var(--line-1); border-radius: 10px; background: var(--crust); overflow: hidden; }
+.doc .diagram-scroll { overflow-x: auto; padding: 0.75rem; }
+.doc .diagram-scroll a { display: none; text-decoration: none; }
+[data-theme="mocha"] .doc .diagram-scroll a[data-flavour="mocha"],
+[data-theme="frappe"] .doc .diagram-scroll a[data-flavour="frappe"],
+[data-theme="latte"] .doc .diagram-scroll a[data-flavour="latte"] { display: block; }
+.doc .diagram-scroll img { display: block; height: auto; margin: 0 auto; }
+.doc .diagram details { border-top: 1px solid var(--line-1); }
+.doc .diagram summary { font-size: 12px; color: var(--ink-4); padding: 0.4rem 0.85rem; cursor: pointer; }
+.doc .diagram pre { margin: 0; padding: 0.85rem; overflow-x: auto; font-size: 13px; line-height: 1.6; border-top: 1px solid var(--line-1); }
+.doc .diagram code { background: none; padding: 0; font-size: inherit; color: var(--ink-2); overflow-wrap: normal; }
 .doc .table-wrap { overflow-x: auto; border: 1px solid var(--line-1); border-radius: 10px; }
 .doc table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.5; }
 .doc th { text-align: left; color: var(--ink-1); font-weight: 600; background: var(--ground); }

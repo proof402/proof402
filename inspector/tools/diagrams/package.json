@@ -1,0 +1,11 @@
+{
+  "name": "proof402-diagrams",
+  "private": true,
+  "description": "Renders the docs' Mermaid blocks to static SVG (see render.ts). Not part of the site build.",
+  "type": "module",
+  "scripts": { "render": "bun render.ts" },
+  "devDependencies": {
+    "mermaid": "12.4.1",
+    "playwright-core": "1.65.2"
+  }
+}

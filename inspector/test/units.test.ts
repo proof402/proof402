@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { encodeAbiParameters, keccak256 } from "viem";
 import { DOCS, resolveLink, slugify } from "../src/docs/registry";
 import { Lexer, type Tokens } from "marked";
+import { FLAVOURS, diagramId, diagramSrc } from "../src/docs/diagram";
+import { DIAGRAMS } from "../src/docs/diagrams.gen";
 import { erc7930 as erc7930Name, labelId, splitAgentName } from "../src/ensv2";
 import { deadlineLabel, explorerTx, fmt6, sumUnits, usdc } from "../src/format";
 import { fromLegacyHash, parse, pathFor } from "../src/routes";
@@ -128,6 +130,24 @@ describe("docs", () => {
     expect(resolveLink("verify.md#2-with-foundrys-cast", "docs/api.md", "site")).toBe("/docs/verify#2-with-foundrys-cast");
     expect(resolveLink("../contracts/src/Proof402Escrow.sol", "docs/api.md", "site")).toBe("https://github.com/proof402/proof402/blob/main/contracts/src/Proof402Escrow.sol");
     expect(slugify("2. With Foundry's `cast`")).toBe("2-with-foundrys-cast");
+  });
+});
+
+describe("docs diagrams", () => {
+  const blocks = DOCS.flatMap((d) =>
+    Lexer.lex(readFileSync(`${root}${d.path}`, "utf8"), { gfm: true })
+      .filter((t) => t.type === "code" && (t as Tokens.Code).lang === "mermaid")
+      .map((t) => ({ path: d.path, id: diagramId((t as Tokens.Code).text) })),
+  );
+  test("every Mermaid block is drawn, for every flavour (else: cd inspector/tools/diagrams && bun render.ts)", () => {
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks) {
+      expect({ ...b, drawn: b.id in DIAGRAMS }).toEqual({ ...b, drawn: true });
+      for (const f of FLAVOURS) expect(existsSync(`${root}inspector/public${diagramSrc(b.id, f)}`)).toBe(true);
+    }
+  });
+  test("no drawn diagram is left over from an old version of a block", () => {
+    expect(Object.keys(DIAGRAMS).sort()).toEqual([...new Set(blocks.map((b) => b.id))].sort());
   });
 });
 

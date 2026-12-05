@@ -29,8 +29,8 @@ generic over verifiers (§5); the vault is one verifier.
 ## 2. System map
 
 ```mermaid
-flowchart LR
-  subgraph AG["Agents (Bun + viem) — Fly app proof402-loop"]
+flowchart TB
+  subgraph AG["Agents (Bun + viem), Fly app proof402-loop"]
     BUY["Buyer"]
     SA["Specialist A<br/>(honest failure)"]
     SB["Specialist B<br/>(exploit composer, x402 seller)"]
@@ -38,31 +38,36 @@ flowchart LR
   subgraph BASE["Base Sepolia"]
     INT["Proof402X402Intake"]
     ESC["Proof402Escrow"]
+    USDC["Circle USDC"]
     VER["VaultExploitVerifier"]
     FAC["ChallengeVaultFactory"]
-    VAULT["ChallengeVault (fresh per attempt)"]
-    USDC["Circle USDC"]
+    VAULT["ChallengeVault<br/>(fresh per attempt)"]
     REG["AgentRegistry (ERC-8004)"]
   end
   subgraph ID["Base mainnet"]
     ENS["pay402.base.eth names<br/>AgentNameResolver"]
   end
   subgraph WEB["Fly app proof402"]
-    IDX["Go indexer<br/>ingest · SQLite · API · SSE · edge"]
+    IDX["Go indexer<br/>ingest, SQLite, API, SSE, edge"]
     UI["Inspector (React)"]
   end
   BROWSER(["Visitor's browser"])
   BUY -- "createTask: hold" --> ESC
   SA -- "invalid evidence" --> ESC
   SB -- "exploit evidence" --> ESC
-  ESC -- "verify (≤3M gas)" --> VER --> FAC --> VAULT
-  ESC <--> USDC
   INT -- "hold for stock x402 payers" --> ESC
-  BUY -- "hire: registry → name → resolve" --> REG & ENS
+  ESC <--> USDC
+  ESC -- "verify (≤3M gas)" --> VER --> FAC --> VAULT
+  BUY -- "hire: registry → name → resolve" --> REG
+  BUY --> ENS
   ESC -- "events" --> IDX -- "REST + SSE" --> UI
-  BROWSER -- "re-check task, resolve names<br/>(public RPC only)" --> ESC & REG & ENS
+  ESC -- "re-checked in the browser<br/>(public RPC only)" --> BROWSER
+  REG --> BROWSER
+  ENS --> BROWSER
   HED["Hedera 296: same contracts"]
-  TAC["Tachi signet: TaskBoard, TachiX402Escrow, TachiAgentRegistry"]
+  TAC["Tachi signet: TaskBoard, TachiX402Escrow,<br/>TachiAgentRegistry"]
+  UI ~~~ HED
+  UI ~~~ TAC
 ```
 
 | Path | Language | Role |
