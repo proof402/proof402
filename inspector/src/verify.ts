@@ -183,9 +183,10 @@ export async function verifyTask(
       !!verifier && lc(task.verifier) === lc(verifier),
       `This task is judged by ${shortAddr(task.verifier)}, not Proof402's verifier ${shortAddr(verifier ?? "none")}: its proofs were never checked by Proof402.`,
     );
+    // The task's copy of the verifier is checksummed; the file's may be lower case.
     return current
-      ? `Escrow ${shortAddr(escrow)} and verifier ${shortAddr(verifier!)}, as in deployments/basesepolia.json`
-      : `Escrow ${shortAddr(escrow)}, listed in deployments/basesepolia.json as the escrow before ${shortAddr(d.escrow ?? "")}, and verifier ${shortAddr(verifier!)}`;
+      ? `Escrow ${shortAddr(escrow)} and verifier ${shortAddr(task.verifier)}, as in deployments/basesepolia.json`
+      : `Escrow ${shortAddr(escrow)}, listed in deployments/basesepolia.json as the escrow before ${shortAddr(d.escrow ?? "")}, and verifier ${shortAddr(task.verifier)}`;
   });
 
   await run("token", async () => {
