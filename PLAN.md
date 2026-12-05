@@ -254,3 +254,61 @@ HEIST (gas)   0x3E2DF86Daf10821B0D6ce9135f29A7275Fa360B3
 - [x] CI runs every suite, with coverage and the regression job, on each push
 - [x] All public links checked from a clean browser once the repository is public
 - [x] Security review of the contracts, services and configuration; fixes merged, open items listed in `docs/security-review.md`
+
+## 10. Handoff — resuming this build
+
+**Nothing in the repository is half-finished.** `main` is clean and pushed, and every
+suite in §6 passes. If you are picking this up cold: read [`README.md`](README.md) for
+what the system is and its live links, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+for why it is shaped this way, then this file.
+
+### Verify it in five minutes
+
+```bash
+scripts/test-all.sh                              # every suite whose tool is installed
+curl -fsS https://proof402.isworking.dev/health  # live index: head, cursor, staleness
+cd inspector && bun run dev                      # the site on 127.0.0.1:5173
+```
+
+### Navigate with the knowledge graph, not grep
+
+The repo is large across five languages. A graphify graph of the code and documents lives
+in `graphify-out/` (generated, untracked — never edit it by hand; rebuilds back it up by
+date). Use it before searching:
+
+```bash
+graphify query "how does capture pay the recorded seller"   # semantic search
+graphify explain "Proof402Escrow"                           # a node and its neighbours
+graphify path "Proof402Escrow" "TachiTaskBoard"             # how two things relate
+graphify update .                                           # after code edits (no API cost)
+graphify update . --force                                   # if the node count shrank
+```
+
+The graph is above 5,000 nodes, so `graph.html` is the aggregated community view; run with
+`--obsidian` when node-level detail matters. `graphify-out/GRAPH_REPORT.md` names the
+communities if you want a map before a query. If `graphify-out/needs_update` exists, a
+document change is waiting on semantic re-extraction: run `/graphify --update` before
+trusting the graph's prose nodes (code edits are picked up by `graphify update` alone).
+
+### Rules that keep the five facts true
+
+- A change that weakens a row of §2 — including by loosening an ownership or authorization
+  check to make something pass — does not ship.
+- Tachi ledger behaviour is subtle: read §7 before touching `agents/src/tachi/`, and never
+  edit `runtime/tachi-*.json` by hand. Nonces are durable; a failed broadcast still spends
+  one.
+- Deploys are followed by a live check of the deployed thing, never by the deploy's exit
+  code alone.
+
+### Outside the repository
+
+- The ETHGlobal submission (the event form, and any demo video) lives outside git. This
+  repository's release state is the evidence to submit; `README.md` carries the live links
+  and the onchain receipts are under `receipts/`.
+- No demo video is referenced in the repository. If the submission includes one, record it
+  against the live links and add the URL to `README.md`.
+- Credentials are in gitignored `.env` files. If the repository changes hands, rotate the
+  deployer, buyer and seller keys rather than passing them on.
+- The security review's open items are deliberate and listed in
+  [`docs/security-review.md`](docs/security-review.md) (8, 19, and the residue of 1);
+  nothing else is known to be open.
