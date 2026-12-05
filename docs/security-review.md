@@ -4,9 +4,11 @@ A review of everything in this repository: the contracts deployed on Base Sepoli
 indexer (REST API, site, MCP server, heist endpoint), the agent loop and its x402 seller,
 the `proof402-verify` package, CI, and the hosting configuration. It was done in two passes;
 the second went deeper into the contracts, the seller and the hosting. A third pass (#6)
-re-read the repository and its full history, pull request refs included, and found 15.
-Each finding names the fix that landed, with its commit, and the alternatives that were
-weighed. Two findings remain open by design (8, and the residue of 1 in the replaced escrow).
+re-read the repository and its full history, pull request refs included, and found 15. A
+fourth pass, against the deployed service, its live answers and the local tools, found
+16–20. Each finding names the fix that landed, with its commit, and the alternatives that
+were weighed. Two findings remain open by design (8, and the residue of 1 in the replaced
+escrow), and two are open as recommendations for the hosting and the repository (19, 20).
 
 ## Method
 
@@ -15,10 +17,12 @@ weighed. Two findings remain open by design (8, and the residue of 1 in the repl
 - `forge lint` over the contracts. Each warning was read at its site; the ones that matter are
   findings or informational items below, and the rest are listed under "Lint".
 - Foundry tests written for the findings (93 in all, including the invariant suite), Go tests
-  for the indexer fixes (46), and live attacks against the deployed service before and after
+  for the indexer fixes (49), and live attacks against the deployed service before and after
   each fix.
+- `semgrep` over the Go, TypeScript and Solidity sources; its results were false positives or
+  are covered below.
 - Secrets: `gitleaks` over the full history, then every 64-hex string in a tracked file
-  (1,508 of them) treated as a private key and its address compared with every address in
+  (1,508 of them; 2,297 in the fourth pass) treated as a private key and its address compared with every address in
   the repository. No string controls a project address; the 6 gitleaks hits on `main` are a
   token address, a public Tachi asset id and code that names environment variables.
 - Dependencies: `govulncheck` (indexer), `bun audit` (every package), and a production
@@ -47,6 +51,11 @@ weighed. Two findings remain open by design (8, and the residue of 1 in the repl
 | 13 | indexer dependencies | GO-2026-6278 (gorilla/websocket), GO-2026-6974 (OpenTelemetry) | Low | Fixed, `b3ddab7` |
 | 14 | `agents/` dependencies | 58 advisories in transitive packages | Info | Not reachable in production |
 | 15 | `hedera-setup` | Other web pages could overwrite the Hedera credentials in `.env` | Low | Fixed, `1c01d7f` |
+| 16 | indexer, site, `proof402-verify` | A task judged by any verifier got this deployment's verifier version and passed every check | Medium | Fixed, `a8fba39`; the CLI from 0.1.1, `688d894` |
+| 17 | `ens/` setup page | Code from a CDN ran beside the name owner's wallet; the server listened on every interface | Medium | Fixed, `42beb2e` |
+| 18 | indexer, `/v1/heist` | The heist attacked any task id, including one with a verifier that passes everything | Low | Fixed, `a8fba39`, `bdc0a60` |
+| 19 | hosting | The seller is reachable from other apps in the same Fly organization | Low | Open: recommendation |
+| 20 | repository | `main` allows force pushes and requires no checks or reviews | Low | Open: recommendation |
 
 ### 1. Anyone could use up a task's proof attempts
 
@@ -279,11 +288,105 @@ from another origin, or from `null`, is refused before its body is read.
 server never answers, which stops other sites. But a rebound page is same-origin to the
 browser and needs no preflight, while it still carries its own `Origin`.
 
+### 16. Any verifier got Proof402's name
+
+The escrow accepts whatever verifier a task's buyer names. Anyone could open a task on the
+project's escrow naming a contract that passes every proof, submit a proof, and capture.
+Proof402 then vouched for that task:
+- its receipt named this deployment's verifier version (`vault-exploit-v1`), signed by the
+  indexer's answer key;
+- `GET /v1/tasks/{chain}/{id}/check`, the site's "Check against the chain" and
+  `proof402-verify` passed every check, because each compared the task with the chain and
+  never asked whose verifier the chain named.
+
+So "captured, signed, 8 of 8 checks" could describe work nobody checked.
+
+**Fix.**
+- Receipts state the verifier version only when the task names this deployment's verifier;
+  otherwise `verifier_version` is `unrecognized: not this deployment's verifier`.
+- `/check` adds a check that the stored verifier is this deployment's (8 checks now).
+- The site and the CLI compare the task's verifier with `verifier.address` in
+  `deployments/basesepolia.json`, in the same first check as the escrow address; a task
+  under another verifier fails it, with a message saying Proof402 never checked its proofs.
+- `/health` and task summaries name the verifier, and the task page flags a foreign one.
+- `docs/verify.md` adds the step for a manual check with `cast`.
+
+`proof402-verify` 0.1.0 lacks the check; 0.1.1 has it. Verified live: task 1004 still gets
+`vault-exploit-v1` and passes all 8 checks; in the tests, a task naming another verifier gets
+the `unrecognized` version and fails the first check.
+
+**Alternative.** An allow-list of verifiers in the escrow would stop such tasks being
+opened, but the escrow is deployed and immutable, and a buyer choosing its own verifier is
+part of the design (see Informational).
+
+### 17. A CDN beside the name owner's wallet
+
+`ens/index.html` is the local page the owner of `pay402.base.eth` uses to create the agent
+subnames and delegate record writing. It imported viem from `esm.sh` with no integrity
+check, then had the owner's wallet sign transactions it built. Whoever controlled that CDN
+response could change the calldata or the recipient of the gas top-up, and the wallet prompt
+would show only an opaque transaction to a familiar contract. `ens/serve.ts` also listened on
+every interface, so anyone on the same network could load (and race) the page.
+
+**Fix.**
+- viem is pinned in `ens/package.json` and `ens/bun.lock`, bundled by `serve.ts` at start,
+  and served as `/viem.js`; nothing loads from a CDN.
+- The page is served with a CSP: scripts from its own origin and its one inline script by
+  hash, connections only to Base's public RPC, no framing, no forms. The inline `onclick`
+  handlers became listeners so the CSP needs no `unsafe-inline`.
+- The server binds `127.0.0.1` only.
+
+Verified in Chrome: the page loads with no CSP violations or script errors.
+
+**Alternative.** Subresource Integrity on the esm.sh URL would pin one response, but esm.sh
+builds on demand and its output can change between builds, which would break the page
+without warning.
+
+### 18. The heist attacked any task
+
+`POST /v1/heist` took any task id and submitted the fixed invalid proof from the project's
+attacker wallet. Against a task whose buyer named a pass-everything verifier, that proof
+would be accepted: the public demo would report a forged proof passing, from the project's
+own key. Against a task that could no longer take proofs (settled, expired, missing), the
+transaction was still broadcast with its fixed 4.5M gas limit and reverted at the wallet's
+cost.
+
+**Fix.** Before sending, the server reads the task from the escrow and refuses with `400`
+and `verdict: "refused"` unless it is Open, before its deadline, and judged by this
+deployment's verifier. The site aims only at such tasks, on the current escrow, choosing the
+one with the most time left. Verified live: a settled task and an expired one are refused
+with no transaction; task 1001 still takes the forged proof and rejects it onchain.
+
+**Alternative.** A fixed heist target in the server's configuration would be simpler but
+needs a redeploy whenever the agent loop opens a new target task.
+
+### 19. The seller on the private network
+
+The agent loop's seller listens on `[::]:8402` in the `proof402-loop` app, which has no
+public IP. Fly's private network spans the organization, and the organization also holds two
+unrelated apps. Code in either could call the seller directly, skipping the indexer's
+per-visitor budget, and use the seller's global daily allowance of live purchases. The
+public demo would then show recorded purchases for the rest of the day. No funds are at
+risk: purchases spend the loop's own testnet USDC within the same global cap.
+
+**Recommendation.** Move the two Proof402 apps to an organization of their own, or have the
+indexer send a shared secret header that the seller requires.
+
+### 20. Branch protection
+
+`main` requires signed commits (administrators included) and cannot be deleted, but force
+pushes are allowed and no status check or review is required. A stolen token with push
+access could rewrite history or land a change with failing CI.
+
+**Recommendation.** Turn off force pushes and require the CI workflow's jobs to pass before
+merging. Reviews matter less for a project with one maintainer.
+
 ## Informational
 
 - **The seller trusts the verifier the buyer names.**
   - A buyer opening a task directly may name any verifier, including one that never passes,
-    so a seller checks the verifier before working.
+    so a seller checks the verifier before working. The reverse case, a verifier that
+    always passes, is finding 16.
   - The x402 intake fixes the verifier in its immutables, and the seller re-reads every term
     from the chain before it starts.
 - **A hostile verifier can make an attempt revert instead of fail.** The escrow calls the
@@ -332,6 +435,23 @@ browser and needs no preflight, while it still carries its own `Origin`.
     included.
   - Base images pinned by digest in `deploy/*Dockerfile`, with Dependabot proposing updates
     to the digests and the CI action SHAs.
+- **Go advisories not reachable.** `govulncheck` lists 10 advisories in `golang.org/x/net`
+  v0.58 and `golang.org/x/crypto` v0.55, none called from the indexer. Updating both modules
+  would clear the list.
+- **Dependabot coverage.** It updates Docker digests and CI actions only; Go modules and the
+  Bun lockfiles are not tracked, and its security updates are off.
+- **`hedera-setup` dependencies.** `bun audit` lists one high advisory, in `ws`, which the
+  local setup page does not use.
+- **Stream slots.** The live event stream allows 400 connections in all and 6 per client. A
+  holder of an IPv6 /48 can open enough addresses to fill them; the site still loads, without
+  live updates.
+- **IPv6 transition ranges.** The private-network guard for registration-file fetches does
+  not refuse NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`) or Teredo (`2001::/32`) addresses,
+  which can map to IPv4 hosts.
+- **The heist guard's per-client table** grows for the life of the process and is never
+  pruned across days. It holds a few bytes per client and resets on every deploy.
+- **Haskell build output in history.** An old commit holds `dist-newstyle/` build output; it
+  contains no secrets.
 
 ## Lint
 
@@ -371,7 +491,8 @@ browser and needs no preflight, while it still carries its own `Origin`.
   - Every SQL statement is parameterized.
   - Bodies are bounded, and POST is allowed only where a POST exists.
   - The heist endpoint has cooldowns, hourly and daily caps and a gas floor; its evidence is
-    fixed and known to be invalid.
+    fixed and known to be invalid, and it attacks only open tasks judged by this
+    deployment's verifier.
   - The CCIP-Read client follows only https gateways from the contract it called.
   - The site's CSP allows scripts from its own origin and hashed inline scripts only, and
     requires Trusted Types.
