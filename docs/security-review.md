@@ -203,7 +203,7 @@ failed check.
 
 **Fix.** Both now pass through the same filter. A test serves a task whose state is an escape
 sequence and asserts that nothing below 0x20 (except newline) or in the C1 range reaches
-the output. The package was not yet published, so no released version is affected.
+the output. The fix shipped before the first release, so every published version (0.1.0 on) has it.
 
 ### 10. CSP report logging
 
