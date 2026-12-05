@@ -9,6 +9,9 @@
  *
  * Flow per purchase (all EVM txs on Tachi, gas paid in sats):
  *   discover   buyer scans the Tachi ERC-8004 registry for capability "btc-risk-signal"
+ *   identity   a name the registration file claims must check out before any payment: the
+ *              registry wallet must be the Tachi account the name lists (ENSIP-28, signed
+ *              consent); otherwise the buyer refuses to pay. No name claimed → the account.
  *   402        GET <endpoint> → 402 { accepts: [exact · tachi-signet · tUSD · payTo = escrow] }
  *   pay        buyer signs TransferWithAuthorization; nonce = keccak(escrow, provider, evaluator, expiry, salt)
  *   deliver    seller funds the job with the authorization, commits keccak(body), returns 200 + body
@@ -47,7 +50,7 @@ import {
   tachiMnemonic,
 } from "./common";
 import { canonical, computeRiskSignal, tipHeight, type RiskSignal } from "./risk-signal";
-import { TACHI_CHAIN_ID } from "./registry";
+import { TACHI_CHAIN_ID, checkTachiBinding, type TachiBinding } from "./registry";
 
 const DEP_PATH = join(REPO_ROOT, "deployments", "x402-tachi.json");
 const REG_PATH = join(REPO_ROOT, "deployments", "registry-tachi.json");
@@ -342,6 +345,17 @@ async function main() {
   const seller = found[0];
   console.log(`   discovered ${seller.name} (Tachi agent #${seller.agentId}, wallet ${seller.wallet}) → ${seller.endpoint}`);
 
+  // Before any payment: a name the seller claims must bind to the same wallet as the registry.
+  let identity: TachiBinding | { account: string } = { account: `eip155:${TACHI_CHAIN_ID}:${seller.wallet}` };
+  if (seller.name.endsWith(".eth")) {
+    const binding = await checkTachiBinding(seller.wallet, seller.name);
+    if (!binding.ok) throw new Error(`refusing to pay: ${binding.reason}`);
+    identity = binding;
+    console.log(`   ✓ seller ${seller.wallet} = Tachi registry agent #${binding.agentId} = ${seller.name} (ENSIP-28 on Tachi, consent verified)`);
+  } else {
+    console.log(`   seller claims no ENS name: identity is the account ${identity.account}`);
+  }
+
   // run the seller in-process so the demo does not depend on the public deployment
   const local = (r: Request) => handleTachiX402(r, seller.endpoint, { allowFault: true });
   const B = specialistB();
@@ -363,6 +377,7 @@ async function main() {
     network: { name: "tachi", chain_id: "0x54434849", explorer: "https://signet.tachibtcscan.com" },
     x402: { scheme: "exact", network: NETWORK, asset: dep.token, escrow: dep.escrow, price: PRICE.toString(), deployTxs: dep.txs },
     seller: seller,
+    identity,
     runs: runs.map((r) => ({ injectedFault: r.fault, outcome: r.ok ? "completed — provider paid" : "rejected — buyer refunded", jobId: r.jobId, signal: r.signal, steps: r.steps, balances: r.balances })),
     generated_at: new Date().toISOString(),
   };
