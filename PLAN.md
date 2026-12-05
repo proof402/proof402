@@ -76,7 +76,7 @@ records who made each call.
 | Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
 | Signed answers, MCP | every API answer signed with secp256k1 and ML-DSA-65; the MCP tools return the same bytes as the routes | `indexer/parity_test.go`, `/.well-known/proof402-keys.json` |
 | Native hashing | C11 keccak-256 and policy hash, equal to go-ethereum on 511 vectors; sanitizers and libFuzzer | `native/`, `indexer/native_test.go` |
-| Assurance | 93 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 46 Go and 51 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
+| Assurance | 93 Foundry tests incl. invariant fuzzing; 7 Lean theorems; 13 Haskell golden tests; 49 Go and 54 Bun tests; every suite in CI | `docs/ARCHITECTURE.md` §12, `.github/workflows/` |
 
 ## 5. Open questions
 

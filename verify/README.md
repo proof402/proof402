@@ -15,7 +15,7 @@ npx proof402-verify 116
 Proof402 task 116 on Base Sepolia: Captured, as reported by https://proof402.isworking.dev
 ✓ Task answer signed by key 573c59d6e932d562: secp256k1 valid, ML-DSA-65 valid
 ✓ Proofs answer signed by key 573c59d6e932d562: secp256k1 valid, ML-DSA-65 valid
-✓ Escrow address matches the one published in the public repo
+✓ Escrow and verifier match the ones published in the public repo
 ✓ Settlement token is Circle's testnet USDC
 ✓ Terms stored on chain match the terms shown
 ✓ Terms hash recomputed on this machine matches
@@ -30,7 +30,9 @@ Proof402 task 116 on Base Sepolia: Captured, as reported by https://proof402.isw
 
 ## What it checks
 
-1. The escrow address is the one published in the repository's `deployments/basesepolia.json`.
+1. The escrow and the task's verifier are the ones published in the repository's
+   `deployments/basesepolia.json`. The escrow accepts any verifier its buyer names, so a task
+   judged by another contract fails here even when everything else matches.
 2. The escrow settles in Circle's testnet USDC.
 3. The terms stored on chain equal the terms the API reports.
 4. `keccak256(abi.encode(policy))`, recomputed locally, equals the stored hash.
@@ -53,7 +55,7 @@ The chain checks are the code behind the site's **Check against the chain** butt
 ```
 --api <url>     Proof402 API to read the claim from (default https://proof402.isworking.dev)
 --rpc <url>     Base Sepolia JSON-RPC endpoint; repeat for fallbacks (default: public endpoints)
---anchor <url>  where the escrow address is published (default: the repo's deployments file)
+--anchor <url>  where the escrow and verifier addresses are published (default: the repo's deployments file)
 --json          print one JSON object
 ```
 

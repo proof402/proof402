@@ -111,7 +111,7 @@ func main() {
 	}
 	var heist *HeistServer
 	if keyHex != "" {
-		h, err := NewHeistServer(client, escAddr, *chain, *explorer, keyHex)
+		h, err := NewHeistServer(client, escAddr, verAddr, *chain, *explorer, keyHex)
 		if err != nil {
 			log.Printf("[heist] disabled: %v", err)
 		} else {
@@ -127,6 +127,7 @@ func main() {
 		EscrowHex:       escAddr.Hex(),
 		PreviousEscrows: previous.hexes(),
 		VerifierVersion: verVersion,
+		VerifierHex:     verAddr.Hex(),
 		Explorer:        *explorer,
 		Heist:           heist,
 		StaticDir:       *static,

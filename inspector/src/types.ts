@@ -97,6 +97,8 @@ export interface Health {
   cursor_block: number;
   blocks_behind: number;
   stale: boolean;
+  /** This deployment's verifier. The escrow accepts any verifier a buyer names. */
+  verifier?: string;
   verifier_version: string;
 }
 

@@ -15,7 +15,7 @@ check, and its answers' signatures are verified too.
 Options:
   --api <url>       Proof402 API to read the claim from (default ${DEFAULT_API})
   --rpc <url>       Base Sepolia JSON-RPC endpoint; repeat for fallbacks (default: public endpoints)
-  --anchor <url>    where the escrow address is published (default: the repo's deployments file)
+  --anchor <url>    where the escrow and verifier addresses are published (default: the repo's deployments file)
   --json            print one JSON object instead of text
   -h, --help        show this help
   -v, --version     show the version`;

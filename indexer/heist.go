@@ -53,6 +53,7 @@ const heistAbiJSON = `[{"type":"function","name":"balanceOf","stateMutability":"
 type HeistServer struct {
 	Client       *ethclient.Client
 	Escrow       common.Address
+	Verifier     common.Address // only tasks this verifier judges are attacked
 	ChainID      int64
 	Explorer     string
 	Attacker     *ecdsa.PrivateKey
@@ -78,7 +79,7 @@ type HeistResult struct {
 	Note          string `json:"note"`
 }
 
-func NewHeistServer(client *ethclient.Client, escrow common.Address, chainID int64, explorer, attackerKeyHex string) (*HeistServer, error) {
+func NewHeistServer(client *ethclient.Client, escrow, verifier common.Address, chainID int64, explorer, attackerKeyHex string) (*HeistServer, error) {
 	if attackerKeyHex == "" {
 		return nil, fmt.Errorf("no attacker key configured (set PROOF402_INDEXER_ATTACKER_KEY)")
 	}
@@ -89,6 +90,7 @@ func NewHeistServer(client *ethclient.Client, escrow common.Address, chainID int
 	return &HeistServer{
 		Client:       client,
 		Escrow:       escrow,
+		Verifier:     verifier,
 		ChainID:      chainID,
 		Explorer:     explorer,
 		Attacker:     key,
@@ -155,6 +157,16 @@ func (h *HeistServer) handleHeist(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
 	res := HeistResult{OK: false, TaskID: req.TaskID, ChainID: h.ChainID, Verdict: "error", Attacker: h.AttackerAddr.Hex()}
+	if problem, err := h.targetProblem(ctx, req.TaskID); err != nil {
+		res.Reason = fmt.Sprintf("read task: %v", err)
+		writeJSON(w, 502, res)
+		return
+	} else if problem != "" {
+		res.Verdict = "refused"
+		res.Reason = problem
+		writeJSON(w, 400, res)
+		return
+	}
 
 	before, err := h.escrowTokenBalance(ctx)
 	if err != nil {
@@ -247,6 +259,42 @@ func (h *HeistServer) handleHeist(w http.ResponseWriter, r *http.Request) {
 // heistEvidenceTopic is keccak256("EvidenceSubmitted(uint256,bytes32,uint256,bool)")
 // with taskId and evidenceHash indexed — computed at init so the constant can't
 // drift from the ABI.
+// targetProblem says why task id must not be attacked, or "" if it may. Anyone can open a
+// task on the escrow, naming any verifier: one that passes everything would turn this
+// demo into a "forged proof accepted" from the project's key, so only open tasks this
+// deployment's verifier judges are attacked. The task is read first because the
+// submission has a fixed gas limit: a task that cannot take a proof would still be
+// broadcast, and fail at the attacker key's cost.
+func (h *HeistServer) targetProblem(ctx context.Context, id uint64) (string, error) {
+	esc, err := escbind.NewProof402EscrowCaller(h.Escrow, h.Client)
+	if err != nil {
+		return "", err
+	}
+	t, err := esc.Tasks(&bind.CallOpts{Context: ctx}, new(big.Int).SetUint64(id))
+	if err != nil {
+		return "", err
+	}
+	head, err := h.Client.HeaderByNumber(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	return heistTargetProblem(id, t.State, t.Policy.Verifier, h.Verifier, t.Policy.Deadline, head.Time), nil
+}
+
+func heistTargetProblem(id uint64, state uint8, verifier, want common.Address, deadline, now uint64) string {
+	switch {
+	case state == 0:
+		return fmt.Sprintf("task #%d does not exist on this escrow", id)
+	case state != 1:
+		return fmt.Sprintf("task #%d is already settled (%s); pick an open task", id, chainStates[state])
+	case verifier != want:
+		return fmt.Sprintf("task #%d is judged by %s, not this deployment's verifier %s; only those tasks are attacked", id, verifier.Hex(), want.Hex())
+	case now > deadline:
+		return fmt.Sprintf("task #%d is past its deadline and no longer takes proofs", id)
+	}
+	return ""
+}
+
 var heistEvidenceTopic = func() string {
 	parsed, err := abi.JSON(strings.NewReader(`[{"type":"event","name":"EvidenceSubmitted","inputs":[{"type":"uint256","indexed":true},{"type":"bytes32","indexed":true},{"type":"uint256"},{"type":"bool"}]}]`))
 	if err != nil {

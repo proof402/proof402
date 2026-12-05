@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { verifyAnswer, type KeysDoc } from "../../inspector/src/signature";
+import { verifyTask, type CheckStatus } from "../../inspector/src/verify";
 import { fetchTask } from "../src/api";
 import { main, parseArgs } from "../src/cli";
 
@@ -73,6 +74,7 @@ beforeAll(() => {
     fetch(req) {
       const path = new URL(req.url).pathname;
       if (path === "/.well-known/proof402-keys.json") return Response.json(keys);
+      if (path === "/deployments.json") return new Response(readFileSync(join(import.meta.dir, "../../deployments/basesepolia.json")));
       const pick = path === TASK_URI ? "task" : path === ATTEMPTS_URI ? "attempts" : null;
       if (!pick) return new Response("not found", { status: 404 });
       let body = raw(`${pick}.json`);
@@ -139,6 +141,38 @@ describe("fetching a task", () => {
   test("a missing task is a usage error, exit 2", async () => {
     mode = "honest";
     expect(await main(["999999", "--api", api])).toBe(2);
+  });
+});
+
+// The anchor check runs before any chain read, so it is tested here against the repo's own
+// deployments file, with the RPC pointed at a closed port.
+describe("the published contracts", () => {
+  const anchor = async (change: (t: Record<string, unknown>) => void) => {
+    const task = JSON.parse(text("task.json"));
+    change(task);
+    const seen = new Map<string, { status: CheckStatus; detail?: string }>();
+    await verifyTask(task, [], (id, status, detail) => void seen.set(id, { status, detail }), {
+      rpcUrls: ["http://127.0.0.1:1"],
+      deploymentsUrl: `${api}/deployments.json`,
+    });
+    return seen.get("anchor")!;
+  };
+
+  test("a task on a published escrow, judged by Proof402's verifier, passes", async () => {
+    const r = await anchor(() => {});
+    expect(r.status).toBe("ok");
+  });
+
+  test("a task judged by any other verifier fails, though the escrow is Proof402's", async () => {
+    // The escrow accepts whatever verifier the buyer names, including one that passes everything.
+    const r = await anchor((t) => void (t.verifier = "0x00000000000000000000000000000000000a11ce"));
+    expect(r.status).toBe("fail");
+    expect(r.detail).toContain("never checked by Proof402");
+  });
+
+  test("an escrow the repo does not publish fails", async () => {
+    const r = await anchor((t) => void (t.escrow = "0x00000000000000000000000000000000000b0b00"));
+    expect(r.status).toBe("fail");
   });
 });
 

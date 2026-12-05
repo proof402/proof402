@@ -3,7 +3,7 @@ import type { Attempt, Task } from "../types";
 import type { Check, CheckStatus } from "../verify";
 
 const LABELS: Pick<Check, "id" | "label">[] = [
-  { id: "anchor", label: "Escrow address matches the one published in the public repo" },
+  { id: "anchor", label: "Escrow and verifier match the ones published in the public repo" },
   { id: "token", label: "Settlement token is Circle's testnet USDC" },
   { id: "terms", label: "Terms stored on chain match the terms shown" },
   { id: "hash", label: "Terms hash recomputed in your browser matches" },

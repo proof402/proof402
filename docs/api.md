@@ -66,12 +66,15 @@ Ingestion status.
   "latest_block": 67375454, "cursor_block": 67375452, "cursor_hash": "0x…",
   "blocks_behind": 2, "stale": false,
   "last_poll_age_ms": 1830, "cursor_age_ms": 1830,
+  "verifier": "0x984Cf504165c1BE7C734A4bec527736bf0102084",
   "verifier_version": "vault-exploit-v1"
 }
 ```
 
 `stale` is true when the indexer has fallen behind or stopped polling; treat its data as
-possibly old.
+possibly old. `verifier` is this deployment's verifier. The escrow accepts any verifier its
+buyer names, including one that passes every proof, so a task's own `verifier` field says
+whether Proof402 judged it.
 
 ## `GET /v1/tasks`
 
@@ -129,7 +132,9 @@ One Task. `404` if unknown.
 ## `GET /v1/tasks/{chainId}/{taskId}/receipt`
 
 A portable evidence receipt (`proof402.receipt/1`) for the task. Every field comes from
-chain data; amounts carry a `_human` twin.
+chain data; amounts carry a `_human` twin. `verifier_version` names this deployment's
+verifier only when the task's terms name it; otherwise it is
+`unrecognized: not this deployment's verifier`.
 
 ```json
 {
@@ -155,14 +160,15 @@ Reads the escrow and the settlement transaction from the chain, through the serv
 connection, and compares them with the index:
 
 ```json
-{ "task_id": 2, "chain_id": 84532, "escrow": "0x…", "passed": 7, "failed": 0, "all_passed": true,
+{ "task_id": 2, "chain_id": 84532, "escrow": "0x…", "passed": 8, "failed": 0, "all_passed": true,
   "checks": [{ "name": "terms hash recomputed from the terms", "result": "pass", "detail": "keccak256(abi.encode(policy)) = 0x…, stored 0x…" }, …],
   "note": "…" }
 ```
 
-The seven checks: the settlement token is Circle's USDC; the terms hash recomputed from the
+The eight checks: the settlement token is Circle's USDC; the terms hash recomputed from the
 terms equals the stored hash; the index has that hash; the index's terms equal the chain's;
-the state matches; the proof count matches; the settlement transaction's USDC transfers paid
+the task's verifier is this deployment's (every other check passes for a task whose own
+verifier accepts anything); the state matches; the proof count matches; the settlement transaction's USDC transfers paid
 the seller named in the terms (on capture) or the buyer (otherwise). `result` is `pass`,
 `fail` or `skipped`. `502` when the chain cannot be read. For a check that relies on nothing
 of Proof402's, see [`verify.md`](verify.md).
@@ -220,7 +226,9 @@ you were away, the first event has `changed: true`. Limits: 6 streams per IP, 40
 Submits known-invalid evidence to the Open heist target from a gas-only demo wallet, to
 show that the escrow refuses it.
 
-Request: `{"taskId": 7}` (required; the site uses the loop's 24-hour Open task).
+Request: `{"taskId": 7}` (required; the site uses the loop's 24-hour Open task). The task
+must be Open, before its deadline, and judged by this deployment's verifier; otherwise the
+answer is `400` with `verdict: "refused"` and nothing is sent.
 
 Response:
 

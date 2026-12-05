@@ -65,11 +65,15 @@ export function TaskDetail({
   chainId,
   task,
   explorer,
+  verifier,
 }: {
   chainId: number;
   task: Task;
   explorer: string;
+  /** This deployment's verifier, from /health. */
+  verifier?: string;
 }) {
+  const foreignVerifier = !!verifier && task.verifier.toLowerCase() !== verifier.toLowerCase();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
   const [receipt, setReceipt] = useState<ReceiptV1 | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -146,7 +150,12 @@ export function TaskDetail({
             <Row k="Terms hash"><HashValue value={task.policy_hash} display={shortHash(task.policy_hash, 18)} /></Row>
             <Row k="Buyer"><AgentWithEns address={task.buyer} /></Row>
             <Row k="Seller"><AgentWithEns address={task.seller} /></Row>
-            <Row k="Verifier"><span className="font-mono text-xs text-zinc-300">{task.verifier}</span></Row>
+            <Row k="Verifier">
+              <span className="font-mono text-xs text-zinc-300">{task.verifier}</span>
+              {foreignVerifier && (
+                <p className="mt-1 text-xs text-amber-300">Not Proof402's verifier. The buyer named this contract, so Proof402 never checked this task's proofs.</p>
+              )}
+            </Row>
             <Row k="Target"><span className="font-mono text-xs text-zinc-300">{task.target}</span></Row>
             <Row k="Rule checked"><HashValue value={task.invariant_id} display={shortHash(task.invariant_id, 18)} /></Row>
             <Row k="Amount held"><span className="font-medium text-zinc-100">{fmt6(task.max_amount)}</span></Row>

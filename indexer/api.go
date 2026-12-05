@@ -18,6 +18,7 @@ type APIServer struct {
 	EscrowHex       string
 	PreviousEscrows []string // earlier escrows on this chain, still indexed: their tasks stay readable
 	VerifierVersion string
+	VerifierHex     string // this deployment's verifier; tasks naming another are not vouched for
 	Explorer        string
 	Heist           *HeistServer
 	Guard           *HeistGuard // nil = unguarded (local dev)
@@ -175,8 +176,23 @@ func (a *APIServer) healthPayload() map[string]any {
 		"stale":            stale,
 		"last_poll_age_ms": pollAgeMS,
 		"cursor_age_ms":    cursorAgeMS,
+		"verifier":         a.VerifierHex,
 		"verifier_version": a.VerifierVersion,
 	}
+}
+
+// unrecognizedVerifier is the receipt's verifier_version for a task that names a verifier
+// other than this deployment's.
+const unrecognizedVerifier = "unrecognized: not this deployment's verifier"
+
+// verifierVersionOf names what judged t's proofs. The escrow accepts any verifier its
+// buyer names, including one that passes everything, so this deployment's version is
+// stated only for tasks that name this deployment's verifier.
+func (a *APIServer) verifierVersionOf(t *Task) string {
+	if a.VerifierHex != "" && strings.EqualFold(t.Verifier, a.VerifierHex) {
+		return a.VerifierVersion
+	}
+	return unrecognizedVerifier
 }
 
 // handleTasks lists tasks. With no filter it returns every task in id order (the site's
@@ -314,7 +330,7 @@ func (a *APIServer) handleTaskSubroutes(w http.ResponseWriter, r *http.Request) 
 			writeErr(w, 500, err.Error())
 			return
 		}
-		rc, err := BuildReceipt(task, attempts, a.VerifierVersion, a.Explorer)
+		rc, err := BuildReceipt(task, attempts, a.verifierVersionOf(task), a.Explorer)
 		if err != nil {
 			writeErr(w, 500, err.Error())
 			return

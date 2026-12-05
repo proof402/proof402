@@ -7,7 +7,9 @@
  * from our indexer) with what the chain itself says.
  *
  * Checks, in order:
- *   1. The escrow address is the one published in the repo's deployments file.
+ *   1. The escrow and the task's verifier are the ones published in the repo's
+ *      deployments file. The escrow accepts any verifier its buyer names, so without
+ *      this a task judged by a contract that passes everything would pass every check.
  *   2. Its settlement token is Circle's testnet USDC.
  *   3. The task's stored terms equal the terms shown.
  *   4. The terms hash, recomputed here as keccak256(abi.encode(policy)), equals the
@@ -105,7 +107,7 @@ const ESCROW_ABI = [
 ] as const;
 
 export const VERIFY_CHECKS: Pick<Check, "id" | "label">[] = [
-  { id: "anchor", label: "Escrow address matches the one published in the public repo" },
+  { id: "anchor", label: "Escrow and verifier match the ones published in the public repo" },
   { id: "token", label: "Settlement token is Circle's testnet USDC" },
   { id: "terms", label: "Terms stored on chain match the terms shown" },
   { id: "hash", label: "Terms hash recomputed in your browser matches" },
@@ -121,7 +123,7 @@ const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 export interface VerifyOptions {
   /** Base Sepolia JSON-RPC endpoints, tried in order (default: two public ones). */
   rpcUrls?: string[];
-  /** Where the escrow address is published (default: the repo's deployments file). */
+  /** Where the escrow and verifier addresses are published (default: the repo's deployments file). */
   deploymentsUrl?: string;
 }
 
@@ -166,12 +168,24 @@ export async function verifyTask(
       return { skip: "Couldn't reach GitHub." };
     }
     if (!res.ok) return { skip: `The public repo isn't reachable (HTTP ${res.status}).` };
-    const d = (await res.json()) as { escrow?: string; previousEscrows?: { address?: string; replacedAt?: string }[] };
-    if (lc(d.escrow) === lc(escrow)) return `${shortAddr(escrow)}, as in deployments/basesepolia.json`;
+    const d = (await res.json()) as {
+      escrow?: string;
+      verifier?: { address?: string };
+      previousEscrows?: { address?: string; replacedAt?: string; verifier?: string }[];
+    };
+    const current = lc(d.escrow) === lc(escrow);
     // A replaced escrow stays listed, so its tasks remain checkable.
     const prev = (d.previousEscrows ?? []).find((p) => lc(p.address) === lc(escrow));
-    must(!!prev, `This page reads ${shortAddr(escrow)}, the repo publishes ${shortAddr(d.escrow ?? "none")}.`);
-    return `${shortAddr(escrow)}, listed in deployments/basesepolia.json as the escrow before ${shortAddr(d.escrow ?? "")}`;
+    must(current || !!prev, `This page reads ${shortAddr(escrow)}, the repo publishes ${shortAddr(d.escrow ?? "none")}.`);
+    // The terms check below proves the verifier shown is the one stored on chain.
+    const verifier = (!current && prev?.verifier) || d.verifier?.address;
+    must(
+      !!verifier && lc(task.verifier) === lc(verifier),
+      `This task is judged by ${shortAddr(task.verifier)}, not Proof402's verifier ${shortAddr(verifier ?? "none")}: its proofs were never checked by Proof402.`,
+    );
+    return current
+      ? `Escrow ${shortAddr(escrow)} and verifier ${shortAddr(verifier!)}, as in deployments/basesepolia.json`
+      : `Escrow ${shortAddr(escrow)}, listed in deployments/basesepolia.json as the escrow before ${shortAddr(d.escrow ?? "")}, and verifier ${shortAddr(verifier!)}`;
   });
 
   await run("token", async () => {

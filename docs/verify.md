@@ -14,11 +14,11 @@ repository lists it under `previousEscrows`, and every check below works the sam
 
 Open any task on the site (`https://proof402.isworking.dev/tasks/1004`) and press
 **Check against the chain**. Your browser reads the task from Base Sepolia's public RPC
-and runs eight checks: the escrow address against this repository, the settlement token,
-the terms, the terms hash recomputed locally, state and proof count, the opening event,
-every proof's verdict, and the settlement event plus the token's own `Transfer`. The
-summary says how many reads it made; none go to Proof402's server. The code is
-`inspector/src/verify.ts`.
+and runs eight checks: the escrow and the task's verifier against this repository, the
+settlement token, the terms, the terms hash recomputed locally, state and proof count, the
+opening event, every proof's verdict, and the settlement event plus the token's own
+`Transfer`. The summary says how many reads it made; none go to Proof402's server. The code
+is `inspector/src/verify.ts`.
 
 ## 2. From the command line
 
@@ -62,6 +62,12 @@ cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 1004 --rpc-url $R
 # 2                      state: 0 None, 1 Open, 2 Captured, 3 Reclaimed, 4 Voided
 # 1                      attempts
 ```
+
+**Did Proof402's verifier judge it?** The fifth field of the terms is the verifier. It must
+be `0x984Cf504165c1BE7C734A4bec527736bf0102084`, the `verifier.address` in
+[`deployments/basesepolia.json`](../deployments/basesepolia.json). The escrow accepts any
+verifier its buyer names, including a contract that passes every proof, so a capture under
+another verifier proves nothing about the work.
 
 **Does the hash really commit to those terms?** Recompute it:
 

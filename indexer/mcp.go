@@ -572,7 +572,7 @@ func usdcAmounts(t *Task) map[string]string {
 
 func taskSummary(t *Task) map[string]any {
 	s := map[string]any{
-		"task_id": t.TaskID, "state": t.State, "buyer": t.Buyer, "seller": t.Seller,
+		"task_id": t.TaskID, "state": t.State, "buyer": t.Buyer, "seller": t.Seller, "verifier": t.Verifier,
 		"max_amount": t.MaxAmount, "max_amount_usdc": usdc(t.MaxAmount),
 		"deadline": t.Deadline, "attempts": t.Attempts, "created_tx": t.CreatedTx,
 	}
@@ -681,6 +681,11 @@ func (a *APIServer) checkOnchain(ctx context.Context, t *Task) (map[string]any, 
 		detail = strings.Join(diffs, "; ")
 	}
 	add("index terms match the chain", len(diffs) == 0, detail)
+	if a.VerifierHex != "" {
+		// Every other check passes for a task whose own verifier accepts anything.
+		add("verifier is this deployment's ("+a.VerifierVersion+")", strings.EqualFold(p.Verifier.Hex(), a.VerifierHex),
+			"policy.verifier "+p.Verifier.Hex()+", this deployment's "+a.VerifierHex)
+	}
 	add("state matches", chainStates[onchain.State] == t.State, fmt.Sprintf("chain %s, index %s", chainStates[onchain.State], t.State))
 	add("proof count matches", int64(onchain.AttemptCount) == t.Attempts, fmt.Sprintf("chain %d, index %d", onchain.AttemptCount, t.Attempts))
 

@@ -20,6 +20,9 @@ const (
 	buyerAddr  = "0x1090551dc7c65d06E2119d2d20993D2fd0934324"
 	sellerB    = "0x1254205b25B8fa17546Ed70aDD7b7e1e9a7cd008"
 	sellerA    = "0xd06d3C60fb0A60b9526F53409482d1fC9b53D5ba"
+	// testVerifier judges tasks 1–3; task 4 names another verifier, as anyone may.
+	testVerifier    = "0x984Cf504165c1BE7C734A4bec527736bf0102084"
+	foreignVerifier = "0x00000000000000000000000000000000000A11CE"
 )
 
 // testSeed is a fixed signing seed for tests only (never deployed).
@@ -42,18 +45,19 @@ func seededStore(t testing.TB) *Store {
 		terminal, payout, fee any
 		refunded              any
 		attempts              []bool
+		verifier              string
 	}{
-		{1, sellerA, "Reclaimed", "0xt1", nil, nil, "100000", []bool{false}},
-		{2, sellerB, "Captured", "0xt2", "99000", "1000", nil, []bool{false, true}},
-		{3, sellerB, "Open", nil, nil, nil, nil, nil},
-		{4, sellerA, "Voided", "0xt4", nil, nil, "100000", nil},
+		{1, sellerA, "Reclaimed", "0xt1", nil, nil, "100000", []bool{false}, testVerifier},
+		{2, sellerB, "Captured", "0xt2", "99000", "1000", nil, []bool{false, true}, testVerifier},
+		{3, sellerB, "Open", nil, nil, nil, nil, nil, testVerifier},
+		{4, sellerA, "Voided", "0xt4", nil, nil, "100000", nil, foreignVerifier},
 	}
 	tx, _ := s.db.Begin()
 	for _, r := range rows {
 		if _, err := tx.Exec(`INSERT INTO tasks(chain_id, escrow, task_id, policy_hash, buyer, seller, verifier, target,
 			invariant_id, max_amount, deadline, version, created_tx, created_block, state, terminal_tx, payout, fee, refunded)
-			VALUES(?,?,?,'0xp',?,?,'0xv','0xt','0xi','100000',1800000000,1,'0xc',?,?,?,?,?,?)`,
-			testChain, testEscrow, r.id, buyerAddr, r.seller, 100+r.id, r.state, r.terminal, r.payout, r.fee, r.refunded); err != nil {
+			VALUES(?,?,?,'0xp',?,?,?,'0xt','0xi','100000',1800000000,1,'0xc',?,?,?,?,?,?)`,
+			testChain, testEscrow, r.id, buyerAddr, r.seller, r.verifier, 100+r.id, r.state, r.terminal, r.payout, r.fee, r.refunded); err != nil {
 			t.Fatal(err)
 		}
 		for i, passed := range r.attempts {
@@ -81,7 +85,7 @@ func testAPI(t testing.TB, mut ...func(*APIServer)) (*APIServer, http.Handler) {
 		t.Fatal(err)
 	}
 	a := &APIServer{Store: seededStore(t), Ingestor: &Ingestor{}, ChainID: testChain, EscrowHex: testEscrow,
-		VerifierVersion: "vault-exploit-v1", Explorer: "https://sepolia.basescan.org", Signer: sg}
+		VerifierVersion: "vault-exploit-v1", VerifierHex: testVerifier, Explorer: "https://sepolia.basescan.org", Signer: sg}
 	for _, m := range mut {
 		m(a)
 	}

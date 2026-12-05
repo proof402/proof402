@@ -196,7 +196,7 @@ export function App() {
             ) : tab === "sim" ? (
               <SimPanel />
             ) : tab === "heist" ? (
-              <HeistPanel tasks={tasks} chainId={chainId} />
+              <HeistPanel tasks={tasks} chainId={chainId} verifier={health?.verifier} />
             ) : tab === "x402" ? (
               <X402Panel />
             ) : tab === "agents" ? (
@@ -208,7 +208,7 @@ export function App() {
                 <a href="/tasks" className="inline-block rounded-lg px-3 py-1.5 text-[13px] text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-900">
                   All tasks
                 </a>
-                <TaskDetail chainId={chainId} task={openTask} explorer={explorer} />
+                <TaskDetail chainId={chainId} task={openTask} explorer={explorer} verifier={health?.verifier} />
               </div>
             ) : (
               <div className="space-y-5">
@@ -225,7 +225,7 @@ export function App() {
                 {compare && pair.length === 2 ? (
                   <div className="grid gap-4 xl:grid-cols-2">
                     {pair.map((t) => (
-                      <TaskDetail key={t.task_id} chainId={chainId} task={t} explorer={explorer} />
+                      <TaskDetail key={t.task_id} chainId={chainId} task={t} explorer={explorer} verifier={health?.verifier} />
                     ))}
                   </div>
                 ) : tasks === null ? (
