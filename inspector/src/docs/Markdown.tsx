@@ -75,12 +75,16 @@ function block(t: Token, ctx: Ctx): ReactNode {
     }
     case "list": {
       const l = t as Tokens.List;
-      const items = l.items.map((it, i) => (
-        <li key={i}>
-          {it.task && <input type="checkbox" checked={!!it.checked} readOnly className="mr-2 translate-y-px accent-cyan-400" aria-label={it.checked ? "done" : "not done"} />}
-          {it.loose ? blocks(it.tokens, ctx) : it.tokens.map((x, j) => <Fragment key={j}>{x.type === "text" ? inline((x as Tokens.Text).tokens ?? [x], ctx) : block(x, ctx)}</Fragment>)}
-        </li>
-      ));
+      const items = l.items.map((it, i) => {
+        // marked puts a task item's box in its tokens; the box is drawn here instead.
+        const body = it.tokens.filter((x) => x.type !== "checkbox");
+        return (
+          <li key={i}>
+            {it.task && <input type="checkbox" checked={!!it.checked} readOnly className="mr-2 translate-y-px accent-cyan-400" aria-label={it.checked ? "done" : "not done"} />}
+            {it.loose ? blocks(body, ctx) : body.map((x, j) => <Fragment key={j}>{x.type === "text" ? inline((x as Tokens.Text).tokens ?? [x], ctx) : block(x, ctx)}</Fragment>)}
+          </li>
+        );
+      });
       return l.ordered ? <ol start={typeof l.start === "number" ? l.start : undefined}>{items}</ol> : <ul className={l.items.some((i) => i.task) ? "tasks" : undefined}>{items}</ul>;
     }
     case "blockquote":

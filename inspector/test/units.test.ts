@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { encodeAbiParameters, keccak256 } from "viem";
 import { DOCS, resolveLink, slugify } from "../src/docs/registry";
+import { Lexer, type Tokens } from "marked";
 import { erc7930 as erc7930Name, labelId, splitAgentName } from "../src/ensv2";
 import { deadlineLabel, explorerTx, fmt6, sumUnits, usdc } from "../src/format";
 import { fromLegacyHash, parse, pathFor } from "../src/routes";
@@ -127,5 +128,13 @@ describe("docs", () => {
     expect(resolveLink("verify.md#2-with-foundrys-cast", "docs/api.md", "site")).toBe("/docs/verify#2-with-foundrys-cast");
     expect(resolveLink("../contracts/src/Proof402Escrow.sol", "docs/api.md", "site")).toBe("https://github.com/proof402/proof402/blob/main/contracts/src/Proof402Escrow.sol");
     expect(slugify("2. With Foundry's `cast`")).toBe("2-with-foundrys-cast");
+  });
+});
+
+describe("docs task lists", () => {
+  test("marked's task box token is what the renderer drops", () => {
+    const item = (Lexer.lex("- [x] done\n")[0] as Tokens.List).items[0];
+    expect(item.task).toBe(true);
+    expect(item.tokens.map((t) => t.type)).toEqual(["checkbox", "text"]);
   });
 });
