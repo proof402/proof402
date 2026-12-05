@@ -42,8 +42,9 @@ The script:
 
 The settlement agent (account
 [`0x1fc4e03a…`](https://hashscan.io/testnet/account/0x1fc4e03ab1e959eb6b243656366e80cc2502899d))
-runs the verifier sandbox and judges the evidence. It publishes its books to a public HCS
-topic, every fee earned and every HBAR spent, with consensus timestamps:
+deployed the escrow and the verifier (the verifier contract judges the evidence) and
+collects the 1% fee as treasury. It publishes its books to a public HCS topic, every fee
+earned and every HBAR spent, with consensus timestamps:
 <https://hashscan.io/testnet/topic/0.0.11723106>.
 
 ## Your own verifier

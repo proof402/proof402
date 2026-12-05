@@ -102,7 +102,7 @@ one else: the escrow reads the payee from the stored policy, never from the call
 
 Each receipt (`receipts/*.json`, or `GET /v1/tasks/{chain}/{id}/receipt`) names the
 transactions it was built from: `outcome.tx` and `evidence.attempts[].tx`. Open them on
-the explorer in `network.explorer`, or check them with section 2. A receipt is a pointer
+the explorer in `network.explorer`, or check them with section 3. A receipt is a pointer
 to evidence, not evidence by itself.
 
 ## Other chains

@@ -9,8 +9,8 @@ How the public deployment is built, configured and run. Two Fly.io apps in regio
 | Config | [`fly.toml`](../fly.toml), image [`deploy/Dockerfile`](../deploy/Dockerfile) |
 | Runs | the Go indexer with `-static` (the built inspector) and `-sim` (simulator output) |
 | Port | 8080 behind Fly's proxy; health check `GET /health` every 30 s |
-| Storage | volume `proof402_data` at `/data` (`indexer.db`). On first boot the entrypoint copies a bundled snapshot (`deploy/seed/indexer.db`) so ingestion resumes at its cursor instead of re-reading from the deployment block |
-| Secrets | `PROOF402_INDEXER_ATTACKER_KEY`: the heist wallet, gas only |
+| Storage | volume `proof402_data` at `/data` (`indexer.db`). On first boot the entrypoint copies a bundled snapshot (`deploy/seed/indexer.db`) so ingestion resumes at its cursor instead of re-reading from the deployment block. The snapshot is gitignored: from a fresh clone, copy any earlier `indexer.db` there, or the image build stops at its `COPY` |
+| Secrets | `PROOF402_INDEXER_ATTACKER_KEY`: the heist wallet, gas only; `PROOF402_SIGNING_SEED`: the answer-signing keys |
 | Flags | Base Sepolia deployment, `-guard` with a daily cap of 200 and a 0.0001 ETH gas floor, `-x402-upstream http://proof402-loop.internal:8402` |
 
 ```bash
@@ -27,7 +27,7 @@ Static files are compressed at start-up (about 3–4 s); `/health` answers immed
 |---|---|
 | Config | [`deploy/fly.loop.toml`](../deploy/fly.loop.toml), image [`deploy/loop.Dockerfile`](../deploy/loop.Dockerfile) |
 | Runs | `bun run src/loop.ts`: one cycle every `PROOF402_LOOP_INTERVAL_S` (1200 s) |
-| Network | no public port; the x402 sellers listen on `[::]:8402` on Fly's private network, reached only through the public app's proxy |
+| Network | no public port; the x402 sellers listen on `[::]:8402` on Fly's private network, which the public app proxies to. That network spans the Fly organization, so other apps in it can reach the sellers too ([security review, 19](security-review.md#19-the-seller-on-the-private-network)) |
 | Secrets | `PROOF402_{BUYER,SPECIALIST_A,SPECIALIST_B}_{ADDRESS,PRIVATE_KEY}`, `PROOF402_TACHI_B_KEY` |
 
 ```bash

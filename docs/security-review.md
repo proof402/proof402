@@ -8,7 +8,7 @@ re-read the repository and its full history, pull request refs included, and fou
 fourth pass, against the deployed service, its live answers and the local tools, found
 16–20. Each finding names the fix that landed, with its commit, and the alternatives that
 were weighed. Two findings remain open by design (8, and the residue of 1 in the replaced
-escrow), and two are open as recommendations for the hosting and the repository (19, 20).
+escrow), and one is open as a recommendation for the hosting (19).
 
 ## Method
 
@@ -55,7 +55,7 @@ escrow), and two are open as recommendations for the hosting and the repository 
 | 17 | `ens/` setup page | Code from a CDN ran beside the name owner's wallet; the server listened on every interface | Medium | Fixed, `42beb2e` |
 | 18 | indexer, `/v1/heist` | The heist attacked any task id, including one with a verifier that passes everything | Low | Fixed, `a8fba39`, `bdc0a60` |
 | 19 | hosting | The seller is reachable from other apps in the same Fly organization | Low | Open: recommendation |
-| 20 | repository | `main` allows force pushes and requires no checks or reviews | Low | Open: recommendation |
+| 20 | repository | `main` allowed force pushes and required no checks | Low | Fixed in the repository's rulesets |
 
 ### 1. Anyone could use up a task's proof attempts
 
@@ -198,7 +198,7 @@ so the page shows a recorded purchase.
 
 `VaultExploitVerifier.verify` is public, so anyone can dry-run a proof. Each call moves
 `sandboxFunding` (5 CCOIN) from the verifier into a fresh sandbox, and a failing proof leaves
-it there. The verifier holds about 999,635 CCOIN, about 200,000 calls' worth, and the
+it there. The verifier holds over 999,000 CCOIN, about 200,000 calls' worth, and the
 deployer can mint more at any time.
 
 **Alternatives for a future verifier.**
@@ -374,12 +374,19 @@ indexer send a shared secret header that the seller requires.
 
 ### 20. Branch protection
 
-`main` requires signed commits (administrators included) and cannot be deleted, but force
-pushes are allowed and no status check or review is required. A stolen token with push
-access could rewrite history or land a change with failing CI.
+`main` required signed commits (administrators included) and could not be deleted, but force
+pushes were allowed and no status check was required. A stolen token with push access
+could rewrite history or land a change with failing CI.
 
-**Recommendation.** Turn off force pushes and require the CI workflow's jobs to pass before
-merging. Reviews matter less for a project with one maintainer.
+**Fix.** Two repository rulesets on the default branch:
+- force pushes are refused for everyone;
+- the ten CI jobs must pass. Repository administrators may bypass this rule, so the
+  maintainers can still push fixes to `main` directly; pull requests, Dependabot's included,
+  and pushes from anyone else must pass CI first.
+
+**Alternative.** Requiring CI with no bypass would also stop a stolen administrator token,
+but every change, however small, would then need a pull request and a full CI run.
+Required reviews add little for a team this small.
 
 ## Informational
 
@@ -394,8 +401,9 @@ merging. Reviews matter less for a project with one maintainer.
   makes the copy cost the escrow's remaining gas, and the call reverts. Nothing moves and
   the buyer chose that verifier, so the only effect is on that buyer's own task.
 - **Long proof lists.** Each address may submit 1,000 proofs per task, so many addresses
-  together can make one task's proof list long. Each failing proof costs its sender about
-  54,000 gas.
+  together can make one task's proof list long. The cheapest failing proof (evidence that
+  does not decode) costs its sender about 54,000 gas; one that runs the sandbox, about
+  470,000.
   - `GET /v1/tasks/{chain}/{id}/attempts` returns the list in full.
   - `attemptCount` saturates at 65,535, past which the site's proof-count check would
     disagree with the indexer.

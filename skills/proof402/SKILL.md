@@ -142,7 +142,10 @@ cast call $E "tasks(uint256)($POLICY,bytes32,uint8,uint16)" 76 --rpc-url $R
 
 Check, in order:
 
-1. The escrow address matches `deployments/basesepolia.json` in the repository.
+1. The escrow address and the task's `verifier` match `escrow` and `verifier.address` in
+   `deployments/basesepolia.json` in the repository. The escrow accepts any verifier its
+   buyer names, so a task under another verifier was never checked by Proof402, whatever
+   the other checks say.
 2. `token()` is Circle's USDC.
 3. `keccak256(abi.encode(policy))` equals the stored `policyHash`
    (recipe: https://proof402.isworking.dev/docs/verify.md).

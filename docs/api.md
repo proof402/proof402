@@ -78,7 +78,8 @@ whether Proof402 judged it.
 
 ## `GET /v1/tasks`
 
-All tasks on this escrow, oldest first: `{"tasks": [Task, …], "count": n}`.
+All indexed tasks, on the current escrow and the earlier ones (`previous_escrows` in
+`/health`), oldest first: `{"tasks": [Task, …], "count": n}`.
 
 With any of these query parameters the answer is a filtered list of summaries, newest first,
 `{"tasks": [Summary, …], "returned": n, "matching": m}`:
@@ -221,6 +222,10 @@ the client's last event. Clients re-fetch `/v1/tasks` only on `changed`. A heart
 keeps idle connections open. On reconnect, send `Last-Event-ID`; if a change happened while
 you were away, the first event has `changed: true`. Limits: 6 streams per IP, 400 in total.
 
+## `GET /v1/heist`
+
+The heist's state: `{"armed", "attacker", "cooldownSec", "dailyLeft", "escrowBalance"}`.
+
 ## `POST /v1/heist`
 
 Submits known-invalid evidence to the Open heist target from a gas-only demo wallet, to
@@ -279,6 +284,7 @@ go run ./indexer -rpc <url> -escrow <addr> -verifier <addr> -chain <id> [flags]
 | Flag | Default | Meaning |
 |---|---|---|
 | `-from` | `0` | deployment block (ingestion starts here) |
+| `-previous-escrow` | | an earlier escrow and its deployment block, `0x…@block`; repeatable, so its tasks stay indexed |
 | `-chunk` | `200` | max blocks per `eth_getLogs` |
 | `-poll` | `2s` | poll interval |
 | `-db` | `runtime/indexer.db` | SQLite path |

@@ -142,10 +142,12 @@ names on Sepolia. The agent's registration file says which network its name live
   CCIP-Read implemented in Go, so an agent without a browser gets checked names
   (`?capability=exploit-audit` finds who sells what).
 - **Records per name:**
-  - ENSIP-25 `agent-registration[<registry>][<id>]`, for the Base and the Tachi registry.
+  - ENSIP-25 `agent-registration[<registry>][<id>]`, for the Base registry, and for the Tachi
+    registry on `buyer` and `b` (A has no Tachi entry).
   - ENSIP-26 `agent-context` and `agent-endpoint[web]`.
-  - ENSIP-28 owned accounts on Base Sepolia, Hedera and Tachi. Each comes with an EIP-712
-    consent signed by that account's own key (`bun run ens:verify` checks them all).
+  - ENSIP-28 owned accounts on Base Sepolia, plus Hedera and Tachi for `buyer` and `b`. Each
+    comes with an EIP-712 consent signed by that account's own key (`bun run ens:verify`
+    checks them all).
   - ENSIP-31 `payment-preference` (USDC on Base Sepolia).
 - **Our own resolver.** The stock Basenames resolver stores text only, with no ENSIP-24 `data()`,
   so the names point at `AgentNameResolver`
@@ -190,7 +192,7 @@ contracts' code differs. ENS resolver on Base mainnet: `AgentNameResolver` above
 | Lean 4 proofs | `cd lean && lake build` | single terminal transition, reclaim only after deadline, invalid attempts keep the task Open, solvency |
 | Policy-hash parity | `cd agents && bun run golden` · `cd policy && cabal run proof402-policy -- check` | Solidity = TypeScript = Haskell on golden vectors and live tasks |
 | Indexer | `cd indexer && go test -race ./...` | reorg rollback, CSP and Trusted Types, per-IP limits, live-push backpressure, caching, heist guard |
-| Anyone, any task | the site's "Check against the chain", `npx proof402-verify <id>`, or [`docs/verify.md`](docs/verify.md) | terms, hash, proofs and the token transfer, read from the chain without this project's server |
+| Anyone, any task | the site's "Check against the chain", `npx proof402-verify <id>`, or [`docs/verify.md`](docs/verify.md) | escrow and verifier, terms, hash, proofs and the token transfer, read from the chain without this project's server |
 | Live identity | `bun run ens:verify` · `bun run tachi:registry check` | ENSIP-28 consents; registry ⇄ ENS ⇄ seller binding |
 
 ## Architecture
@@ -262,7 +264,8 @@ For agents: an installable skill and an MCP server with one tool per API route, 
 
 ```bash
 npx skills add proof402/proof402                                       # any harness
-/plugin install proof402 --marketplace proof402/proof402               # Claude Code: skill + MCP
+/plugin marketplace add proof402/proof402                              # Claude Code: skill + MCP,
+/plugin install proof402@proof402                                      #   in two steps
 claude mcp add --transport http proof402 https://proof402.isworking.dev/mcp   # MCP only
 ```
 
@@ -299,7 +302,8 @@ Models can read <https://proof402.isworking.dev/llms.txt>.
   seller, evaluator and expiry. The heist endpoint has per-visitor cooldowns, hourly and daily
   caps, and stops below a gas floor.
 - **Trusted services.** Public RPC endpoints (Base Sepolia, Ethereum, Tachi signet, Hedera
-  Hashio), ENS's CCIP gateway for the Base names, and Fly.io for hosting. The indexer has no
+  Hashio), the CCIP-Read gateways that serve the Base names (ENS's batch gateway and
+  Coinbase's Basenames gateway), and Fly.io for hosting. The indexer has no
   settlement authority: a wrong index could mislead the site but cannot move money, and every
   receipt links to the transactions it was built from.
 - **Known limitations.** See below; the security review is in [`docs/security-review.md`](docs/security-review.md).
@@ -318,7 +322,7 @@ Proof402 earns only when a proof moves money.
 5. **Full hold per task.** Each task escrows its maximum up front; no streaming or partial release.
 6. **Trusted setup.** We deploy the verifier and challenge; permissionless verifier onboarding is future work.
 7. **Evaluator on Tachi.** In the signet x402 flow the buyer is its own evaluator (ERC-8183 allows it). It decides by recomputation, but a separate evaluator key would be stronger.
-8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through ENS's CCIP gateway rather than being registered on L1.
+8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through CCIP-Read (Coinbase's Basenames gateway) rather than being registered on L1.
 9. **Mostly testnets.** The live service, the agents and every verifier run on Base Sepolia, Hedera testnet and Bitcoin signet. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token. On Base mainnet the escrow alone is deployed, settling in Circle USDC; no verifier, intake or agent uses it yet, and it has had this project's review, not an external audit.
 10. **Proof attempts are capped per submitter.** Anyone may submit a proof (relayers included), and each address gets 1,000 per task, so no one else's failures count against the seller. The escrow this one replaced (tasks 1 to 134) counted every submitter against one shared cap; its open tasks keep that weakness until their deadlines return the holds ([security review](docs/security-review.md#1-anyone-could-use-up-a-tasks-proof-attempts)).
 

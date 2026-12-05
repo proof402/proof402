@@ -149,7 +149,7 @@ The gas floor check before the call exists because of a real failure: a caught r
 makes the transaction cheap, so `eth_estimateGas` found a gas limit at which the verifier
 always ran out of gas and the transaction still "succeeded". The escrow now refuses to
 adjudicate with less than the cap, so estimation reflects the real requirement
-(decision 18).
+(decision 17).
 
 ### 4.4 Fees and solvency
 
@@ -287,10 +287,11 @@ Registration files are served at `/agents/{buyer,a,b}.json` and list both regist
 
 `buyer`, `a` and `b` `.pay402.base.eth` are Basenames on Base mainnet. They carry:
 
-- ENSIP-25 `agent-registration[<ERC-7930 registry>][<agentId>]`, for both registries;
+- ENSIP-25 `agent-registration[<ERC-7930 registry>][<agentId>]`, for the Base registry and,
+  on `buyer` and `b`, the Tachi registry;
 - ENSIP-26 `agent-context` and `agent-endpoint[web]`;
-- ENSIP-28 owned accounts on Base Sepolia, Hedera and Tachi, each with an EIP-712
-  consent signed by that account's own key;
+- ENSIP-28 owned accounts on Base Sepolia, plus Hedera and Tachi for `buyer` and `b`, each
+  with an EIP-712 consent signed by that account's own key;
 - ENSIP-31 `payment-preference`.
 
 The stock Basenames resolver stores text only, so the names point at our
@@ -411,7 +412,9 @@ One wrapper (`edge.go`) fronts every route:
 ### 9.4 Heist endpoint
 
 `POST /v1/heist` submits fixed, known-invalid evidence to the Open heist target from a
-wallet that holds gas only, and reports the refusal with balances before and after. The
+wallet that holds gas only, and reports the refusal with balances before and after. It
+reads the task first and attacks only an Open task, before its deadline, judged by this
+deployment's verifier; anything else is refused before a transaction is sent. The
 guard adds a per-client cooldown, hourly and daily caps and a gas floor; when it refuses,
 the site shows a recorded run instead. The endpoint cannot move escrow funds: a capture can
 only pay the policy's seller, and the evidence is chosen to fail.
@@ -435,8 +438,9 @@ the binding rule (§7.3) holds.
 `inspector/src/verify.ts`, loaded on demand, re-checks a task using Base Sepolia's public
 RPC only. Proof402's server is not asked anything. The checks:
 
-1. the escrow address equals the one in this repository's `deployments/basesepolia.json`
-   (fetched from GitHub);
+1. the escrow address and the task's verifier equal the ones in this repository's
+   `deployments/basesepolia.json` (fetched from GitHub); the escrow accepts any verifier its
+   buyer names, so a task under another verifier fails here;
 2. the escrow's `token()` is Circle's testnet USDC;
 3. the terms stored on chain equal the terms the page shows;
 4. `keccak256(abi.encode(policy))`, recomputed in the browser, equals the stored hash and
@@ -544,7 +548,7 @@ never claim a name resolved or a transaction finalized when it did not.
 
 | Fly app | Runs | Holds |
 |---|---|---|
-| `proof402` (region `sin`) | indexer, API, edge, inspector build, simulator output; proxies `/x402` to the loop | the heist wallet key (gas only); SQLite on a volume |
+| `proof402` (region `sin`) | indexer, API, edge, inspector build, simulator output; proxies `/x402` to the loop | the heist wallet key (gas only) and the answer-signing seed; SQLite on a volume |
 | `proof402-loop` (`sin`, no public port) | the agent loop and the x402 sellers on `[::]:8402` over Fly's private network | the agent keys |
 
 The public machine holds no agent keys. Images: `deploy/Dockerfile`, `deploy/loop.Dockerfile`.

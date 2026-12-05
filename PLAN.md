@@ -52,7 +52,7 @@ records who made each call.
   | Caught | By | Fix |
   |---|---|---|
   | EIP-1167 assembly clones deployed empty contracts under Cancun | Foundry suite | plain `CREATE` per attempt (decision 15) |
-  | `eth_estimateGas` lowballed `submitEvidence`, so the sandbox never ran | end-to-end run: zero `SandboxAttempt` events | escrow refuses sub-cap adjudication gas (decision 18) |
+  | `eth_estimateGas` lowballed `submitEvidence`, so the sandbox never ran | end-to-end run: zero `SandboxAttempt` events | escrow refuses sub-cap adjudication gas (decision 17) |
   | the Basenames gateway needs ENSIP-10 `resolve()`, which v1 of our resolver lacked | resolving the names from Ethereum mainnet | `AgentNameResolver` v2 |
   | the strict CSP would have blocked the CCIP-Read name check before payment | CSP violation reports from a local run | `api.coinbase.com` in `connect-src` |
   | the site showed 0.09 USDC where the chain paid 0.099 | the in-browser verifier, on its first run | exact BigInt formatting everywhere |
@@ -72,7 +72,7 @@ records who made each call.
 | HTTP 402 on Tachi | live: `TachiX402Escrow` with an evaluator that recomputes the result | `receipts/receipt-tachi-x402.json` |
 | Agent identity | ERC-8004 on Base and Tachi; ENS names `buyer/a/b.pay402.base.eth` with ENSIP-25/26/28/31 records | `bun run ens:verify`, `bun run tachi:registry check` |
 | Always-on agents | Fly app `proof402-loop`: a full five-fact cycle on Base Sepolia every 20 minutes | the live Tasks page |
-| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (46 tests, race detector clean) |
+| Indexer + API | Go, reorg-aware, idempotent; SSE live push; hardened edge | `indexer/*_test.go` (49 tests, race detector clean) |
 | Inspector | live at https://proof402.isworking.dev; every task can be re-checked against the chain in the visitor's browser | the "Check against the chain" panel |
 | Signed answers, MCP | every API answer signed with secp256k1 and ML-DSA-65; the MCP tools return the same bytes as the routes | `indexer/parity_test.go`, `/.well-known/proof402-keys.json` |
 | Native hashing | C11 keccak-256 and policy hash, equal to go-ethereum on 511 vectors; sanitizers and libFuzzer | `native/`, `indexer/native_test.go` |
@@ -156,8 +156,9 @@ the README).
 are part of the policy hash, so a buyer commits to an exact verifier. (c) Bonded
 verifiers that lose a stake if shown wrong.
 
-*Where it stands.* (b) is already half true: `verifier` is in the policy and its version is
-recorded in every receipt. What is missing is discovery and a review process.
+*Where it stands.* (b) is already half true: `verifier` is in the policy, and receipts name
+the verifier's version only when it is the deployment's own (any other is marked
+unrecognized, and fails the chain checks). What is missing is discovery and a review process.
 
 ### 5.6 How should another agent check a task?
 
@@ -168,7 +169,7 @@ recorded in every receipt. What is missing is discovery and a review process.
 (`proof402-verify <task>`). (b) Expose them as an MCP tool. (c) Both, sharing one module.
 
 *Where it stands.* Both. (b): `check_task_onchain` on the MCP server (and
-`GET /v1/tasks/{chain}/{id}/check`) runs seven checks, reading through the server's own RPC
+`GET /v1/tasks/{chain}/{id}/check`) runs eight checks, reading through the server's own RPC
 connection. (a): `proof402-verify` (`verify/`) runs the site's eight checks against the
 chain's public RPC and also verifies the API's signatures; it bundles
 `inspector/src/verify.ts` at build time, so the browser and the command line share one

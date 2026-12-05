@@ -7,7 +7,7 @@ one. This page is the reproducible path, with the relay behaviour that differs f
 ## Deployed contracts
 
 Manifest: [`deployments/hedera.json`](../deployments/hedera.json) (escrow
-`0x3e76f612…ae99`, verifier `0x237e54fe…c2cc`, MockUSDC `0xa44d7277…d445`, plus the vault
+`0xd3288cf7…63e1`, verifier `0x87e0899e…d4ad`, MockUSDC `0x96b56af7…75af`, plus the vault
 factory, template and sandbox coin). The deployer is the ECDSA account created in the
 portal. The buyer and both specialists use the same secp256k1 keys as on Base, so the agent
 addresses are identical across chains; only the gas token differs.
@@ -70,7 +70,7 @@ which uses Circle's USDC.
 | | Base Sepolia | Hedera testnet |
 |---|---|---|
 | Finality | about 2 seconds | under a second (hashgraph consensus) |
-| Gas per task | about 0.001 ETH (about $1.56) | under a cent (HBAR) |
+| Gas per task | about 1.4M gas: creation, a failing and a passing proof (about 0.00002 testnet ETH at the 0.006 gwei of these runs) | under a cent (HBAR) |
 | Settlement token | Circle USDC | MockUSDC (see above) |
 | Contracts | the same Solidity | the same Solidity |
 | Policy hash | `chainId` 84532 | `chainId` 296 |

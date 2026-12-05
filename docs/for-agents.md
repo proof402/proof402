@@ -111,9 +111,10 @@ recorded one marked `"fallback": true`. Amounts are USDC token units (6 decimals
 | Live demonstrations | `POST /v1/heist`, `POST /x402/demo` | `attempt_heist`, `run_x402_demo` | Heist and Pay pages | |
 | Prove what the index said | `Proof402-Signature` header | `_meta` signatures | "Signed by the index" on a task | verify recipe |
 
-`check_task_onchain` runs seven checks: the settlement token is Circle's USDC; the terms
+`check_task_onchain` runs eight checks: the settlement token is Circle's USDC; the terms
 hash recomputed from the terms equals the stored hash; the index has that hash; the
-index's buyer, seller, verifier, amount and deadline equal the chain's; the state matches;
+index's buyer, seller, verifier, amount and deadline equal the chain's; the task's verifier
+is this deployment's; the state matches;
 the proof count matches; and the settlement transaction's USDC transfers paid the seller
 named in the terms (on capture) or the buyer (on refund). It reads through the server's own
 RPC connection, so it shows that the index agrees with the chain. For a check that relies

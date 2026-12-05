@@ -9,7 +9,7 @@ project's keys; steps that spend testnet funds say so.
 |---|---|---|
 | Foundry (`forge`, `anvil`, `cast`) | contracts, local chain | <https://getfoundry.sh> |
 | Bun ≥ 1.4 | agents, inspector | <https://bun.sh> |
-| Go ≥ 1.22 | indexer | <https://go.dev/dl> |
+| Go ≥ 1.27 | indexer | <https://go.dev/dl> |
 | Rust (stable) | simulator (optional) | <https://rustup.rs> |
 | GHC + cabal | policy compiler (optional) | `brew install ghc cabal-install` or ghcup |
 | Lean 4 (elan) | proofs (optional) | <https://lean-lang.org/install> |

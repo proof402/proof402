@@ -7,8 +7,8 @@ native-value transfers. The Base escrow cannot run there (its verifier alone nee
 so each flow is reshaped to keep the same guarantees within those limits.
 
 Explorer: <https://signet.tachibtcscan.com>. Addresses: [`deployments/x402-tachi.json`](../deployments/x402-tachi.json),
-[`deployments/registry-tachi.json`](../deployments/registry-tachi.json). Runs:
-[`receipts/receipt-tachi-*.json`](../receipts/).
+[`deployments/registry-tachi.json`](../deployments/registry-tachi.json), and the task
+board's in its run's receipt. Runs: [`receipts/receipt-tachi-*.json`](../receipts/).
 
 ## Run it yourself
 
