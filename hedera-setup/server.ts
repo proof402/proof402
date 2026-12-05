@@ -14,6 +14,7 @@
  *     beyond the request
  *   - .env is written atomically with mode 0600
  *   - rejects any non-Hedera RPC URL (prevents exfil to a lookalike endpoint)
+ *   - refuses saves from any other web origin (cross-site requests, DNS rebinding)
  */
 
 import { readFileSync, writeFileSync, renameSync, statSync, chmodSync } from "node:fs";
@@ -23,6 +24,10 @@ import { privateKeyToAccount } from "viem/accounts";
 const ROOT = join(import.meta.dir, "..");
 const ENV_PATH = join(ROOT, ".env");
 const PORT = 4310;
+// Binding 127.0.0.1 does not keep web pages out: any site the browser opens can POST
+// here (a text/plain body needs no CORS preflight), and so can a DNS-rebound name.
+// Browsers name the page's origin on every POST; curl sends none.
+const ORIGINS = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
 // The relay endpoint is https://testnet.hashio.io/api — the bare host now 302s
 // to a marketing page (hashgraph.com/hashio), which would make every JSON-RPC
 // call fail. Accept the bare form too (older docs use it) and normalize.
@@ -155,6 +160,10 @@ const server = Bun.serve({
     }
 
     if (url.pathname === "/api/save-hedera" && req.method === "POST") {
+      const origin = req.headers.get("origin");
+      if (origin !== null && !ORIGINS.has(origin)) {
+        return json({ ok: false, error: "Refused: only this setup page may save credentials." }, 403);
+      }
       let body: SaveBody;
       try {
         body = (await req.json()) as SaveBody;
