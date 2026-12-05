@@ -58,7 +58,7 @@ describe("arguments", () => {
   );
   test("--help and --version exit 0", () => {
     expect(parseArgs(["--help"])).toMatchObject({ exit: 0 });
-    expect(parseArgs(["-v"])).toMatchObject({ exit: 0, out: "0.1.0" });
+    expect(parseArgs(["-v"])).toMatchObject({ exit: 0, out: "0.1.1" });
   });
 });
 

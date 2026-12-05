@@ -20,7 +20,7 @@ Options:
   -h, --help        show this help
   -v, --version     show the version`;
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const CHAIN_ID = 84532;
 
 interface Args {
