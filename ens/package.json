@@ -1,0 +1,11 @@
+{
+  "name": "proof402-ens-setup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun serve.ts"
+  },
+  "dependencies": {
+    "viem": "2.58.8"
+  }
+}

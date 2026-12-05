@@ -11,7 +11,7 @@
 import {
   createPublicClient, createWalletClient, custom, http, defineChain,
   keccak256, toBytes, concat, encodeFunctionData, getAddress, hexToBigInt,
-} from "https://esm.sh/viem@2.58.8";
+} from "/viem.js";
 
 const BASE = defineChain({
   id: 8453,
@@ -265,6 +265,9 @@ window.app = {
   moveApprove, switchNew: () => pointAll(AGENT_RESOLVER), switchBack: () => pointAll(RESOLVER),
   delegate: () => setDelegation(true), revoke: () => setDelegation(false), sendGas,
 };
+// Buttons name their action; the CSP allows no inline handlers.
+for (const btn of document.querySelectorAll("button[data-action]"))
+  btn.addEventListener("click", () => window.app[btn.dataset.action]());
 delegateStatus().catch(() => {});
 moveStatus().catch(() => {});
 </script>
@@ -285,8 +288,8 @@ moveStatus().catch(() => {});
 <div class="card">
   <div id="wallet">not connected</div>
   <div style="margin-top:.6rem">
-    <button onclick="window.app.connect()">Connect wallet</button>
-    <button onclick="window.app.checkOwnership()">Re-check ownership</button>
+    <button data-action="connect">Connect wallet</button>
+    <button data-action="checkOwnership">Re-check ownership</button>
   </div>
 </div>
 <div class="card" id="ownstate">Connect your wallet to begin.</div>
@@ -296,7 +299,7 @@ moveStatus().catch(() => {});
   <div class="sub">a.pay402.base.eth → 0xd06d…d5ba (Specialist A — fails honestly)</div>
   <div class="sub">b.pay402.base.eth → 0x1254…d008 (Specialist B — earns capture)</div>
   <div style="margin-top:.8rem">
-    <button id="create" onclick="window.app.createSubnames()" disabled>Create 3 subnames (6 txs, cents each)</button>
+    <button id="create" data-action="createSubnames" disabled>Create 3 subnames (6 txs, cents each)</button>
   </div>
 </div>
 <div class="card">
@@ -309,9 +312,9 @@ moveStatus().catch(() => {});
   </div>
   <div id="delstate" class="sub">reading delegation…</div>
   <div style="margin-top:.8rem">
-    <button id="delegate" onclick="window.app.delegate()" disabled>Delegate record writing (1 tx)</button>
-    <button id="gas" onclick="window.app.sendGas()" disabled>Send 0.0003 ETH for gas</button>
-    <button id="revoke" onclick="window.app.revoke()" disabled>Revoke</button>
+    <button id="delegate" data-action="delegate" disabled>Delegate record writing (1 tx)</button>
+    <button id="gas" data-action="sendGas" disabled>Send 0.0003 ETH for gas</button>
+    <button id="revoke" data-action="revoke" disabled>Revoke</button>
   </div>
 </div>
 <div class="card">
@@ -325,9 +328,9 @@ moveStatus().catch(() => {});
   </div>
   <div id="movestate" class="sub">reading…</div>
   <div style="margin-top:.8rem">
-    <button id="mvapprove" onclick="window.app.moveApprove()" disabled>1 · Allow writer (1 tx)</button>
-    <button id="mvswitch" onclick="window.app.switchNew()" disabled>2 · Switch buyer/a/b (3 txs)</button>
-    <button id="mvback" onclick="window.app.switchBack()" disabled>Switch back</button>
+    <button id="mvapprove" data-action="moveApprove" disabled>1 · Allow writer (1 tx)</button>
+    <button id="mvswitch" data-action="switchNew" disabled>2 · Switch buyer/a/b (3 txs)</button>
+    <button id="mvback" data-action="switchBack" disabled>Switch back</button>
   </div>
 </div>
 <div class="card"><div id="log"></div></div>
