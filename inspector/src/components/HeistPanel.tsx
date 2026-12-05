@@ -30,7 +30,7 @@ type HeistResult = {
  * by design — and the chain refuses in front of them. The point the panel
  * makes is the one logs can't: the balance visibly does not move.
  */
-export function HeistPanel({ tasks, chainId, verifier }: { tasks: Task[] | null; chainId: number; verifier?: string }) {
+export function HeistPanel({ tasks, chainId, escrow, verifier }: { tasks: Task[] | null; chainId: number; escrow?: string; verifier?: string }) {
   const [status, setStatus] = useState<HeistStatus | null>(null);
   const [result, setResult] = useState<HeistResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,10 +48,15 @@ export function HeistPanel({ tasks, chainId, verifier }: { tasks: Task[] | null;
     };
   }, []);
 
-  // Only tasks Proof402's verifier judges: anyone can open one naming another verifier,
-  // and the server refuses to attack those.
-  const openTasks = (tasks ?? []).filter((t) => t.state === "Open" && (!verifier || t.verifier.toLowerCase() === verifier.toLowerCase()));
-  const target = openTasks.length ? openTasks[openTasks.length - 1] : null;
+  // The server attacks only open tasks on the current escrow, before their deadline, that
+  // Proof402's verifier judges (anyone can open one naming another verifier). Of those,
+  // the one with the most time left.
+  const same = (a: string | undefined, b?: string) => !b || a?.toLowerCase() === b.toLowerCase();
+  const now = Date.now() / 1000;
+  const openTasks = (tasks ?? []).filter(
+    (t) => t.state === "Open" && Number(t.deadline) > now + 60 && same(t.escrow, escrow) && same(t.verifier, verifier),
+  );
+  const target = openTasks.reduce<Task | null>((best, t) => (!best || Number(t.deadline) > Number(best.deadline) ? t : best), null);
 
   const steal = async () => {
     if (!target || busy) return;

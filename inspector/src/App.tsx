@@ -196,7 +196,7 @@ export function App() {
             ) : tab === "sim" ? (
               <SimPanel />
             ) : tab === "heist" ? (
-              <HeistPanel tasks={tasks} chainId={chainId} verifier={health?.verifier} />
+              <HeistPanel tasks={tasks} chainId={chainId} escrow={health?.escrow} verifier={health?.verifier} />
             ) : tab === "x402" ? (
               <X402Panel />
             ) : tab === "agents" ? (
