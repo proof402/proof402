@@ -107,7 +107,7 @@ export function X402Panel() {
             disabled={busy}
             className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:opacity-90 disabled:opacity-50"
           >
-            {busy ? "buying… (≈6 s, real transactions)" : "Buy from the agent with a stock x402 client"}
+            {busy ? "buying… (≈4 s, real transactions)" : "Buy from the agent with a stock x402 client"}
           </button>
           <button
             onClick={() => go(true)}

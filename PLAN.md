@@ -24,7 +24,7 @@ everything back, without anyone's approval.
 |---|------|-------------|
 | 1 | **Terms fixed** before any work: seller, amount, verifier, target, invariant, deadline, hashed into `policyHash` | `createTask` stores the policy and its hash; the escrow overwrites `version` and `chainId` itself |
 | 2 | **Funds held**: the buyer's maximum moves into escrow up front | `transferFrom` inside `createTask` |
-| 3 | **Invalid fails**: bad evidence moves nothing; retries stay open until the deadline | verifier runs in a fresh sandbox under a gas cap; a failed or reverting verify is neutral |
+| 3 | **Invalid fails**: bad evidence moves nothing and leaves the task open for more proofs | verifier runs in a fresh sandbox under a gas cap; a failed or reverting verify is neutral |
 | 4 | **Valid captures**: a pass pays the *recorded* seller, exactly once, minus 1% | payout reads `policy.seller`, never `msg.sender`; terminal states are sticky |
 | 5 | **Expiry reclaims**: after the deadline the full hold returns to the buyer | `reclaim` is permissionless after the deadline; no fee |
 
@@ -196,9 +196,10 @@ identity format survives that change because it is still an address.
 
 ### 5.8 What feedback goes back to Tachi?
 
-*Context.* Three ledger behaviours need workarounds (see §7): the co-sign funding
-index keyed on the original L1 outpoint, change-address ownership for `TRANSFER`, and the
-EVM clock lag. Each has a reproduction in `agents/src/tachi/`.
+*Context.* Four ledger behaviours need workarounds (see §7): the co-sign funding
+index keyed on the original L1 outpoint, change-address ownership for `TRANSFER`, the
+EVM clock lag, and the nonce a failed broadcast still consumes. Each is exercised, with its
+workaround, in `agents/src/tachi/`.
 
 *Where it stands.* Not yet reported. Each report will carry its repro and the workaround shipped here.
 
@@ -272,7 +273,7 @@ cd inspector && bun run dev                      # the site on 127.0.0.1:5173
 
 ### Navigate with the knowledge graph, not grep
 
-The repo is large across five languages. A graphify graph of the code and documents lives
+The repo is large and spans eight languages. A graphify graph of the code and documents lives
 in `graphify-out/` (generated, untracked — never edit it by hand; rebuilds back it up by
 date). Use it before searching:
 
@@ -302,13 +303,8 @@ trusting the graph's prose nodes (code edits are picked up by `graphify update` 
 
 ### Outside the repository
 
-- The ETHGlobal submission (the event form, and any demo video) lives outside git. This
-  repository's release state is the evidence to submit; `README.md` carries the live links
-  and the onchain receipts are under `receipts/`.
-- No demo video is referenced in the repository. If the submission includes one, record it
-  against the live links and add the URL to `README.md`.
 - Credentials are in gitignored `.env` files. If the repository changes hands, rotate the
   deployer, buyer and seller keys rather than passing them on.
 - The security review's open items are deliberate and listed in
-  [`docs/security-review.md`](docs/security-review.md) (8, 19, and the residue of 1);
+  [`docs/security-review.md`](docs/security-review.md) (8, 19, 21, and the residue of 1);
   nothing else is known to be open.

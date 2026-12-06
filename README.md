@@ -330,6 +330,8 @@ Proof402 earns only when a proof moves money.
 8. **Names live on Base.** The agent names are Basenames; they resolve from Ethereum mainnet through CCIP-Read (Coinbase's Basenames gateway) rather than being registered on L1.
 9. **Mostly testnets.** The live service, the agents and every verifier run on Base Sepolia, Hedera testnet and Bitcoin signet. Hedera settles in MockUSDC; Tachi tasks settle in test sats and a test token. On Base mainnet the escrow alone is deployed, settling in Circle USDC; no verifier, intake or agent uses it yet, and it has had this project's review, not an external audit.
 10. **Proof attempts are capped per submitter.** Anyone may submit a proof (relayers included), and each address gets 1,000 per task, so no one else's failures count against the seller. The escrow this one replaced (tasks 1 to 134) counted every submitter against one shared cap; its open tasks keep that weakness until their deadlines return the holds ([security review](docs/security-review.md#1-anyone-could-use-up-a-tasks-proof-attempts)).
+11. **A buyer can cancel a task it opened directly.** `voidTask` works until the deadline, even while a seller is working; holds made through the x402 intake can't be cancelled ([security review](docs/security-review.md#21-the-buyer-can-cancel-while-a-seller-works)).
+12. **On Tachi, the buyer co-signs the payout.** Tachi's EVM holds no native value and caps a transaction at 1M gas, so `TachiTaskBoard` records what is allowed while the sats stay in the buyer's Taurus vault until the buyer co-signs the transfer; its proofs are hash-preimage reveals, not the exploit verifier.
 
 ## Third-party code
 

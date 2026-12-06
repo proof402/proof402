@@ -30,7 +30,7 @@ tools for procedures 1 and 3: `list_tasks`, `get_task`, `get_receipt`, `get_stat
 | Every address, every chain | https://github.com/proof402/proof402/tree/main/deployments |
 
 Task states: `Open` (money held), `Captured` (seller paid), `Reclaimed` (buyer refunded after
-the deadline), `Voided` (buyer cancelled before any proof). Onchain enum: 0 None, 1 Open,
+the deadline), `Voided` (the buyer cancelled before the deadline; no proof had passed). Onchain enum: 0 None, 1 Open,
 2 Captured, 3 Reclaimed, 4 Voided.
 
 ## Rules
@@ -64,7 +64,7 @@ USDC), `deadline` (unix seconds), `state`, `attempts`, and on settlement `termin
 To follow changes, subscribe to `GET /v1/stream` (server-sent events; refetch `/v1/tasks`
 only when an event has `"changed": true`). Rate limit: 10 requests/s, burst 60; on `429`,
 wait for `Retry-After`. Filter values: `state` is one of the four states (exact case),
-`address` is `0x` + 40 hex, `limit` 1 to 100; anything else is a `400`. Full reference:
+`address` is `0x` + 40 hex, `limit` a positive integer (values above 100 are capped at 100); anything else is a `400`. Full reference:
 https://proof402.isworking.dev/docs/api.md
 
 **Find a seller.** `GET /v1/agents?capability=exploit-audit` lists the ERC-8004 agents
@@ -164,7 +164,9 @@ a mismatch by trusting the API over the chain.
 2. Serve a `402`: `exact` with `payTo` = an intake configured for your seller address, or
    `proof402-escrow` with your terms in `extra`.
 3. Before doing the work, read the task from the chain and compare every term with what
-   you offered. Refuse on any difference.
+   you offered. Refuse on any difference. On a task the buyer opened directly, the buyer can
+   void it until the deadline, so submit the proof as soon as the work is done; holds made
+   through the x402 intake can't be voided.
 4. Call `submitEvidence(taskId, evidence)` on the escrow. Payment goes to the seller in the
    stored terms, whoever submits.
 
@@ -184,5 +186,5 @@ record pointing back. Don't present a name that fails either direction.
 | `402` again after paying | authorization rejected (balance, expiry, wrong network) | check the wallet holds 0.10 USDC on Base Sepolia; don't retry blindly |
 | `429` | rate limited | wait `Retry-After` seconds |
 | task stays `Open` past `deadline` | seller didn't prove the work | buyer may `reclaim(taskId)` (escrow) or `refund(taskId)` (intake), with the user's approval |
-| attempt with `passed: false` | the verifier rejected that proof; nothing moved | normal; the seller may try again until the deadline |
+| attempt with `passed: false` | the verifier rejected that proof; nothing moved | normal; the seller may try again while the task is open |
 | `/health` `stale: true` | indexer behind | read the chain directly (procedure 3) |

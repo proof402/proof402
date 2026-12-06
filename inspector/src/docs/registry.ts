@@ -26,7 +26,7 @@ export const DOCS: DocPage[] = [
   { slug: "verify", path: "docs/verify.md", title: "Verify it yourself", group: "Use it", summary: "Check any task, receipt or claim against the chain with the browser, cast, or a receipt." },
   { slug: "security", path: "docs/security-review.md", title: "Security review", group: "Design", summary: "What was reviewed in the contracts, services and configuration, what was found and fixed, and what stays open." },
   { slug: "architecture", path: "docs/ARCHITECTURE.md", title: "Architecture", group: "Design", summary: "Every contract, payment flow and service, the trust boundaries, assurance, and the decision log." },
-  { slug: "plan", path: "PLAN.md", title: "Plan", group: "Design", summary: "Goals, the five facts, how the project is built and checked with an AI agent, status, and open questions." },
+  { slug: "plan", path: "PLAN.md", title: "Plan", group: "Design", summary: "Goals, the five facts, how the project is built and checked with AI coding agents, status, and open questions." },
   { slug: "operations", path: "docs/operations.md", title: "Operations", group: "Run it", summary: "How the public site and the agent loop are deployed, configured, funded and debugged." },
   { slug: "tachi", path: "docs/tachi.md", title: "Tachi (Bitcoin signet)", group: "Chains", summary: "HTTP 402 through an evaluator escrow and the five facts on a task board that settles in sats, within Tachi's gas limits." },
   { slug: "hedera-deployment", path: "docs/hedera-deployment.md", title: "Hedera testnet", group: "Chains", summary: "The Hedera testnet deployment: reproducing the five facts, and where its JSON-RPC relay differs from Base." },

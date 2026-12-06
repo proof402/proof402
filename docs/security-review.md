@@ -6,8 +6,8 @@ the `proof402-verify` package, CI, and the hosting configuration. It was done in
 the second went deeper into the contracts, the seller and the hosting. A third pass (#6)
 re-read the repository and its full history, pull request refs included, and found 15. A
 fourth pass, against the deployed service, its live answers and the local tools, found
-16–20. Each finding names the fix that landed, with its commit, and the alternatives that
-were weighed. Two findings remain open by design (8, and the residue of 1 in the replaced
+16–20, and a check of the documents against the contracts found 21. Each finding names the fix that landed, with its commit, and the alternatives that
+were weighed. Three findings remain open by design (8, 21, and the residue of 1 in the replaced
 escrow), and one is open as a recommendation for the hosting (19).
 
 ## Method
@@ -56,6 +56,7 @@ escrow), and one is open as a recommendation for the hosting (19).
 | 18 | indexer, `/v1/heist` | The heist attacked any task id, including one with a verifier that passes everything | Low | Fixed, `a8fba39`, `bdc0a60` |
 | 19 | hosting | The seller is reachable from other apps in the same Fly organization | Low | Open: recommendation |
 | 20 | repository | `main` allowed force pushes and required no checks | Low | Fixed in the repository's rulesets |
+| 21 | `Proof402Escrow` | A buyer can void a task it opened directly until the deadline, even while a seller works | Low | Open: by design |
 
 ### 1. Anyone could use up a task's proof attempts
 
@@ -387,6 +388,24 @@ could rewrite history or land a change with failing CI.
 **Alternative.** Requiring CI with no bypass would also stop a stolen administrator token,
 but every change, however small, would then need a pull request and a full CI run.
 Required reviews add little for a team this small.
+
+### 21. The buyer can cancel while a seller works
+
+`voidTask` lets the buyer of a task it opened directly cancel it at any time before the
+deadline: after failed proofs, while a seller is still working, or in the same block as a
+valid proof. Whichever transaction is ordered first wins. If the void lands first, the full
+hold returns to the buyer and the seller's `submitEvidence` reverts with "task not open",
+leaving its evidence public in the reverted transaction. No row of the five facts breaks
+(nothing pays without a passing proof, and nothing pays twice), but a seller on the native
+scheme carries the risk of working on a task that is then cancelled.
+
+Holds made through the x402 intake are not exposed: the intake is their buyer of record and
+has no path to `voidTask`, so they end only by a capture or by `refund` after the deadline.
+
+**Options for a later escrow version.** Lock cancellation once the first proof arrives or
+once the seller accepts the task, or pay the seller a cancellation fee. Each changes the
+deployed escrow, so none is applied; the rule is stated in
+[`integrate.md`](integrate.md), the agent skill and the README's limitations.
 
 ## Informational
 

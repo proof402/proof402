@@ -1,0 +1,5 @@
+# Proof402: every crawler and AI agent is welcome.
+# Documentation for models: https://proof402.isworking.dev/llms.txt
+# Agent skill: https://proof402.isworking.dev/SKILL.md
+User-agent: *
+Allow: /

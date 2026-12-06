@@ -150,7 +150,7 @@ function HowItWorks() {
         ))}
       </ol>
       <p className="mt-5 border-t border-zinc-800 pt-3 text-xs leading-relaxed text-zinc-500">
-        These guarantees are checked by a Foundry suite with invariant fuzzing and proved for the state machine in Lean 4.
+        These guarantees are checked by a Foundry suite with invariant fuzzing and proved for a model of the state machine in Lean 4.
       </p>
     </section>
   );

@@ -116,8 +116,8 @@ export function TaskDetail({
       : task.state === "Reclaimed"
         ? { tone: "text-returned", text: `No valid proof by the deadline: ${fmt6(task.refunded)} returned to the buyer` }
         : task.state === "Voided"
-          ? { tone: "text-zinc-300", text: `Cancelled before any proof: ${fmt6(task.refunded)} returned to the buyer` }
-          : { tone: "text-held", text: `${fmt6(task.max_amount)} held. The seller can keep submitting proofs until the deadline` };
+          ? { tone: "text-zinc-300", text: `Cancelled by the buyer before the deadline: ${fmt6(task.refunded)} returned to the buyer` }
+          : { tone: "text-held", text: `${fmt6(task.max_amount)} held. Proofs can be submitted until the deadline, unless the buyer cancels first` };
 
   return (
     <article className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">

@@ -237,7 +237,7 @@ func (m *MCPServer) specs() []toolSpec {
 			"name":        "list_tasks",
 			"description": "GET /v1/tasks?state=&address=&limit=. Escrow tasks, newest first. Filter by state or by a buyer or seller address to find an agent's own tasks.",
 			"inputSchema": obj(map[string]any{
-				"state":   map[string]any{"type": "string", "enum": []string{"Open", "Captured", "Reclaimed", "Voided"}, "description": "Open: money held. Captured: seller paid. Reclaimed: buyer refunded after the deadline. Voided: buyer cancelled before any proof."},
+				"state":   map[string]any{"type": "string", "enum": []string{"Open", "Captured", "Reclaimed", "Voided"}, "description": "Open: money held. Captured: seller paid. Reclaimed: buyer refunded after the deadline. Voided: buyer cancelled before the deadline."},
 				"address": map[string]any{"type": "string", "pattern": "^0x[0-9a-fA-F]{40}$", "description": "Only tasks where this address is the buyer or the seller."},
 				"limit":   map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
 			}),
