@@ -120,17 +120,46 @@ collusion assumptions.
 ### 5.3 Can evidence stay private?
 
 *Context.* Evidence is calldata in a public transaction. For exploit tasks that publishes
-the exploit the moment it is proven.
+the exploit when it is submitted, whether or not it passes. A buyer who opened a task
+directly can also void it while a valid proof is on its way, since whichever transaction
+is ordered first wins ([finding 21](docs/security-review.md#21-the-buyer-can-cancel-while-a-seller-works)).
+Encrypting the evidence to the buyer does not help on its own: the verifier is a contract
+and cannot hold a decryption key, so whoever holds the key would decide the outcome
+instead of the verifier.
 
-*Options.* (a) Commit-reveal: commit `hash(evidence)` first, reveal after capture.
-(b) Encrypt evidence to the verifier's environment (TEE). (c) Prove knowledge of a
-breaking input in zero knowledge.
+*Options.* (a) Commit, lock, reveal: the seller first commits
+`keccak256(taskId, seller, evidence)`; while that commit is live (a short window, one per
+submitter) `voidTask` is refused; the reveal runs the verifier and captures in the same
+transaction. (b) A TEE verifier: the seller encrypts the evidence to an attested enclave,
+which runs the same replay, signs the verdict and re-encrypts the evidence to the buyer.
+(c) A zero-knowledge proof with verifiable encryption (a zero-knowledge contingent
+payment): the seller proves that it knows evidence passing the task's predicate and that a
+ciphertext encrypts that evidence to the buyer's key for this task. The escrow pays on the
+proof, and only the buyer can decrypt. For the exploit predicate the proof replays the
+exploit in a zkVM that runs the EVM.
 
-*Trade-offs.* (a) only delays disclosure. (b) adds hardware trust. (c) is the clean answer
-and the most work per task type.
+*Trade-offs.* (a) keeps the verifier exact and closes the cancel race, but the evidence is
+public once revealed. (b) is cheap and fast, and adds hardware trust. (c) is the clean
+answer: the chain learns only that passing evidence exists, at the cost of a proving
+system per predicate and proving time on every attempt. (b) and (c) both need (a)'s lock,
+or a buyer could decrypt a pending submission and void first.
 
-*Where it stands.* Open. The receipts already separate the evidence hash from the
-evidence, so any of the three fits without a schema change.
+*Keys.* One encryption key per task, derived from the buyer's seed and a counter, so a
+leaked or disclosed key exposes one task. Hybrid X25519 + ML-KEM-768 (X-Wing) through
+HPKE, because a ciphertext can be stored now and decrypted later. Only the key's hash goes
+into the terms. On the native scheme the buyer chooses `salt`, and a fresh key's hash
+serves as one, so the policy hash binds the key without changing its four
+implementations. On the x402 path the intake derives `salt` from the payer and the
+authorization nonce, so private evidence is a native-scheme feature. The key itself (1,184
+bytes for ML-KEM-768) travels in the 402 offer or in calldata, not in storage. A proof
+only has to be sound when it is checked, so a pairing-based proof wrapper is acceptable
+today; a STARK verified directly onchain is post-quantum, but its cost in gas would strain
+the 3,000,000-gas cap on `verify`.
+
+*Where it stands.* Open. (a) needs a new escrow version and an update to the Lean model.
+(b) and (c) are new verifier contracts on top of it, since the escrow already accepts any
+`IProof402Verifier`. The receipts already separate the evidence hash from the evidence, so
+none of the three needs a schema change.
 
 ### 5.4 Is a full hold per task acceptable?
 
