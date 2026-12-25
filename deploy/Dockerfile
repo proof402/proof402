@@ -1,7 +1,7 @@
 # Proof402 public demo: the evidence indexer (Go) serving its REST API, the
 # guarded heist endpoint, and the built inspector (React) from one origin.
 
-FROM oven/bun:1@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS inspector
+FROM oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS inspector
 WORKDIR /src/inspector
 COPY inspector/package.json inspector/bun.lock ./
 RUN bun install --frozen-lockfile
